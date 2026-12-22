@@ -9,14 +9,19 @@ const dir = (p) => readdirSync(p).filter((f) => f.endsWith('.json')).sort().map(
 export function load(root) {
   const d = join(root, 'data');
   const db = { site: read(join(d, 'site.json')) };
-  for (const k of ['tiers', 'efforts', 'harnesses', 'vendors', 'models', 'contestants', 'tasks', 'boards', 'kinds', 'packs', 'challenges']) db[k] = read(join(d, `${k}.json`));
-  db.banks = dir(join(d, 'banks'));
+  for (const k of ['tiers', 'efforts', 'harnesses', 'vendors', 'models', 'contestants', 'tasks', 'boards', 'kinds', 'challenges']) db[k] = read(join(d, `${k}.json`));
+  db.releases = dir(join(d, 'releases')).map((r) => ({ id: r.release, ...r }));
   db.runs = dir(join(d, 'runs'));
   db.works = dir(join(d, 'works'));
   db.abilities = read(join(d, 'abilities.json'));
   db.abilityValues = read(join(d, 'ability-values.json'));
   db.by = {};
   for (const k of Object.keys(db)) if (Array.isArray(db[k])) db.by[k] = new Map(db[k].map((x) => [x.id, x]));
+  // 大版本的清单拆开用：tasks 是计分的代码题，visuals 是不计分的视觉题，revisions 记着每道题用第几版。
+  for (const r of db.releases) {
+    r.list = Object.entries(r.tasks).map(([id, x]) => ({ id, ...x })); r.revisions = new Map(r.list.map((x) => [x.id, x.revision ?? null]));
+    r.visuals = r.list.filter((x) => x.kind === 'visual'); r.tasks = r.list.filter((x) => x.kind !== 'visual').map((x) => x.id);
+  }
   return db;
 }
 
@@ -45,12 +50,16 @@ export function validate(db, root) {
     seen.add(key);
   }
   for (const t of db.tasks) ref(`tasks ${t.id}`, 'tiers', t.tier);
-  for (const b of db.banks) {
-    const w = `banks/${b._file}`;
+  const isRev = (v) => Number.isInteger(v) && v >= 1; const isNet = (v) => ['open', 'cut', 'unknown'].includes(v);
+  for (const b of db.releases) {
+    const w = `releases/${b._file}`;
     if (!['scored', 'running', 'planned'].includes(b.status)) bad(w, 'status 只能是 scored、running、planned');
     if (!isDate(b.opened)) bad(w, 'opened 要写成 YYYY-MM-DD');
-    b.tasks.forEach((t) => ref(w, 'tasks', t));
-    if (new Set(b.tasks).size !== b.tasks.length) bad(w, '题目重复');
+    if (/-dev$/.test(b.id)) bad(w, '还在开发的大版本不放进网站');
+    if (!['open', 'cut'].includes(b.network)) bad(w, 'network 只能是 open 或 cut');
+    b.tasks.forEach((t) => ref(w, 'tasks', t)); b.visuals.forEach((x) => ref(w, 'challenges', x.id));
+    for (const x of b.list) { const extra = Object.keys(x).filter((k) => !['id', 'kind', 'revision'].includes(k)); if (extra.length) bad(`${w} ${x.id}`, `网站是公开的，清单里只留 kind 和 revision，去掉 ${extra.join('、')}`); if (!['code', 'visual'].includes(x.kind)) bad(`${w} ${x.id}`, 'kind 只能是 code 或 visual'); }
+    for (const x of b.list) if (b.archive ? x.revision != null : !isRev(x.revision)) bad(`${w} ${x.id}`, b.archive ? '存档的老版本不写 revision' : 'revision 要写第几版，从 1 开始');
     (b.roster ?? []).forEach((c) => ref(w, 'contestants', c));
   }
   for (const b of db.boards) {
@@ -60,7 +69,7 @@ export function validate(db, root) {
   }
   for (const r of db.runs) {
     const w = `runs/${r._file}`;
-    ref(w, 'banks', r.bank); ref(w, 'contestants', r.contestant);
+    ref(w, 'releases', r.release); ref(w, 'contestants', r.contestant);
     if (!isDate(r.date)) bad(w, 'date 要写成 YYYY-MM-DD');
     if (!['valid', 'void'].includes(r.status)) bad(w, 'status 只能是 valid 或 void');
     if (!(r.seconds == null || isNum(r.seconds))) bad(w, 'seconds 要是数字或 null');
@@ -68,12 +77,16 @@ export function validate(db, root) {
     if (!['metered', 'subscription'].includes(basis)) bad(w, 'cost.basis 只能是 metered 或 subscription');
     if (basis === 'metered' && !(r.cost.usd == null || isNum(r.cost.usd))) bad(w, 'cost.usd 要是数字或 null');
     if (basis === 'metered' && r.cost.usd === 0) bad(w, 'cost.usd 是 0：订阅场次请写 subscription，不要写成免费');
+    const bank = db.by.releases.get(r.release);
+    if (!isNet(r.network)) bad(w, 'network 只能是 open、cut 或 unknown');
+    if (r.audit != null && !['none', 'used'].includes(r.audit.web)) bad(w, 'audit.web 只能是 none 或 used');
+    if (bank?.network === 'cut' && r.network !== 'cut') bad(w, `${r.release} 是断网考的，这场却写着 ${r.network}。沿用的老成绩留在原来的版本里，不用搬`);
     if (r.status === 'valid' && !r.results.length) bad(w, '有效场次至少要有一道题的结果');
-    const bank = db.by.banks.get(r.bank);
     const tasks = new Set();
     for (const x of r.results) {
       const wt = `${w} ${x.task}`;
-      if (bank && !bank.tasks.includes(x.task)) { bad(wt, `不在 ${r.bank} 的题目里`); continue; }
+      if (bank && !bank.tasks.includes(x.task)) { bad(wt, `不在 ${r.release} 的题目里`); continue; }
+      if (bank && (x.revision ?? null) !== bank.revisions.get(x.task)) bad(wt, bank.archive ? '存档的老版本不写 revision' : `revision 和 ${r.release} 清单里的第 ${bank.revisions.get(x.task)} 版对不上`);
       if (tasks.has(x.task)) bad(wt, '同一场里出现了两次，请拆成两个 run'); tasks.add(x.task);
       const max = db.by.tiers.get(db.by.tasks.get(x.task)?.tier)?.points.length;
       const pass = x.rounds.indexOf('pass');
@@ -88,14 +101,15 @@ export function validate(db, root) {
     if (s != null && r.seconds != null && Math.abs(s - r.seconds) > Math.max(3, r.seconds * 0.005)) bad(w, `各题用时加起来是 ${s.toFixed(1)}，和 seconds ${r.seconds} 对不上`);
     if (c != null && r.cost?.usd != null && Math.abs(c - r.cost.usd) > 0.001) bad(w, `各题费用加起来是 ${c.toFixed(4)}，和 cost.usd ${r.cost.usd} 对不上`);
   }
-  for (const p of db.packs) if (!isDate(p.opened)) bad(`packs ${p.id}`, 'opened 要写成 YYYY-MM-DD');
   for (const c of db.challenges) ref(`challenges ${c.id}`, 'kinds', c.kind);
   for (const x of db.works) {
     const w = `works/${x._file}`;
-    ref(w, 'challenges', x.challenge); ref(w, 'packs', x.pack); ref(w, 'contestants', x.contestant);
+    ref(w, 'challenges', x.task); ref(w, 'releases', x.release); ref(w, 'contestants', x.contestant);
+    if (!isRev(x.revision)) bad(w, 'revision 要写第几版，从 1 开始'); if (!isNet(x.network)) bad(w, 'network 只能是 open、cut 或 unknown');
+    const home = db.by.releases.get(x.release); if (home && home.revisions.get(x.task) !== x.revision) bad(w, `revision 和 ${x.release} 清单里的对不上`);
     if (!isDate(x.date)) bad(w, 'date 要写成 YYYY-MM-DD');
     if (!['official', 'rehearsal'].includes(x.stage)) bad(w, 'stage 只能是 official 或 rehearsal');
-    const ch = db.by.challenges.get(x.challenge);
+    const ch = db.by.challenges.get(x.task);
     for (const s of x.shots ?? []) {
       if (ch && !ch.shots.some((y) => y.id === s)) bad(w, `${ch.id} 没有叫 "${s}" 的画面`);
       if (!existsSync(join(root, 'public/works', x.id, `${s}.webp`))) bad(w, `缺图 public/works/${x.id}/${s}.webp`);
@@ -118,7 +132,7 @@ export function validate(db, root) {
     for (const { arena } of Object.values(match)) if (!(arena in m.values)) bad(w, `ability-values.json 里没有 ${arena}，跑一次 node scripts/update-abilities.mjs`);
     for (const [n, v] of Object.entries(m.values)) if (!(v === null || (Number.isFinite(v) && (type !== 'log' || v > 0)))) bad(w, `${n} 的读数不对：${v}`);
   }
-  ref('site.json defaultBank', 'banks', db.site.defaultBank);
+  ref('site.json defaultRelease', 'releases', db.site.defaultRelease);
   ref('site.json defaultBoard', 'boards', db.site.defaultBoard);
   (db.site.featuredDuel ?? []).forEach((c) => ref('site.json featuredDuel', 'contestants', c));
   return errors;

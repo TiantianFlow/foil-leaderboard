@@ -1,6 +1,7 @@
 {
   "id": "v2.4-2026-12-20-codex-gpt-6.3-astra-low-1",
-  "bank": "v2.4",
+  "release": "v2.4",
+  "network": "open",
   "contestant": "codex-gpt-6.3-astra-low",
   "date": "2026-12-20",
   "status": "valid",

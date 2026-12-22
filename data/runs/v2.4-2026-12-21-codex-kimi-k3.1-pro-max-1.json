@@ -1,6 +1,7 @@
 {
   "id": "v2.4-2026-12-21-codex-kimi-k3.1-pro-max-1",
-  "bank": "v2.4",
+  "release": "v2.4",
+  "network": "open",
   "contestant": "codex-kimi-k3.1-pro-max",
   "date": "2026-12-21",
   "status": "valid",

@@ -5,7 +5,7 @@
   "url": "https://tiantianflow.github.io/foil-leaderboard/",
   "lang": "zh-CN",
   "repo": "https://github.com/TiantianFlow/foil-leaderboard",
-  "defaultBank": "v2.4",
+  "defaultRelease": "v2.4",
   "defaultBoard": "score",
   "featuredDuel": [
     "codex-gpt-6.3-astra-max",

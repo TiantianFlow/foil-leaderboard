@@ -1,6 +1,7 @@
 {
   "id": "v2.4-2026-12-20-codex-deepseek-v4.1-flash-default-1",
-  "bank": "v2.4",
+  "release": "v2.4",
+  "network": "open",
   "contestant": "codex-deepseek-v4.1-flash-default",
   "date": "2026-12-20",
   "status": "valid",
