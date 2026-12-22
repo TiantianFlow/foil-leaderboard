@@ -7,7 +7,8 @@
 | 想做什么 | 改哪里 |
 | --- | --- |
 | 改等级名字、机会、每轮给分、颜色 | `data/tiers.json`，改 `name` 一处，全站跟着变 |
-| 加一位选手 | `data/contestants.json` 加一行：harness、模型、思考强度。没有的先加到 `harnesses.json`、`models.json`、`efforts.json` |
+| 加一位选手 | `data/contestants.json` 加一行：harness、模型、思考强度。没有的先加到 `harnesses.json`、`models.json`、`efforts.json`。再到 `data/abilities.json` 写上它在 Arena 的名字，没有就写原因 |
+| 更新或调整能力值 | 跑 `node scripts/update-abilities.mjs`，规则见 [abilities.md](abilities.md) |
 | 加一场成绩 | `data/runs/` 新建一个文件，见下面 |
 | 加一版题库 | `data/tasks.json` 加题号和等级，`data/banks/` 新建一个文件 |
 | 加一张榜 | `data/boards.json` 加一项。用到新算法时，在 `src/lib/score.mjs` 的 `metrics` 里加一个函数，并在 `src/pages.mjs` 的 `METRIC_FMT` 里写显示格式 |

@@ -1,5 +1,6 @@
 import { hero, logo } from './art.mjs';
-import { costText, date, duration, idCard, lamps, legend, matrix, num, packTag, stageTag, tierTag, usd, who, whoLink, workCard } from './components.mjs';
+import { costText, date, duration, idCard, lamps, legend, matrix, num, packTag, radar, reading, stageTag, tierTag, usd, who, whoLink, workCard } from './components.mjs';
+import { ability } from './lib/ability.mjs';
 import { html, json, range, raw } from './lib/html.mjs';
 import { attempts, maxPoints, metrics, passRate, rank, record, summary, taskTable, tierOf } from './lib/score.mjs';
 
@@ -24,31 +25,43 @@ function rankRows(db, ctx, bankId, board, limit) {
 
 function home(db, ctx) {
   const bank = db.by.banks.get(db.site.defaultBank); const running = db.banks.filter((b) => b.status !== 'scored'); const h = hardest(db, bank);
-  return html`<section class="hero"><div class="in"><div><h1>谁能修好祖传代码？</h1><p>把 AI 编程选手关进一套一万多行的老系统里修 bug。修得好、修得快、修得省，分开排名。</p>
+  return html`<section class="hero"><div class="in"><div><h1>谁能修好祖传代码？</h1><p>一万多行的老系统，处处是前人留下的惊喜。把 AI 编程选手关进去修 bug，看谁修得好、修得快、修得省。</p>
 <p class="actions"><a class="btn light" href="${ctx.url(boardRoute(bank.id, db.site.defaultBoard))}">看排行榜</a><a class="btn ghost" href="${ctx.url('rules.html')}">怎么考的</a></p></div></div>${hero()}</section>
 <section class="box"><div class="in"><div class="split"><h2>${finding(db, bank)}</h2>${legend}</div>${matrix(db, ctx, bank, people(db, bank))}<p class="more"><a href="${ctx.url(`banks/${bank.id}.html`)}">${bank.name} 全部成绩</a>${h && html`<a href="${ctx.url(`tasks/${h.t}.html`)}">${h.t} 谁考过</a>`}</p></div></section>
-<section class="band"><div class="in"><h2>总分、稳定、速度、花费</h2><p class="lead">${bank.name}，只排考满全部 ${bank.tasks.length} 题的选手。</p><div class="quad">${db.boards.map((b) => html`<div class="mini"><h3><a href="${ctx.url(boardRoute(bank.id, b.id))}">${b.title}</a></h3>${rankRows(db, ctx, bank.id, b, 3)}</div>`)}</div></div></section>
-${running.map((b) => html`<section class="band tint"><div class="in"><h2>${b.name} 正在考</h2><p class="lead">${b.summary}成绩出来之前，这里不会有任何数字。</p><div class="cards six">${(b.roster ?? []).map((id) => idCard(db, ctx, id))}</div><p class="more"><a href="${ctx.url(`banks/${b.id}.html`)}">看 ${b.id} 的题目和名单</a></p></div></section>`)}
+<section class="band"><div class="in"><h2>总分、稳定、速度、花费</h2><p class="lead">${bank.name}，只排考满全部 ${bank.tasks.length} 题的选手，没考全的不算。</p><div class="quad">${db.boards.map((b) => html`<div class="mini"><h3><a href="${ctx.url(boardRoute(bank.id, b.id))}">${b.title}</a></h3>${rankRows(db, ctx, bank.id, b, 3)}</div>`)}</div></div></section>
+${running.map((b) => html`<section class="band tint"><div class="in"><h2>${b.name} 正在考</h2><p class="lead">${b.summary}成绩出来之前，这里不会有考试分数。</p><div class="cards six">${(b.roster ?? []).map((id) => idCard(db, ctx, id))}</div><p class="more"><a href="${ctx.url(`banks/${b.id}.html`)}">看 ${b.id} 的题目和名单</a></p></div></section>`)}
 <section class="band"><div class="in"><h2>番外：让模型画游戏、拍短片</h2><p class="lead">不打分，只看审美、执行力和完成度。所有画面都是模型自己写代码画的。</p><div class="works">${db.works.slice().sort(byDateDesc).map((w) => workCard(db, ctx, w))}</div><p class="more"><a href="${ctx.url('works.html')}">全部作品</a><a href="${ctx.url('works-compare.html')}">并排对比</a></p></div></section>`;
 }
 const byDateDesc = (a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id);
 
 function rules(db, ctx) {
   const bank = db.by.banks.get(db.site.defaultBank);
-  const steps = [['读题', '选手拿到完整的系统代码和一张报修单。单子只讲现象，不说哪里错了。'], ['写方案', '先通读代码，写出打算怎么改。这一步不许动代码。'], ['动手改', '换一个全新的会话，照方案修改。全程不给任何测试。'], ['判分', '先看报修的问题有没有解决，再跑一遍全部回归测试，看有没有碰坏别的功能。'], ['再来一轮', '没过就再来，机会用完为止。考官只发固定的几句提醒，对谁都一样，不说具体错在哪。']];
-  return html`${head('题库怎么考', '同一套老系统，同一套规则，不同的只有选手。', html`<ul class="jump"><li><a href="#tiers">等级</a></li><li><a href="#ranking">排名</a></li><li><a href="#fair">公平</a></li><li><a href="#versions">版本</a></li></ul>`)}
+  const steps = [['读题', '发一整套老代码，外加一张报修单。单子只管诉苦：哪儿不对劲写得清清楚楚，为什么不对劲，一个字没有。'], ['写方案', '先通读代码，写下打算怎么改。这一步只许动脑，不许动代码。'], ['动手改', '换一个全新的会话，之前聊过什么全忘了，手里只剩那份方案。测试？没有，一条都不给。'], ['判分', '先看报修的毛病治好没有，再把全部回归测试跑一遍，看有没有治好了头、弄坏了脚。'], ['再来一轮', '没过就再来，机会用完为止。考官是台复读机，只会说固定的几句，对谁都一样，错在哪绝不透露。']];
+  return html`${head('题库怎么考', '同一套老系统，同一套规矩，不同的只有选手。比赛图个乐，判分不放水。', html`<ul class="jump"><li><a href="#tiers">等级</a></li><li><a href="#ranking">排名</a></li><li><a href="#fair">考场纪律</a></li><li><a href="#power">能力值</a></li><li><a href="#versions">版本</a></li></ul>`)}
 <section class="band flush"><div class="in"><h2>一道题的五步</h2><ol class="steps">${steps.map(([t, d]) => html`<li><b>${t}</b><p>${d}</p></li>`)}</ol></div></section>
 <section class="box"><div class="in"><h2>一轮一盏灯</h2><p class="lead">规则借自花剑裁判器：刺中有效部位亮彩灯，刺中无效部位亮白灯。</p><div class="lampdemo">
-<div>${lamps(['pass'], 1)}<b>绿灯，修好了</b><p>报修的问题解决了，回归测试也全过。</p></div><div>${lamps(['regression'], 1)}<b>白灯，不得分</b><p>问题解决了，却碰坏了别的功能。真实项目里最怕这种。</p></div><div>${lamps(['fail'], 1)}<b>不亮，没修好</b><p>报修的问题还在。</p></div></div></div></section>
+<div>${lamps(['pass'], 1)}<b>绿灯，修好了</b><p>报修的问题解决了，回归测试也全过。可以下班。</p></div><div>${lamps(['regression'], 1)}<b>白灯，不得分</b><p>问题解决了，却碰坏了别的功能。修一个，送一个。</p></div><div>${lamps(['fail'], 1)}<b>不亮，没修好</b><p>报修的问题还在，跟没来过一样。</p></div></div></div></section>
 <section class="band" id="tiers"><div class="in"><h2>五个等级</h2><p class="lead">越难的题给的机会越多，越早修好分越高。</p><div class="tiers">${db.tiers.map((t) => {
     const a = attempts(db, { bank: bank.id }).filter((x) => x.tier.id === t.id); const r = passRate(a);
     return html`<article style="--t:${t.color}"><h3>${t.name}</h3><p>${t.blurb}</p><dl><div><dt>机会</dt><dd>${t.points.length} 轮</dd></div><div><dt>得分</dt><dd>${t.points.map((p, i) => html`<span>第 ${i + 1} 轮 ${p} 分</span>`)}</dd></div><div><dt>藏了几处问题</dt><dd>${range(t.defects)} 处</dd></div><div><dt>${bank.id} 通过率</dt><dd>${r == null ? '还没人考' : html`${pct(r)}<small>${a.length} 场里过了 ${a.filter((x) => x.pass).length} 场</small>`}</dd></div></dl></article>`;
   })}</div></div></section>
-<section class="band tint" id="ranking"><div class="in cols"><div><h2>怎么排名</h2><p>每个题库版本单独排，不同版本的分数不能放在一起比。</p><p>只有考满全部题目的选手才有名次。只考了几道题的，列在榜单下面，写明考了哪几道。</p><p>同一位选手考过几场，按每道题取平均。场次少的成绩运气成分大，所以每个名次旁边都写着考了几场。</p></div>
-<div><h2>时间和费用</h2><p>只算选手答题的时间，不算判分。没通关的题也计时，排名时除以得到的分数。</p><p>费用按 token 用量和模型价格表折算，不是账单。在订阅里跑的场次没有按量计费，不代表免费，所以不参加费用排名。</p><p>单题纪录只收通关的场次。</p></div></div></section>
-<section class="band" id="fair"><div class="in cols"><div><h2>怎么保证公平</h2><ul class="plain"><li>选手在隔离的账户里答题，只看得到自己那道题。</li><li>写方案和动手改是两个全新会话，不带上一步的记忆。</li><li>赛后逐条检查命令记录，越界读取是零，才算正式成绩。</li><li>因为额度、断线没考成的场次作废，写明原因，不算零分。</li></ul></div>
-<div><h2>为什么不公开题目</h2><p>题面、代码和答案一旦公开，就会进到下一代模型的训练数据里，考试也就失效了。所以这里只有机制、难度和成绩。</p><p>赛制受「屎山论剑」启发，题目和系统代码是重新写的。</p></div></div></section>
-<section class="band tint" id="versions"><div class="in"><h2>题库版本</h2><div class="versions">${[...db.banks].reverse().map((b) => html`<a href="${ctx.url(`banks/${b.id}.html`)}"><b>${b.id}</b><span>${b.summary}</span><small>${b.tasks.length} 题，满分 ${maxPoints(db, b.tasks)} 分，${b.status === 'scored' ? '已出成绩' : '正在考'}</small></a>`)}</div></div></section>`;
+<section class="band tint" id="ranking"><div class="in cols"><div><h2>怎么排名</h2><p>每个题库版本单独排，不同版本的分数不能放在一起比。</p><p>只有考满全部题目的选手才有名次。只考了几道的，列在榜单下面，写明考了哪几道。</p><p>同一位选手考过几场，按每道题取平均。场次少的时候，运气也是实力的一部分，所以每个名次旁边都写着考了几场，只考过一场的别太当真。</p></div>
+<div><h2>时间和费用</h2><p>只算选手答题的时间，判分的时间不记在选手头上。没通关的题照样计时，排名时再除以得到的分数，想靠早早交卷混个第一，没门。</p><p>费用按 token 用量和模型价格表折算，不是账单。在订阅里跑的场次没有按量计费，可那不叫免费，所以不参加费用排名。</p><p>单题纪录只收通关的场次。</p></div></div></section>
+<section class="band" id="fair"><div class="in cols"><div><h2>考场纪律</h2><ul class="plain"><li>选手关在隔离的账户里答题，只看得到自己那道题，抄不到隔壁的。</li><li>写方案和动手改是两个全新会话，上一步的记忆不许带进场。</li><li>赛后逐条翻命令记录，一次越界偷看都没有，才算正式成绩。</li><li>额度用完、网络断线没考成的，那场作废，写明原因，不算零分。</li></ul></div>
+<div><h2>题目去哪了</h2><p>锁柜子里了。题面、代码和答案一公开，下一代模型就会把它们当课文背下来，这比赛也就没得看了。所以这里只讲怎么考、有多难、谁得了几分。</p><p>赛制受「屎山论剑」启发，题目和系统代码是重新写的。</p></div></div></section>
+${powerRules(db)}
+<section class="band" id="versions"><div class="in"><h2>题库版本</h2><div class="versions">${[...db.banks].reverse().map((b) => html`<a href="${ctx.url(`banks/${b.id}.html`)}"><b>${b.id}</b><span>${b.summary}</span><small>${b.tasks.length} 题，满分 ${maxPoints(db, b.tasks)} 分，${b.status === 'scored' ? '已出成绩' : '正在考'}</small></a>`)}</div></div></section>`;
+}
+
+const tick = ({ metric }, v) => reading({ raw: v, metric });
+const credit = (db) => { const { source } = db.abilities; const v = db.abilityValues; const days = [...new Set(Object.values(v.metrics).map((m) => m.published))].sort(); return html`数据来自 ${source.name} 的公开数据集 <a href="${source.datasetUrl}">${source.dataset}</a>，按 <a href="${source.licenseUrl}">${source.license}</a> 使用，0 到 100 的分是我们换算的。${source.name} 发布于 ${days.map(date).join('、')}，我们读取于 ${date(v.fetched)}。`; };
+function powerRules(db) {
+  const { name, items, source, match } = db.abilities;
+  return html`<section class="band tint" id="power"><div class="in"><h2>能力值怎么来的</h2><p class="lead">选手卡上的能力值是赛前体检，不是考试成绩，也不进任何排行榜。</p>
+<div class="cols power-intro"><p>体检是 <a href="${source.url}">${source.name}</a> 做的：真实用户拿这些模型干活，它记下活办成没有、被纠正了几回、花了多少钱。我们挑出五项，换算成 0 到 100 分，再按占比合成一个${name}。</p>
+<p>型号和思考强度都对得上才填，对不上就写“暂无”，不拿同门师兄弟的数来顶。现在 ${db.contestants.length} 位选手里对上了 ${Object.keys(match).length} 位。它量的是模型，不管用什么兵器。</p></div>
+<ul class="power-table">${items.map((x) => html`<li><b>${x.name}</b><span>${x.about}<small>${x.metric.label}</small></span><span><small>占${name}</small>${x.weight}%</span><span><small>0 分到 100 分</small>${tick(x, x.scale.zero)} → ${tick(x, x.scale.full)}</span><span><small>对应我们考的</small>${x.exam}</span></li>`)}</ul>
+<p class="note">刻度两头是定死的，来了新选手，老选手的分不会变，${source.name} 更新了读数才会变。五项里缺一项，就不算${name}。费用和字数按倍数算：每省一半，加的分一样多。</p><p class="note">${credit(db)}</p></div></section>`;
 }
 
 const bankTabs = (db, ctx, bank, board) => html`<nav class="tabs" aria-label="题库版本">${[...db.banks].reverse().map((b) => html`<a href="${ctx.url(board ? boardRoute(b.id, board.id) : `banks/${b.id}.html`)}" ${b.id === bank.id ? raw('aria-current="page"') : ''}>${b.id}</a>`)}</nav>`;
@@ -90,7 +103,7 @@ function taskPage(db, ctx, task) {
   return html`${crumbs(ctx, [['题库', 'rules.html'], ...banks.slice(0, 1).map((b) => [b.name, `banks/${b.id}.html`]), [task.id]])}
 ${head(task.id, `${tier.name}题，${tier.points.length} 次机会，${tier.points.map((p, i) => `第 ${i + 1} 轮修好得 ${p} 分`).join('，')}。`, html`<div class="facts"><div><b>${all.length}</b><span>场考试</span></div><div><b>${r == null ? '–' : pct(r)}</b><span>通过率</span></div><div><b>${all.filter((x) => x.rounds[0] === 'pass').length}</b><span>场一轮就过</span></div><div><b>${all.reduce((a, x) => a + x.rounds.filter((o) => o === 'regression').length, 0)}</b><span>次白灯</span></div></div>`)}
 ${banks.map((b) => { const rows = taskTable(db, b.id, task.id); return html`<section class="band ${rows.length ? '' : 'tint'}"><div class="in"><h2><a href="${ctx.url(`banks/${b.id}.html`)}">${b.name}</a></h2>${rows.length ? html`<div class="box inset"><ul class="taskrows">${rows.map((x) => html`<li>${whoLink(db, ctx, x.id)}<span class="att">${x.attempts.map((a) => lamps(a.rounds, tier.points.length))}</span><span><b>${num(x.points)}</b><small>/${tier.points[0]} 分</small></span><span><small>用时</small>${duration(x.seconds)}</span><span><small>费用</small>${x.attempts.every((a) => a.run.cost.basis === 'subscription') ? '订阅内' : usd(x.cost)}</span></li>`)}</ul></div><p class="note">先比得分，再比用时。考过几场的取平均。</p>` : html`<p class="lead">成绩待公布。</p>`}</div></section>`; })}
-<section class="band"><div class="in"><h2>题面不公开</h2><p class="lead">公开了就会被背题。<a href="${ctx.url('rules.html')}">机制和难度在这里</a>。同是${tier.name}题的还有${sib.map((t, i) => html`${i ? '、' : ' '}<a href="${ctx.url(`tasks/${t.id}.html`)}">${t.id}</a>`)}。</p></div></section>`;
+<section class="band"><div class="in"><h2>题面锁着呢</h2><p class="lead">一公开就会被背下来。<a href="${ctx.url('rules.html')}">怎么考、有多难，看这里</a>。同是${tier.name}题的还有${sib.map((t, i) => html`${i ? '、' : ' '}<a href="${ctx.url(`tasks/${t.id}.html`)}">${t.id}</a>`)}。</p></div></section>`;
 }
 
 const filters = (db, groups, target, total, unit) => html`<form class="filters" data-filter="${target}"><label class="search"><span>搜索</span><input id="q-${target}" name="text" type="search" autocomplete="off" placeholder="模型、harness"></label>${groups.map(([key, name, opts]) => opts.length > 1 && html`<fieldset><legend>${name}</legend><label class="chip"><input type="radio" name="${key}" value="" checked><span>全部</span></label>${opts.map(([v, t]) => html`<label class="chip"><input type="radio" name="${key}" value="${v}"><span>${t}</span></label>`)}</fieldset>`)}<p class="count" aria-live="polite"><b data-count>${total}</b> ${unit}</p></form>`;
@@ -100,7 +113,7 @@ function contestants(db, ctx) {
   const cs = db.contestants;
   const weight = (id) => Math.max(0, ...db.banks.map((b) => { const s = summary(db, b.id, id); return s.covered.length ? s.covered.length / b.tasks.length + s.points / s.max / 10 : 0; }));
   const list = cs.map((c) => c.id).sort((a, b) => weight(b) - weight(a));
-  return html`${head('选手', '一位选手 = 兵器 + 模型 + 思考强度。换掉其中一样，就是另一位选手。', filters(db, [['harness', '兵器', used(db, 'harnesses', cs.map((c) => c.harness))], ['vendor', '厂商', used(db, 'vendors', cs.map((c) => db.by.models.get(c.model).vendor))], ['effort', '思考强度', used(db, 'efforts', cs.map((c) => c.effort))]], 'contestants', cs.length, '位选手'))}
+  return html`${head('选手', html`一位选手 = 兵器 + 模型 + 思考强度。换掉其中一样，就是另一位选手。卡片上的${db.abilities.name}来自 ${db.abilities.source.name}，不是考试成绩，<a href="${ctx.url('rules.html', null, 'power')}">来历在这里</a>。`, filters(db, [['harness', '兵器', used(db, 'harnesses', cs.map((c) => c.harness))], ['vendor', '厂商', used(db, 'vendors', cs.map((c) => db.by.models.get(c.model).vendor))], ['effort', '思考强度', used(db, 'efforts', cs.map((c) => c.effort))]], 'contestants', cs.length, '位选手'))}
 <section class="band flush"><div class="in"><div class="cards" id="contestants">${list.map((id) => idCard(db, ctx, id))}</div><p class="empty-msg" hidden>没有符合条件的选手。</p></div></section>`;
 }
 
@@ -113,9 +126,17 @@ function contestantPage(db, ctx, c) {
 ${db.banks.slice().reverse().map((b) => { const s = summary(db, b.id, c.id); if (!s.attempts.length) return ''; return html`<div class="facts"><div><b>${num(s.points)}<small>/${s.max}</small></b><span>${b.id} 得分</span></div><div><b>${s.covered.length}<small>/${b.tasks.length}</small></b><span>考过的题</span></div><div><b>${pct(metrics.firstPassRate(s))}</b><span>一轮通过率</span></div></div><p class="ranklines">${s.full ? db.boards.map((board) => { const x = rank(db, b.id, board).ranked.find((y) => y.id === c.id); return x && html`<a href="${ctx.url(boardRoute(b.id, board.id))}">${board.name}第 ${x.rank}</a>`; }) : html`<span>没考满 ${b.tasks.length} 题，不进 ${b.id} 的排名。</span>`}</p>`; })}
 ${waiting.map((b) => html`<p class="ranklines"><a href="${ctx.url(`banks/${b.id}.html`)}">正在考 ${b.name}，成绩待公布</a></p>`)}
 <p class="actions">${runs.some((r) => r.status === 'valid') && html`<a class="btn" href="${ctx.url('duel.html', { a: c.id })}" data-set-a="${c.id}">找个对手</a>`}</p></div></div></section>
+${powerSection(db, ctx, c.id)}
 ${runs.length ? html`<section class="box"><div class="in"><h2>参赛记录</h2>${runTable(db, ctx, runs, { solo: true })}</div></section>` : ''}
 ${works.length ? html`<section class="band"><div class="in"><h2>作品</h2><div class="works">${works.map((x) => workCard(db, ctx, x))}</div></div></section>` : ''}
 ${twins.length ? html`<section class="band"><div class="in"><h2>同一个模型，换了配置</h2><div class="cards">${twins.map((x) => idCard(db, ctx, x.id))}</div></div></section>` : ''}`;
+}
+
+function powerSection(db, ctx, id) {
+  const a = ability(db, id); const { name, source } = db.abilities;
+  if (!a.arena) return html`<section class="band tint"><div class="in"><h2>${name}暂无</h2><p class="lead">${a.reason}。对不上号就空着，不拿别人的数来凑。</p><p class="note"><a href="${ctx.url('rules.html', null, 'power')}">能力值怎么来的</a></p></div></section>`;
+  return html`<section class="band tint"><div class="in"><h2>${a.total == null ? `${name}暂无` : `${name} ${Math.round(a.total)}`}</h2><p class="lead">赛前体检的结果，不是考试成绩，量的是模型，不管用什么兵器。</p><div class="powerwrap">${radar(a.items)}<ul class="power-table own">${a.items.map((x) => html`<li><b>${x.name}</b><span>${x.about}<small>${x.metric.label}</small></span><span><small>${source.name} 读数</small>${reading(x)}</span><span class="pts">${x.value == null ? '暂无' : Math.round(x.value)}</span></li>`)}</ul></div>
+<p class="note">对应 ${source.name} 上的 ${a.arena}${a.note && `，${a.note}`}。${credit(db)}<a href="${ctx.url('rules.html', null, 'power')}">换算规则</a></p></div></section>`;
 }
 
 export function exportData(db) {
@@ -190,6 +211,6 @@ export function pages(db) {
 export function shell(db, ctx, page) {
   const nav = [['rules', '题库', 'rules.html'], ['boards', '排行榜', boardRoute(db.site.defaultBank, db.site.defaultBoard)], ['contestants', '选手', 'contestants.html'], ['duel', '对阵', 'duel.html'], ['works', '作品', 'works.html']];
   const last = db.runs.map((r) => r.date).concat(db.works.map((w) => w.date)).sort().at(-1);
-  return { header: html`<header class="top"><div class="in"><a class="brand" href="${ctx.url('index.html')}">${logo}<b>${db.site.name}</b></a><nav aria-label="主导航">${nav.map(([k, t, r]) => html`<a href="${ctx.url(r)}" data-nav="${k}" ${page?.nav === k ? raw('aria-current="page"') : ''}>${t}</a>`)}</nav></div></header>`,
-    footer: html`<footer><div class="in"><p><b>${db.site.name}</b>${db.site.tagline}。数据更新到 ${date(last)}。</p><nav aria-label="页脚"><a href="${ctx.url('rules.html')}">规则</a><a href="${ctx.asset('data.json')}">下载全部成绩（JSON）</a>${db.site.repo && html`<a href="${db.site.repo}">网站源码</a>`}</nav></div></footer>` };
+  return { header: html`<header class="top"><div class="in"><a class="brand" href="${ctx.url('index.html')}">${logo}<b>${db.site.name}</b></a><nav aria-label="主导航">${nav.map(([k, t, r]) => html`<a href="${ctx.url(r)}" data-nav="${k}" ${page?.nav === k ? raw('aria-current="page"') : ''}>${t}</a>`)}</nav>${db.site.repo && html`<a class="star" href="${db.site.repo}" target="_blank" rel="noopener"><span aria-hidden="true">★</span>标星</a>`}</div></header>`,
+    footer: html`${db.site.repo && html`<section class="starbar"><div class="in"><div><h2>看得开心？点个星</h2><p>登录 GitHub，在仓库页右上角点 Star 就行。星星越多，我们出题越起劲。</p></div><a class="btn light" href="${db.site.repo}" target="_blank" rel="noopener">去 GitHub 标星</a></div></section>`}<footer><div class="in"><p><b>${db.site.name}</b>${db.site.tagline}。数据更新到 ${date(last)}。</p><nav aria-label="页脚"><a href="${ctx.url('rules.html')}">规则</a>${db.site.repo && html`<a href="${db.site.repo}">网站源码</a>`}</nav></div></footer>` };
 }

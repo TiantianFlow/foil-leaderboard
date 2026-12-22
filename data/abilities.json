@@ -1,0 +1,85 @@
+{
+  "name": "战斗力",
+  "source": {
+    "name": "Arena",
+    "url": "https://arena.ai/leaderboard/agent",
+    "dataset": "lmarena-ai/leaderboard-dataset",
+    "datasetUrl": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.zh-hans"
+  },
+  "items": [
+    {
+      "id": "finish",
+      "name": "拿得下",
+      "about": "接了活，能不能让人满意地收工。",
+      "exam": "得分",
+      "why": "修没修好最要紧，所以占得最多。",
+      "weight": 40,
+      "metric": { "label": "Task Outcome 指数，只看编程任务", "subset": "agent_task_outcome", "category": "code", "column": "index_score", "format": "index" },
+      "scale": { "type": "linear", "zero": 800, "full": 1600 }
+    },
+    {
+      "id": "listen",
+      "name": "一点就通",
+      "about": "说一遍就懂，不用人追着纠正。",
+      "exam": "几轮修好",
+      "why": "对应我们按第几轮修好给分。",
+      "weight": 20,
+      "metric": { "label": "Steerability 得分，全部任务", "subset": "agent_steerability", "category": "overall", "column": "score", "format": "signed" },
+      "scale": { "type": "linear", "zero": -0.25, "full": 0.25 }
+    },
+    {
+      "id": "hands",
+      "name": "手脚利索",
+      "about": "读文件、改文件、跑命令少出错，也不反复翻同一页。",
+      "exam": "动手改的过程",
+      "why": "我们不单独给这一项打分，但改老代码离不开它。",
+      "weight": 20,
+      "metric": { "label": "Tool Use 指数，只看编程任务", "subset": "agent_tool_efficiency", "category": "code", "column": "index_score", "format": "index" },
+      "scale": { "type": "linear", "zero": 900, "full": 1300 }
+    },
+    {
+      "id": "thrift",
+      "name": "会过日子",
+      "about": "办成一件事花的钱少。",
+      "exam": "通关费用",
+      "why": "省钱是加分项，不能盖过修得好。",
+      "weight": 10,
+      "metric": { "label": "每个任务的费用中位数（美元）", "subset": "agent", "category": "overall", "column": "cost_per_task_p50", "format": "usd" },
+      "scale": { "type": "log", "zero": 20, "full": 0.02 }
+    },
+    {
+      "id": "brief",
+      "name": "不啰嗦",
+      "about": "办成一件事写的字少。",
+      "exam": "通关时间，只是近似",
+      "why": "Arena 没有公布用时，写得少通常也就快，只好拿它顶一下。",
+      "weight": 10,
+      "metric": { "label": "每个任务输出 token 的中位数", "subset": "agent", "category": "overall", "column": "output_tokens_per_task_p50", "format": "count" },
+      "scale": { "type": "log", "zero": 400000, "full": 4000 }
+    }
+  ],
+  "match": {
+    "codex-gpt-6.3-astra-max": { "arena": "GPT-6.3 Astra (Max)" },
+    "codex-gpt-6.2-sol-max": { "arena": "GPT-6.2 Sol (Max)" },
+    "codex-gpt-6-luna-max": { "arena": "GPT-6 Luna (Max)" },
+    "codex-kimi-k3.1-pro-max": { "arena": "Kimi K3.1 Pro (Max)" },
+    "codex-muse-ember-1.1-max": { "arena": "Muse Ember 1.1 (Max)" },
+    "codex-minimax-m4-default": { "arena": "MiniMax-M4", "note": "Arena 没写它的思考强度，按默认档对上" },
+    "codex-deepseek-v4.1-flash-max": { "arena": "DeepSeek-V4.1-Flash-20261214 (Max)", "note": "Arena 按发布日期分了几版，这里用的是 12 月 14 日版" },
+    "codex-claude-opus-5.5-high": { "arena": "Claude Opus 5.5 (High)" },
+    "claude-code-claude-opus-5.5-max": { "arena": "Claude Opus 5.5 (Max)" },
+    "claude-code-claude-sonnet-5.5-max": { "arena": "Claude Sonnet 5.5 (Max)" }
+  },
+  "missing": {
+    "codex-gpt-6.3-astra-low": "Arena 上没有它的 low 档",
+    "claude-code-claude-opus-5.5-medium": "Arena 上没有它的 medium 档",
+    "codex-claude-haiku-5.5-max": "Arena 上没有它的 max 档",
+    "codex-glm-5.4-default": "Arena 上没有它的默认档",
+    "codex-deepseek-v4.1-flash-default": "Arena 上没有它的默认档",
+    "codex-claude-sonnet-5.6-max": "Arena 上还没有这个模型",
+    "claude-subagent-claude-opus-max": "预演时没记具体版本，对不上号",
+    "claude-subagent-claude-opus-default": "预演时没记具体版本，对不上号"
+  }
+}

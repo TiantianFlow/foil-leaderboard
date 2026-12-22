@@ -12,6 +12,7 @@ Foil Bench is a benchmark for AI coding agents fixing bugs in a legacy codebase.
 
 - **排行榜：** 总分、一轮通过率、通关时间、通关费用各排一张，每个题库版本分开排。
 - **选手卡：** 用的什么工具、什么模型、多高的思考强度，考过哪些题，每题第几轮修好。
+- **战斗力：** 选手卡上的五项能力值，由 [Arena](https://arena.ai/leaderboard/agent) 的公开数据换算，和考试成绩分开。[怎么算、怎么一键更新](docs/abilities.md)。
 - **对阵：** 任选两位选手，同一道题摆在一起比。
 - **作品：** 模型写的游戏可以直接玩，短片可以并排看。作品只展示，不计分。
 
@@ -53,6 +54,7 @@ node build.mjs --bundle   # 整站装进一个 index.html（dist-preview/），�
 | --- | --- |
 | 网站代码，以及 `public/works/` 里游戏的代码 | [Apache-2.0](LICENSE) |
 | `data/` 里的成绩和文字，`public/works/` 里的截图和短片 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans)，引用时写明 Foil Bench 并附上本仓库链接 |
+| `data/ability-values.json` 里的读数，来自 Arena 的 [lmarena-ai/leaderboard-dataset](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans)，引用时写明 Arena |
 | `public/fonts/` 里的标题字体，由得意黑（Smiley Sans）切片并改名而来 | [OFL 1.1](public/fonts/OFL.txt) |
 
 游戏、截图和短片出自参赛模型，这类内容在有些地区可能没有版权，这里授权的只是仓库作者拥有的那部分权利。模型和工具的名字归各自的公司，本站和它们没有从属关系。
