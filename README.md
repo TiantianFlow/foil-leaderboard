@@ -35,13 +35,14 @@ node build.mjs --bundle   # 整站装进一个 index.html（dist-preview/），�
 
 页面全部由 `data/` 里的 JSON 生成。加选手、成绩、题库版本或作品，照着[数据怎么改](docs/data.md)做，不用碰页面代码。
 
-## 发布到 GitHub Pages
+## 发布
 
-现在没有开启，合并也不会自动上线。要发布时：
+网址是 https://tiantianflow.github.io/foil-leaderboard/ ，对所有人公开。
 
-1. 仓库 Settings → Pages，Source 选 GitHub Actions。免费账号要先把仓库改成公开；付费账号可以保持私有，但网站本身对所有人公开。
-2. `data/site.json` 的 `url` 填上网站地址，分享到社媒时才有预览图。
-3. Actions → site → Run workflow，分支选 main。
+- **平时：** 改动走 PR，合并进 main 就自动发布。校验不过不会发，线上保持原样。
+- **重发：** Actions → site → Run workflow，分支选 main。
+- **第一次：** 仓库 Settings → Pages，Source 选 GitHub Actions，只用选一次。仓库要保持私有，GitHub 账号得是付费版。
+- **换域名：** 同时改 `data/site.json` 的 `url`，分享到社媒的预览图靠它。
 
 ## 参与
 
