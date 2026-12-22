@@ -20,7 +20,8 @@ node build.mjs --bundle   # 整站装进一个 index.html（dist-preview/），�
 | 加一场成绩 | `data/runs/` 新建一个文件，见下面 |
 | 加一版题库 | `data/tasks.json` 加题号和等级，`data/banks/` 新建一个文件 |
 | 加一张榜 | `data/boards.json` 加一项。用到新算法时，在 `src/lib/score.mjs` 的 `metrics` 里加一个函数，并在 `src/pages.mjs` 的 `METRIC_FMT` 里写显示格式 |
-| 加一件作品 | 文件放 `public/works/<作品 id>/`，再在 `data/works/` 新建同名 JSON |
+| 加一件作品 | 文件放 `public/works/<作品 id>/`，再在 `data/works/` 新建同名 JSON，`pack` 写用的哪版视觉题面 |
+| 视觉题改了题面 | `data/packs.json` 加一版。视觉题和题库各有各的版本号，互不影响 |
 | 改首页默认题库、默认榜单、默认对阵 | `data/site.json` |
 
 一场成绩长这样，文件名和 `id` 一致：
@@ -35,8 +36,8 @@ node build.mjs --bundle   # 整站装进一个 index.html（dist-preview/），�
   "seconds": 900,
   "cost": { "basis": "metered", "usd": 0.42 },
   "results": [
-    { "task": "B-01", "rounds": ["pass"], "seconds": 300, "costUsd": 0.12 },
-    { "task": "G-03", "rounds": ["regression", "pass"], "seconds": 600, "costUsd": 0.30 }
+    { "task": "Q01", "rounds": ["pass"], "seconds": 300, "costUsd": 0.12 },
+    { "task": "Q07", "rounds": ["regression", "pass"], "seconds": 600, "costUsd": 0.30 }
   ]
 }
 ```
@@ -50,6 +51,8 @@ node build.mjs --bundle   # 整站装进一个 index.html（dist-preview/），�
 
 引用不存在、轮次超过机会数、各题加起来和总数对不上、缺图，构建都会停下来并指出是哪个文件。
 
+题号固定用 Q01、Q02 这样的流水号，不带等级，同一道题在不同题库版本里编号不变，新题接着往后编。等级只写在 `data/tasks.json`。
+
 ## 排名规则
 
 - 每个题库版本单独排。
@@ -59,7 +62,7 @@ node build.mjs --bundle   # 整站装进一个 index.html（dist-preview/），�
 
 ## 不要放进这个仓库
 
-题面、系统代码、答案、缺陷说明、题库仓库的提交号，以及考场机器、网关、线路、账号信息。构建会拦下内网地址、邮箱、本机路径和密钥，但拦不住题目内容，要靠 review。
+题面、系统代码、答案、缺陷说明、新旧题号对照、题库仓库的提交号，以及考场机器、网关、线路、账号信息。构建会拦下内网地址、邮箱、本机路径和密钥，但拦不住题目内容，要靠 review。
 
 ## 发布到 GitHub Pages
 

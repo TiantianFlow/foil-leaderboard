@@ -10,10 +10,10 @@
     "basis": "metered",
     "usd": 6.212697
   },
-  "note": "D-04 第一次有人通过。",
+  "note": "Q10 第一次有人通过。",
   "results": [
     {
-      "task": "G-03",
+      "task": "Q07",
       "rounds": [
         "pass"
       ],
@@ -21,7 +21,7 @@
       "costUsd": 2.592181
     },
     {
-      "task": "D-04",
+      "task": "Q10",
       "rounds": [
         "pass"
       ],

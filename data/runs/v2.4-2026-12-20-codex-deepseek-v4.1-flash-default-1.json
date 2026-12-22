@@ -12,28 +12,28 @@
   },
   "results": [
     {
-      "task": "B-01",
+      "task": "Q01",
       "rounds": [
         "pass"
       ],
       "seconds": 192.3
     },
     {
-      "task": "S-02",
+      "task": "Q04",
       "rounds": [
         "fail"
       ],
       "seconds": 452.3
     },
     {
-      "task": "G-03",
+      "task": "Q07",
       "rounds": [
         "pass"
       ],
       "seconds": 549.5
     },
     {
-      "task": "D-04",
+      "task": "Q10",
       "rounds": [
         "fail",
         "fail",
@@ -42,7 +42,7 @@
       "seconds": 2135.2
     },
     {
-      "task": "K-05",
+      "task": "Q13",
       "rounds": [
         "fail",
         "pass"

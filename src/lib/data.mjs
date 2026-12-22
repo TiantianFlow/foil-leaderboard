@@ -9,7 +9,7 @@ const dir = (p) => readdirSync(p).filter((f) => f.endsWith('.json')).sort().map(
 export function load(root) {
   const d = join(root, 'data');
   const db = { site: read(join(d, 'site.json')) };
-  for (const k of ['tiers', 'efforts', 'harnesses', 'vendors', 'models', 'contestants', 'tasks', 'boards', 'kinds', 'challenges']) db[k] = read(join(d, `${k}.json`));
+  for (const k of ['tiers', 'efforts', 'harnesses', 'vendors', 'models', 'contestants', 'tasks', 'boards', 'kinds', 'packs', 'challenges']) db[k] = read(join(d, `${k}.json`));
   db.banks = dir(join(d, 'banks'));
   db.runs = dir(join(d, 'runs'));
   db.works = dir(join(d, 'works'));
@@ -86,10 +86,11 @@ export function validate(db, root) {
     if (s != null && r.seconds != null && Math.abs(s - r.seconds) > Math.max(3, r.seconds * 0.005)) bad(w, `各题用时加起来是 ${s.toFixed(1)}，和 seconds ${r.seconds} 对不上`);
     if (c != null && r.cost?.usd != null && Math.abs(c - r.cost.usd) > 0.001) bad(w, `各题费用加起来是 ${c.toFixed(4)}，和 cost.usd ${r.cost.usd} 对不上`);
   }
+  for (const p of db.packs) if (!isDate(p.opened)) bad(`packs ${p.id}`, 'opened 要写成 YYYY-MM-DD');
   for (const c of db.challenges) ref(`challenges ${c.id}`, 'kinds', c.kind);
   for (const x of db.works) {
     const w = `works/${x._file}`;
-    ref(w, 'challenges', x.challenge); ref(w, 'contestants', x.contestant);
+    ref(w, 'challenges', x.challenge); ref(w, 'packs', x.pack); ref(w, 'contestants', x.contestant);
     if (!isDate(x.date)) bad(w, 'date 要写成 YYYY-MM-DD');
     if (!['official', 'rehearsal'].includes(x.stage)) bad(w, 'stage 只能是 official 或 rehearsal');
     const ch = db.by.challenges.get(x.challenge);

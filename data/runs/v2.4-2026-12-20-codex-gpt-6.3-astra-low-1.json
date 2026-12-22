@@ -13,14 +13,14 @@
   "note": "开考时没指定思考强度，落到了默认的 low。",
   "results": [
     {
-      "task": "G-03",
+      "task": "Q07",
       "rounds": [
         "fail",
         "fail"
       ]
     },
     {
-      "task": "D-04",
+      "task": "Q10",
       "rounds": [
         "fail",
         "fail",

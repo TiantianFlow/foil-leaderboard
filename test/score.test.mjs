@@ -37,7 +37,7 @@ test('订阅场次不算免费', () => {
 
 test('作废场次不计入', () => assert.equal(summary(db, 'v2.4', 'claude-code-claude-opus-5.5-max').attempts.length, 0));
 
-test('单题纪录只看通关的场次', () => assert.equal(record(db, 'v2.4', 'D-04', 'seconds').contestant, 'codex-gpt-6.3-astra-max'));
+test('单题纪录只看通关的场次', () => assert.equal(record(db, 'v2.4', 'Q10', 'seconds').contestant, 'codex-gpt-6.3-astra-max'));
 
 test('写错的数据会被拦下', () => {
   const copy = structuredClone({ ...db, by: undefined });

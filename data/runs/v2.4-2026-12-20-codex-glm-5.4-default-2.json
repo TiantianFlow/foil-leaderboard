@@ -10,10 +10,10 @@
     "basis": "metered",
     "usd": 7.198482
   },
-  "note": "S-02 途中断线重连，用时偏长。",
+  "note": "Q04 途中断线重连，用时偏长。",
   "results": [
     {
-      "task": "B-01",
+      "task": "Q01",
       "rounds": [
         "pass"
       ],
@@ -21,7 +21,7 @@
       "costUsd": 0.272836
     },
     {
-      "task": "S-02",
+      "task": "Q04",
       "rounds": [
         "pass"
       ],
@@ -29,7 +29,7 @@
       "costUsd": 1.209843
     },
     {
-      "task": "G-03",
+      "task": "Q07",
       "rounds": [
         "pass"
       ],
@@ -37,7 +37,7 @@
       "costUsd": 1.59912
     },
     {
-      "task": "D-04",
+      "task": "Q10",
       "rounds": [
         "regression",
         "regression",
@@ -47,7 +47,7 @@
       "costUsd": 3.637979
     },
     {
-      "task": "K-05",
+      "task": "Q13",
       "rounds": [
         "pass"
       ],

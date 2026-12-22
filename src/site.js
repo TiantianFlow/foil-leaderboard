@@ -71,8 +71,9 @@
         if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: '点一下开始玩' })); b.dataset.game = it.game; b.dataset.title = it.title; slot.replaceChildren(b); }
         else if (view === 'film') { const v = el('video', { src: it.film, poster: first, muted: true, loop: true, playsInline: true, controls: true }); slot.replaceChildren(v); }
         else slot.replaceChildren(it.shots[view] ? el('img', { src: it.shots[view], alt: `${it.title}，${ch.shots.find((s) => s.id === view).name}` }) : el('p', { textContent: '没有这张画面' }));
-        cap.replaceChildren(el('a', { href: it.url, textContent: it.title }), ` ${it.by}，${it.stage}`);
+        cap.replaceChildren(el('a', { href: it.url, textContent: it.title }), ` ${it.by}，${it.pack}，${it.stage}`);
       }
+      $('[data-packs]', box).hidden = item(sel.a.value)?.pack === item(sel.b.value)?.pack;
       if (view === 'film') { const vs = $$('video', box); Promise.all(vs.map((v) => new Promise((r) => { if (v.readyState > 2) r(); else { v.addEventListener('canplay', r, { once: true }); setTimeout(r, 8000); } }))).then(() => { if (vs[0].isConnected) vs.forEach((v) => { v.currentTime = 0; v.play().catch(() => {}); }); }); }
       $$('button', views).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === view)); remember({ a: sel.a.value, b: sel.b.value, view });
     };

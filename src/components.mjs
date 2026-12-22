@@ -70,12 +70,13 @@ export function costText(run) {
   return usd(run.cost.usd);
 }
 
+export const packTag = (db, work) => html`<span class="tag">${db.by.packs.get(work.pack).name}</span>`;
 export const stageTag = (work) => (work.stage === 'rehearsal' ? html`<span class="tag">预演</span>` : html`<span class="tag solid">正式</span>`);
 
 export function workCard(db, ctx, work) {
   const ch = db.by.challenges.get(work.challenge); const w = who(db, work.contestant);
-  return html`<a class="work" href="${ctx.url(`works/${work.id}.html`)}" data-item data-kind="${ch.kind}" data-challenge="${ch.id}" data-harness="${w.c.harness}" data-vendor="${w.model.vendor}" data-effort="${w.c.effort}" data-text="${`${ch.name} ${work.title} ${w.full}`.toLowerCase()}">
-<img src="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" width="900" height="1200" loading="lazy" alt="${ch.name}：${work.title}"><span class="work-cap"><b>${work.title}</b><small>${ch.name} · ${w.short} ${stageTag(work)}</small></span></a>`;
+  return html`<a class="work" href="${ctx.url(`works/${work.id}.html`)}" data-item data-kind="${ch.kind}" data-pack="${work.pack}" data-challenge="${ch.id}" data-harness="${w.c.harness}" data-vendor="${w.model.vendor}" data-effort="${w.c.effort}" data-text="${`${ch.name} ${work.title} ${w.full}`.toLowerCase()}">
+<img src="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" width="900" height="1200" loading="lazy" alt="${ch.name}：${work.title}"><span class="work-cap"><b>${work.title}</b><small>${ch.name} · ${w.short} ${packTag(db, work)} ${stageTag(work)}</small></span></a>`;
 }
 
 export { date, duration, num, usd };

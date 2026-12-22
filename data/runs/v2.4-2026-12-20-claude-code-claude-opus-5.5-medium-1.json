@@ -12,13 +12,13 @@
   },
   "results": [
     {
-      "task": "G-03",
+      "task": "Q07",
       "rounds": [
         "pass"
       ]
     },
     {
-      "task": "D-04",
+      "task": "Q10",
       "rounds": [
         "regression",
         "regression",

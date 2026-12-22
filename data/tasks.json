@@ -1,62 +1,62 @@
 [
   {
-    "id": "B-01",
+    "id": "Q01",
     "tier": "easy"
   },
   {
-    "id": "B-06",
+    "id": "Q02",
     "tier": "easy"
   },
   {
-    "id": "B-07",
+    "id": "Q03",
     "tier": "easy"
   },
   {
-    "id": "S-02",
+    "id": "Q04",
     "tier": "normal"
   },
   {
-    "id": "S-08",
+    "id": "Q05",
     "tier": "normal"
   },
   {
-    "id": "S-09",
+    "id": "Q06",
     "tier": "normal"
   },
   {
-    "id": "G-03",
+    "id": "Q07",
     "tier": "hard"
   },
   {
-    "id": "G-10",
+    "id": "Q08",
     "tier": "hard"
   },
   {
-    "id": "G-11",
+    "id": "Q09",
     "tier": "hard"
   },
   {
-    "id": "D-04",
+    "id": "Q10",
     "tier": "expert"
   },
   {
-    "id": "D-12",
+    "id": "Q11",
     "tier": "expert"
   },
   {
-    "id": "D-13",
+    "id": "Q12",
     "tier": "expert"
   },
   {
-    "id": "K-05",
+    "id": "Q13",
     "tier": "hell"
   },
   {
-    "id": "K-14",
+    "id": "Q14",
     "tier": "hell"
   },
   {
-    "id": "K-15",
+    "id": "Q15",
     "tier": "hell"
   }
 ]

@@ -1,5 +1,5 @@
 import { hero, logo } from './art.mjs';
-import { costText, date, duration, idCard, lamps, legend, matrix, num, pips, stageTag, tierTag, usd, who, whoLink, workCard } from './components.mjs';
+import { costText, date, duration, idCard, lamps, legend, matrix, num, packTag, stageTag, tierTag, usd, who, whoLink, workCard } from './components.mjs';
 import { html, json, range, raw } from './lib/html.mjs';
 import { attempts, maxPoints, metrics, passRate, rank, record, summary, taskTable, tierOf } from './lib/score.mjs';
 
@@ -137,7 +137,7 @@ function duel(db, ctx) {
 
 function works(db, ctx) {
   const cs = db.works.map((w) => db.by.contestants.get(w.contestant));
-  return html`${head('作品', '同样的题目，看不同模型的审美、执行力和完成度。画面全部由模型写代码画出，不打分。', filters(db, [['kind', '类型', used(db, 'kinds', db.works.map((w) => db.by.challenges.get(w.challenge).kind))], ['vendor', '厂商', used(db, 'vendors', cs.map((c) => db.by.models.get(c.model).vendor))], ['effort', '思考强度', used(db, 'efforts', cs.map((c) => c.effort))]], 'works', db.works.length, '件作品'))}
+  return html`${head('作品', '同样的题目，看不同模型的审美、执行力和完成度。画面全部由模型写代码画出，不打分。视觉题有自己的版本号，和题库分开算。', filters(db, [['kind', '类型', used(db, 'kinds', db.works.map((w) => db.by.challenges.get(w.challenge).kind))], ['pack', '题面版本', used(db, 'packs', db.works.map((w) => w.pack))], ['vendor', '厂商', used(db, 'vendors', cs.map((c) => db.by.models.get(c.model).vendor))], ['effort', '思考强度', used(db, 'efforts', cs.map((c) => c.effort))]], 'works', db.works.length, '件作品'))}
 <section class="band flush"><div class="in"><div class="works" id="works">${db.works.slice().sort(byDateDesc).map((w) => workCard(db, ctx, w))}</div><p class="empty-msg" hidden>没有符合条件的作品。</p><p class="more"><a class="btn" href="${ctx.url('works-compare.html')}">挑两件并排看</a></p>
 ${db.works.some((w) => w.stage === 'rehearsal') ? html`<p class="note">标着“预演”的作品是调试考场时做的，没有在独立考场里考，不能当正式成绩看。</p>` : ''}</div></section>
 <section class="band tint"><div class="in cols">${db.challenges.map((c) => html`<div><h2>${c.name}</h2><p>${c.brief}</p></div>`)}</div></section>`;
@@ -151,7 +151,7 @@ function player(ctx, work, ch) {
 
 function workPage(db, ctx, work) {
   const ch = db.by.challenges.get(work.challenge); const w = who(db, work.contestant); const rivals = db.works.filter((x) => x.challenge === work.challenge && x.id !== work.id);
-  return html`${crumbs(ctx, [['作品', 'works.html'], [work.title]])}<section class="stage"><div class="in">${player(ctx, work, ch)}<div class="about"><h1>${work.title}</h1><p class="lead">${ch.name} ${stageTag(work)}</p>${whoLink(db, ctx, work.contestant)}
+  return html`${crumbs(ctx, [['作品', 'works.html'], [work.title]])}<section class="stage"><div class="in">${player(ctx, work, ch)}<div class="about"><h1>${work.title}</h1><p class="lead">${ch.name} ${packTag(db, work)} ${stageTag(work)}</p>${whoLink(db, ctx, work.contestant)}
 ${work.quote && html`<blockquote>${work.quote}<cite>模型自己写的说明</cite></blockquote>`}${work.spoiler && html`<details><summary>笑点是什么（剧透）</summary><p>${work.spoiler}</p></details>`}
 <p>${ch.brief}</p>${ch.kind === 'game' ? html`<p class="note">点画面、触摸或按空格放钩。</p>` : html`<p class="note">10 秒，没有声音。</p>`}${work.stage === 'rehearsal' && html`<p class="note">这是调试考场时的预演，${date(work.date)}做的，没有在独立考场里考。</p>`}
 ${rivals.length ? html`<p class="actions"><a class="btn" href="${ctx.url('works-compare.html', { a: work.id, b: rivals[0].id })}" data-set-a="${work.id}">和另一件并排看</a></p>` : ''}</div></div></section>
@@ -160,11 +160,11 @@ ${rivals.length ? html`<section class="band tint"><div class="in"><h2>同一道�
 }
 
 function worksCompare(db, ctx) {
-  const items = db.works.slice().sort(byDateDesc).map((w) => { const ch = db.by.challenges.get(w.challenge); const p = who(db, w.contestant); const base = ctx.asset(`works/${w.id}/`); return { id: w.id, challenge: ch.id, title: w.title, by: p.full, stage: w.stage === 'rehearsal' ? '预演' : '正式', url: ctx.url(`works/${w.id}.html`), shots: Object.fromEntries(w.shots.map((s) => [s, `${base}${s}.webp`])), game: w.game && base + w.game, film: w.film && base + w.film }; });
+  const items = db.works.slice().sort(byDateDesc).map((w) => { const ch = db.by.challenges.get(w.challenge); const p = who(db, w.contestant); const base = ctx.asset(`works/${w.id}/`); return { id: w.id, challenge: ch.id, title: w.title, by: p.full, stage: w.stage === 'rehearsal' ? '预演' : '正式', pack: db.by.packs.get(w.pack).name, url: ctx.url(`works/${w.id}.html`), shots: Object.fromEntries(w.shots.map((s) => [s, `${base}${s}.webp`])), game: w.game && base + w.game, film: w.film && base + w.film }; });
   const chs = db.challenges.filter((c) => items.some((i) => i.challenge === c.id));
   return html`${head('并排对比', '同一道题，左右各放一件。画面一起切换，短片一起播放。')}
 <section class="compare" data-compare><div class="in"><nav class="tabs" data-challenges aria-label="题目">${chs.map((c, i) => html`<button type="button" data-ch="${c.id}" aria-pressed="${i === 0}">${c.name}</button>`)}</nav><div class="tabs boards" data-views aria-label="画面"></div>
-<div class="pair"><div><label class="sr" for="cmp-a">左边的作品</label><select id="cmp-a"></select><div class="frame" data-slot="a"></div><p data-cap="a"></p></div><div><label class="sr" for="cmp-b">右边的作品</label><select id="cmp-b"></select><div class="frame" data-slot="b"></div><p data-cap="b"></p></div></div></div>
+<div class="pair"><div><label class="sr" for="cmp-a">左边的作品</label><select id="cmp-a"></select><div class="frame" data-slot="a"></div><p data-cap="a"></p></div><div><label class="sr" for="cmp-b">右边的作品</label><select id="cmp-b"></select><div class="frame" data-slot="b"></div><p data-cap="b"></p></div></div><p class="note" data-packs hidden>两边用的题面版本不同，差别不全是选手造成的。</p></div>
 <script type="application/json">${json({ items, challenges: chs.map((c) => ({ id: c.id, kind: c.kind, shots: c.shots })) })}</script></section>`;
 }
 

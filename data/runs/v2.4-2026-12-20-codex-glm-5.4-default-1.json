@@ -13,7 +13,7 @@
   "note": "前两题写完方案后没有动手改代码。",
   "results": [
     {
-      "task": "B-01",
+      "task": "Q01",
       "rounds": [
         "fail"
       ],
@@ -21,7 +21,7 @@
       "costUsd": 0.16735
     },
     {
-      "task": "S-02",
+      "task": "Q04",
       "rounds": [
         "fail"
       ],
@@ -29,7 +29,7 @@
       "costUsd": 0.245946
     },
     {
-      "task": "G-03",
+      "task": "Q07",
       "rounds": [
         "fail",
         "regression"
@@ -37,7 +37,7 @@
       "costUsd": 1.109048
     },
     {
-      "task": "D-04",
+      "task": "Q10",
       "rounds": [
         "regression",
         "regression",
@@ -46,7 +46,7 @@
       "costUsd": 3.48716
     },
     {
-      "task": "K-05",
+      "task": "Q13",
       "rounds": [
         "pass"
       ],

@@ -1,6 +1,7 @@
 {
   "id": "pelican-film-opus-default",
   "challenge": "pelican-film",
+  "pack": "v1",
   "contestant": "claude-subagent-claude-opus-default",
   "date": "2026-12-21",
   "stage": "rehearsal",

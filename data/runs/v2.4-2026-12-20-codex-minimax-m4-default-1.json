@@ -12,7 +12,7 @@
   },
   "results": [
     {
-      "task": "B-01",
+      "task": "Q01",
       "rounds": [
         "pass"
       ],
@@ -20,7 +20,7 @@
       "costUsd": 0.141348
     },
     {
-      "task": "S-02",
+      "task": "Q04",
       "rounds": [
         "pass"
       ],
@@ -28,7 +28,7 @@
       "costUsd": 0.25399
     },
     {
-      "task": "G-03",
+      "task": "Q07",
       "rounds": [
         "pass"
       ],
@@ -36,7 +36,7 @@
       "costUsd": 0.510124
     },
     {
-      "task": "D-04",
+      "task": "Q10",
       "rounds": [
         "fail",
         "fail",
@@ -46,7 +46,7 @@
       "costUsd": 1.644084
     },
     {
-      "task": "K-05",
+      "task": "Q13",
       "rounds": [
         "pass"
       ],
