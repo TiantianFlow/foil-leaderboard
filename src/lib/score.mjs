@@ -53,6 +53,13 @@ export function summary(db, releaseId, contestantId) {
   };
 }
 
+// 成绩表上的用时和费用：把考过的题加起来。同一题考过几场就取平均，算不出来返回 null。
+export function totals(s) {
+  const tasks = [...s.perTask.values()].map((x) => x.attempts); const n = tasks[0]?.length ?? 0; const even = tasks.every((a) => a.length === n);
+  const per = (k) => sumOrNull(tasks.map((a) => (a.every((x) => x[k] != null) ? mean(a.map((x) => x[k])) : null)));
+  return { seconds: even && s.seconds != null ? s.seconds / n : per('seconds'), cost: even && s.cost != null ? s.cost / n : per('costUsd'), sittings: even ? n : null };
+}
+
 // 还在考的大版本考到哪了：名单里谁考完了、谁还差哪几题，成绩截至哪天。考完的大版本返回 null。
 export function progress(db, releaseId) {
   const release = db.by.releases.get(releaseId); if (release.status !== 'running') return null;

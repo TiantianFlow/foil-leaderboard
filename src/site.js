@@ -21,9 +21,9 @@
   }
 
   const NAMES = { pass: '修好了', regression: '修好了，但碰坏了别处', fail: '没修好' }; const CLS = { pass: 'hit', regression: 'off', fail: 'miss' };
-  function lamps(rounds, chances) {
-    const label = rounds.map((o, i) => `第 ${i + 1} 轮${NAMES[o]}`).join('，'); const s = el('span', { className: 'lamps', title: label }); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label);
-    rounds.forEach((o, i) => s.append(el('i', { className: `lamp ${CLS[o]}`, textContent: o === 'pass' ? i + 1 : '' }))); for (let i = rounds.length; i < chances; i++) s.append(el('i', { className: 'lamp unused' })); return s;
+  function lamps(rounds, points) {
+    const label = rounds.map((o, i) => `第 ${i + 1} 轮${NAMES[o]}${o === 'pass' ? `，得 ${points[i]} 分` : ''}`).join('，'); const s = el('span', { className: 'lamps', title: label }); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label);
+    rounds.forEach((o, i) => s.append(el('i', { className: `lamp ${CLS[o]}`, textContent: o === 'pass' ? points[i] : '' }))); for (let i = rounds.length; i < points.length; i++) s.append(el('i', { className: 'lamp unused' })); return s;
   }
   const num = (v) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(2)));
   const dur = (s) => (s < 90 ? `${Math.round(s)} 秒` : s < 5400 ? `${(s / 60).toFixed(1)} 分钟` : `${(s / 3600).toFixed(1)} 小时`);
@@ -51,7 +51,7 @@
       if (!both.length) { out.append(el('p', { textContent: `这两位在${bankSel.options[bankSel.selectedIndex].textContent}里没有考过同一道题，没法比。换一位对手试试。` })); return; }
       out.append(el('div', { className: 'duel-score' }, el('b', { textContent: num(a), className: a > b ? 'win' : '' }), el('span', { textContent: `${both.length} 道共同考题` }), el('b', { textContent: num(b), className: b > a ? 'win' : '' })));
       for (const t of both) {
-        const side = (id) => { const at = c[id][t].attempts; const s = mean(at, 'seconds'); const u = mean(at, 'costUsd'); return el('div', {}, ...at.map((x) => lamps(x.rounds, db.tasks[t].points.length)), el('small', { textContent: [`${num(c[id][t].points)} 分`, s != null && dur(s), u != null && usd(u)].filter(Boolean).join('，') })); };
+        const side = (id) => { const at = c[id][t].attempts; const s = mean(at, 'seconds'); const u = mean(at, 'costUsd'); return el('div', {}, ...at.map((x) => lamps(x.rounds, db.tasks[t].points)), el('small', { textContent: [`${num(c[id][t].points)} 分`, s != null && dur(s), u != null && usd(u)].filter(Boolean).join('，') })); };
         out.append(el('div', { className: 'duel-row' }, side(A.value), el('div', {}, el('a', { href: db.links[t], textContent: t }), el('small', { textContent: db.tasks[t].tier })), side(B.value)));
       }
       out.append(el('p', { textContent: `${a === b ? '打平。' : ''}考过几场的题取平均分。只考了一场的，运气成分大。` }));

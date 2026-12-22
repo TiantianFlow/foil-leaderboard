@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { load, validate } from '../src/lib/data.mjs';
-import { metrics, pointsFor, rank, record, summary, runsOf, progress } from '../src/lib/score.mjs';
+import { lamps } from '../src/components.mjs';
+import { metrics, pointsFor, rank, record, summary, runsOf, progress, totals } from '../src/lib/score.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const db = load(root);
@@ -30,6 +31,18 @@ test('v2.5 得分和成绩单一致', () => {
   assert.deepEqual(got['codex-deepseek-v4.1-flash-max'], [18, 30, 15]);
   assert.deepEqual(got['codex-kimi-k3.1-pro-max'], [17, 30, 15]);
   assert.deepEqual(got['codex-muse-ember-1.1-max'], [17, 30, 15]);
+});
+
+test('成绩表的用时和费用：考几场取平均，只考一部分就只加考过的', () => {
+  const v25 = totals(summary(db, 'v2.5', 'codex-deepseek-v4.1-flash-max')); near(v25.seconds, 9061.1); near(v25.cost, 8.1445);
+  const two = totals(summary(db, 'v2.4', 'codex-minimax-m4-default')); near(two.seconds, (3531 + 5771) / 2); near(two.cost, (2.875012 + 4.649655) / 2); assert.equal(two.sittings, 2);
+  const parts = totals(summary(db, 'v2.4', 'codex-gpt-6.3-astra-max')); near(parts.seconds, 1519.2 + 385);
+  assert.equal(totals(summary(db, 'v2.4', 'claude-code-claude-opus-5.5-medium')).cost, null);
+});
+
+test('绿灯写得分，第几轮留在读屏文字里', () => {
+  const s = String(lamps(['fail', 'pass'], [3, 2, 1]));
+  assert.match(s, /lamp hit">2</); assert.match(s, /第 2 轮修好了，得 2 分/); assert.equal(s.match(/unused/g).length, 1);
 });
 
 test('还在考的选手不排名，写明还差哪几题', () => {
