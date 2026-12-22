@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { load, validate } from '../src/lib/data.mjs';
+import { load, validate, visible } from '../src/lib/data.mjs';
 import { coverage, lamps } from '../src/components.mjs';
-import { metrics, pointsFor, rank, record, summary, runsOf, progress, totals } from '../src/lib/score.mjs';
+import { pages } from '../src/pages.mjs';
+import { maxPoints, metrics, pointsFor, rank, record, summary, runsOf, progress, tierOf, totals } from '../src/lib/score.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const db = load(root);
@@ -19,7 +23,7 @@ test('按第几轮修好给分', () => {
 });
 
 test('v2.4 全卷得分和当时的成绩单一致', () => {
-  const perRun = (id) => db.runs.filter((r) => r.contestant === id && r.release === 'v2.4').map((r) => r.results.reduce((a, x) => a + pointsFor(db.by.tiers.get(db.by.tasks.get(x.task).tier), x.rounds), 0));
+  const perRun = (id) => db.runs.filter((r) => r.contestant === id && r.release === 'v2.4').map((r) => r.results.reduce((a, x) => a + pointsFor(tierOf(db, r.release, x.task), x.rounds), 0));
   assert.deepEqual(perRun('codex-deepseek-v4.1-flash-default'), [5]);
   assert.deepEqual(perRun('codex-minimax-m4-default'), [7, 4]);
   assert.deepEqual(perRun('codex-glm-5.4-default'), [3, 7]);
@@ -112,4 +116,41 @@ test('榜单写清考了几题，考过几遍才写取平均', () => {
   assert.equal(say('v2.4', 'codex-deepseek-v4.1-flash-default'), '5 题全考完');
   assert.equal(say('v2.4', 'codex-minimax-m4-default'), '5 题全考完，取 2 场平均');
   assert.equal(coverage(summary(withNext('open', [old()]), 'v2.5', 'codex-gpt-6-luna-max')), '考了 2/15 题');
+});
+
+// 从文件读起，造一个等级分得不一样的 v9.0：原来的普通题并进困难，全部升到第 2 版，其余不动。
+function fromFiles(runs = [], edit = () => {}) {
+  const tmp = mkdtempSync(join(tmpdir(), 'site-')); cpSync(join(root, 'data'), join(tmp, 'data'), { recursive: true });
+  const next = JSON.parse(readFileSync(join(tmp, 'data/releases/v2.5.json'), 'utf8')); Object.assign(next, { release: 'v9.0', name: '题库 v9.0', status: 'running', tiers: { hard: { defects: [2, 9] } } });
+  for (const [id, x] of Object.entries(next.tasks)) if (tierOf(db, 'v2.5', id)?.id === 'normal') Object.assign(x, { revision: 2, tier: 'hard' });
+  edit(next); writeFileSync(join(tmp, 'data/releases/v9.0.json'), JSON.stringify(next));
+  for (const r of runs) writeFileSync(join(tmp, `data/runs/${r.id}.json`), JSON.stringify(r));
+  const out = load(tmp); rmSync(tmp, { recursive: true }); return out;
+}
+const sat = (over = {}) => old({ id: 'v9.0-x', release: 'v9.0', seconds: 200, cost: { basis: 'metered', usd: 0.2 }, results: [{ task: 'Q04', revision: 2, rounds: ['pass'], seconds: 200, costUsd: 0.2 }], ...over });
+
+test('等级跟着大版本走，老版本的分数不变', () => {
+  const next = fromFiles([sat()]); assert.deepEqual(validate(next, root), []);
+  assert.deepEqual(next.by.releases.get('v9.0').levels.map((t) => t.name), ['简单', '困难', '专家', '地狱']); assert.equal(next.by.releases.get('v2.5').levels.length, 5);
+  assert.equal(maxPoints(next, 'v2.5'), 30); assert.equal(maxPoints(next, 'v9.0'), 33);
+  assert.deepEqual(tierOf(next, 'v9.0', 'Q07').defects, [2, 9]); assert.deepEqual(tierOf(next, 'v2.5', 'Q07').defects, tierOf(db, 'v2.5', 'Q07').defects);
+  for (const c of db.contestants) assert.equal(summary(next, 'v2.5', c.id).points, summary(db, 'v2.5', c.id).points);
+});
+
+test('大版本有了自己的成绩才显示，只有沿用的或作废的不算', () => {
+  const text = (d) => pages(visible(d)).map((p) => [p.route, p.title, p.description, String(p.render({ url: (r) => r, asset: (r) => r }))].join('\n')).join('\n');
+  const plain = text(db); assert.ok(runsOf(fromFiles(), 'v9.0').length > 0);
+  assert.equal(text(fromFiles()), plain); assert.equal(text(fromFiles([sat({ status: 'void' })])), plain);
+  const shown = text(fromFiles([sat()])); for (const s of ['banks/v9.0.html', '题库 v9.0 正在考', 'v9.0 分四个等级', '五个等级']) assert.ok(shown.includes(s), s);
+});
+
+test('还没显示的大版本，它的新题和新选手也不露出来', () => {
+  const next = fromFiles([], (r) => { r.tasks.Q99 = { kind: 'code', revision: 1 }; r.roster.push('newcomer'); });
+  next.tasks.push({ id: 'Q99', tier: 'easy' }); next.contestants.push({ ...next.contestants[0], id: 'newcomer' });
+  const v = visible(next); assert.ok(!v.by.tasks.has('Q99')); assert.ok(!v.by.contestants.has('newcomer')); assert.equal(v.contestants.length, db.contestants.length);
+});
+
+test('换了给分却没升版，或者默认大版本还没成绩，会被拦下', () => {
+  const same = fromFiles([], (r) => { r.tasks.Q04.revision = 1; }); assert.ok(validate(same, root).some((e) => e.includes('v9.0.json Q04') && e.includes('升一版')));
+  const early = fromFiles(); early.site.defaultRelease = 'v9.0'; assert.ok(validate(early, root).some((e) => e.includes('defaultRelease')));
 });

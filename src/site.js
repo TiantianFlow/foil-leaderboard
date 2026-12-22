@@ -51,8 +51,8 @@
       if (!both.length) { out.append(el('p', { textContent: `这两位在${bankSel.options[bankSel.selectedIndex].textContent}里没有考过同一道题，没法比。换一位对手试试。` })); return; }
       out.append(el('div', { className: 'duel-score' }, el('b', { textContent: num(a), className: a > b ? 'win' : '' }), el('span', { textContent: `${both.length} 道共同考题` }), el('b', { textContent: num(b), className: b > a ? 'win' : '' })));
       for (const t of both) {
-        const side = (id) => { const at = c[id][t].attempts; const s = mean(at, 'seconds'); const u = mean(at, 'costUsd'); return el('div', {}, ...at.map((x) => lamps(x.rounds, db.tasks[t].points)), el('small', { textContent: [`${num(c[id][t].points)} 分`, s != null && dur(s), u != null && usd(u)].filter(Boolean).join('，') })); };
-        out.append(el('div', { className: 'duel-row' }, side(A.value), el('div', {}, el('a', { href: db.links[t], textContent: t }), el('small', { textContent: db.tasks[t].tier })), side(B.value)));
+        const side = (id) => { const at = c[id][t].attempts; const s = mean(at, 'seconds'); const u = mean(at, 'costUsd'); return el('div', {}, ...at.map((x) => lamps(x.rounds, db.banks[bankSel.value].tiers[t].points)), el('small', { textContent: [`${num(c[id][t].points)} 分`, s != null && dur(s), u != null && usd(u)].filter(Boolean).join('，') })); };
+        out.append(el('div', { className: 'duel-row' }, side(A.value), el('div', {}, el('a', { href: db.links[t], textContent: t }), el('small', { textContent: db.banks[bankSel.value].tiers[t].name })), side(B.value)));
       }
       out.append(el('p', { textContent: `${a === b ? '打平。' : ''}同一道题考过几遍的取平均分。` }));
     };

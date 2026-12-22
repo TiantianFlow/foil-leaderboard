@@ -1,7 +1,7 @@
 import { mask } from './art.mjs';
 import { date, duration, html, num, usd } from './lib/html.mjs';
 import { ability } from './lib/ability.mjs';
-import { stillIn, summary, totals } from './lib/score.mjs';
+import { stillIn, summary, tierOf, totals } from './lib/score.mjs';
 
 const OUT = { pass: ['hit', '修好了'], regression: ['off', '修好了，但碰坏了别处'], fail: ['miss', '没修好'] };
 
@@ -76,11 +76,11 @@ export function whoLink(db, ctx, id) {
 
 // 灯板：行是选手，列是题目，格子里每行一场，最后一列是得分。
 export function matrix(db, ctx, bank, ids) {
-  return html`<div class="scroll"><table class="matrix ${bank.tasks.length > 8 ? 'wide' : ''}"><thead><tr><th scope="col">选手</th>${bank.tasks.map((t) => { const tier = db.by.tiers.get(db.by.tasks.get(t).tier); return html`<th scope="col"><a href="${ctx.url(`tasks/${t}.html`)}">${t}</a><small>${tier.name}</small></th>`; })}<th scope="col" class="r">得分</th></tr></thead><tbody>
+  return html`<div class="scroll"><table class="matrix ${bank.tasks.length > 8 ? 'wide' : ''}"><thead><tr><th scope="col">选手</th>${bank.tasks.map((t) => { const tier = tierOf(db, bank.id, t); return html`<th scope="col"><a href="${ctx.url(`tasks/${t}.html`)}">${t}</a><small>${tier.name}</small></th>`; })}<th scope="col" class="r">得分</th></tr></thead><tbody>
 ${ids.map((id) => {
     const s = summary(db, bank.id, id);
     return html`<tr><th scope="row">${whoLink(db, ctx, id)}</th>${bank.tasks.map((t) => {
-      const { points } = db.by.tiers.get(db.by.tasks.get(t).tier); const p = s.perTask.get(t);
+      const { points } = tierOf(db, bank.id, t); const p = s.perTask.get(t);
       return html`<td>${p ? p.attempts.map((a) => lamps(a.rounds, points)) : html`<span class="none">未考</span>`}</td>`;
     })}<td class="r score">${s.attempts.length ? html`<b>${num(s.points)}</b><small>/${s.max}</small>` : html`<small>等成绩</small>`}</td></tr>`;
   })}</tbody></table></div>`;

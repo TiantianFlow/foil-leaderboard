@@ -21,8 +21,22 @@ export function load(root) {
   for (const r of db.releases) {
     r.list = Object.entries(r.tasks).map(([id, x]) => ({ id, ...x })); r.revisions = new Map(r.list.map((x) => [x.id, x.revision ?? null]));
     r.visuals = r.list.filter((x) => x.kind === 'visual'); r.tasks = r.list.filter((x) => x.kind !== 'visual').map((x) => x.id);
+    // 等级跟着大版本走。清单里没写的，用 tasks.json 和 tiers.json 的。levels 是这个大版本用到的等级，从易到难。
+    r.own = r.tiers ?? {}; const all = db.tiers.map((t) => ({ ...t, ...r.own[t.id] })); r.moved = new Map(r.list.filter((x) => 'tier' in x).map((x) => [x.id, x.tier]));
+    r.tiers = new Map(r.tasks.map((id) => [id, all.find((t) => t.id === (r.moved.get(id) ?? db.by.tasks.get(id)?.tier))])); r.levels = all.filter((t) => [...r.tiers.values()].includes(t));
   }
   return db;
+}
+
+// 能放到页面上的数据。大版本有了自己考出来的成绩才显示，只有沿用的老成绩不算。
+// 还没显示的大版本，连同只出现在它里面的题和选手，页面上一处都不提。
+export function visible(db) {
+  const graded = new Set(db.runs.filter((r) => r.status === 'valid' && r.results.length).map((r) => r.release)); const [releases, hidden] = [true, false].map((v) => db.releases.filter((r) => graded.has(r.id) === v));
+  const only = (list) => { const shown = new Set(releases.flatMap(list)); return new Set(hidden.flatMap(list).filter((x) => !shown.has(x))); };
+  const newTasks = only((r) => r.list.map((x) => x.id)); const newPeople = only((r) => r.roster ?? []); const busy = new Set([...db.runs, ...db.works].map((x) => x.contestant)); const exhibited = new Set(db.works.map((w) => w.task));
+  const out = { ...db, releases, hidden, tasks: db.tasks.filter((t) => !newTasks.has(t.id)), challenges: db.challenges.filter((c) => !newTasks.has(c.id) || exhibited.has(c.id)), contestants: db.contestants.filter((c) => !newPeople.has(c.id) || busy.has(c.id)) };
+  out.by = { ...db.by }; for (const k of ['releases', 'tasks', 'challenges', 'contestants']) out.by[k] = new Map(out[k].map((x) => [x.id, x]));
+  return out;
 }
 
 export function validate(db, root) {
@@ -39,7 +53,8 @@ export function validate(db, root) {
       if (x._file && x._file !== `${x.id}.json`) bad(`${k}/${x._file}`, `文件名要和 id "${x.id}" 一致`);
     }
   }
-  for (const t of db.tiers) if (!Array.isArray(t.points) || !t.points.length || !t.points.every(isNum)) bad(`tiers ${t.id}`, 'points 要写每一轮通过给几分');
+  const okPoints = (v) => Array.isArray(v) && v.length > 0 && v.every(isNum);
+  for (const t of db.tiers) if (!okPoints(t.points)) bad(`tiers ${t.id}`, 'points 要写每一轮通过给几分');
   for (const m of db.models) ref(`models ${m.id}`, 'vendors', m.vendor);
   const seen = new Set();
   for (const c of db.contestants) {
@@ -58,8 +73,12 @@ export function validate(db, root) {
     if (/-dev$/.test(b.id)) bad(w, '还在开发的大版本不放进网站');
     if (!['open', 'cut'].includes(b.network)) bad(w, 'network 只能是 open 或 cut');
     b.tasks.forEach((t) => ref(w, 'tasks', t)); b.visuals.forEach((x) => ref(w, 'challenges', x.id));
-    for (const x of b.list) { const extra = Object.keys(x).filter((k) => !['id', 'kind', 'revision'].includes(k)); if (extra.length) bad(`${w} ${x.id}`, `网站是公开的，清单里只留 kind 和 revision，去掉 ${extra.join('、')}`); if (!['code', 'visual'].includes(x.kind)) bad(`${w} ${x.id}`, 'kind 只能是 code 或 visual'); }
+    for (const x of b.list) { const extra = Object.keys(x).filter((k) => !['id', 'kind', 'revision', 'tier'].includes(k)); if (extra.length) bad(`${w} ${x.id}`, `网站是公开的，清单里只留 kind、revision 和 tier，去掉 ${extra.join('、')}`); if (!['code', 'visual'].includes(x.kind)) bad(`${w} ${x.id}`, 'kind 只能是 code 或 visual'); }
     for (const x of b.list) if (b.archive ? x.revision != null : !isRev(x.revision)) bad(`${w} ${x.id}`, b.archive ? '存档的老版本不写 revision' : 'revision 要写第几版，从 1 开始');
+    for (const [id, tier] of b.moved) { if (b.tasks.includes(id)) ref(`${w} ${id}`, 'tiers', tier); else bad(`${w} ${id}`, '视觉题不打分，不写 tier'); }
+    for (const [id, own] of Object.entries(b.own)) { ref(`${w} tiers`, 'tiers', id); const extra = Object.keys(own).filter((k) => !['points', 'defects', 'blurb'].includes(k)); if (extra.length) bad(`${w} tiers ${id}`, `只能改 points、defects 和 blurb，去掉 ${extra.join('、')}`); if ('points' in own && !okPoints(own.points)) bad(`${w} tiers ${id}`, 'points 要写每一轮通过给几分'); }
+    // 沿用的老成绩要按同样的机会和分值算，所以换了给分就得升一版。
+    if (!b.archive) for (const o of db.releases.slice(0, db.releases.indexOf(b))) if (!o.archive) for (const t of b.tasks) if (o.revisions.has(t) && o.revisions.get(t) === b.revisions.get(t) && String(o.tiers.get(t)?.points) !== String(b.tiers.get(t)?.points)) bad(`${w} ${t}`, `每轮给分和 ${o.id} 不一样，版本却没变，老成绩会算错。要么升一版，要么改回原来的等级`);
     (b.roster ?? []).forEach((c) => ref(w, 'contestants', c));
   }
   for (const b of db.boards) {
@@ -88,7 +107,7 @@ export function validate(db, root) {
       if (bank && !bank.tasks.includes(x.task)) { bad(wt, `不在 ${r.release} 的题目里`); continue; }
       if (bank && (x.revision ?? null) !== bank.revisions.get(x.task)) bad(wt, bank.archive ? '存档的老版本不写 revision' : `revision 和 ${r.release} 清单里的第 ${bank.revisions.get(x.task)} 版对不上`);
       if (tasks.has(x.task)) bad(wt, '同一场里出现了两次，请拆成两个 run'); tasks.add(x.task);
-      const max = db.by.tiers.get(db.by.tasks.get(x.task)?.tier)?.points.length;
+      const max = bank?.tiers.get(x.task)?.points?.length;
       const pass = x.rounds.indexOf('pass');
       if (!x.rounds.length || !x.rounds.every((o) => OUTCOMES.includes(o))) bad(wt, `rounds 每项只能是 ${OUTCOMES.join('、')}`);
       if (x.rounds.length > max) bad(wt, `这个等级只有 ${max} 次机会，写了 ${x.rounds.length} 轮`);
@@ -133,6 +152,7 @@ export function validate(db, root) {
     for (const [n, v] of Object.entries(m.values)) if (!(v === null || (Number.isFinite(v) && (type !== 'log' || v > 0)))) bad(w, `${n} 的读数不对：${v}`);
   }
   ref('site.json defaultRelease', 'releases', db.site.defaultRelease);
+  if (!db.runs.some((r) => r.release === db.site.defaultRelease && r.status === 'valid' && r.results.length)) bad('site.json defaultRelease', `${db.site.defaultRelease} 还没有自己的成绩，不能当默认大版本`);
   ref('site.json defaultBoard', 'boards', db.site.defaultBoard);
   (db.site.featuredDuel ?? []).forEach((c) => ref('site.json featuredDuel', 'contestants', c));
   return errors;

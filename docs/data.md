@@ -6,7 +6,8 @@
 
 | 想做什么 | 改哪里 |
 | --- | --- |
-| 改等级名字、机会、每轮给分、颜色 | `data/tiers.json`，改 `name` 一处，全站跟着变 |
+| 改等级名字、颜色 | `data/tiers.json`，改 `name` 一处，全站跟着变 |
+| 新的大版本换等级 | 写在它自己的 `data/releases/` 文件里，见[等级跟着大版本走](#等级跟着大版本走)。不要动 `tiers.json` 的给分和 `tasks.json` 的 `tier`，老版本的分数靠它们算 |
 | 加一位选手 | `data/contestants.json` 加一行：harness、模型、思考强度。没有的先加到 `harnesses.json`、`models.json`、`efforts.json`。再到 `data/abilities.json` 写上它在 Arena 的名字，没有就写原因 |
 | 更新或调整能力值 | 跑 `node scripts/update-abilities.mjs`，规则见 [abilities.md](abilities.md) |
 | 加一场成绩 | `data/runs/` 新建一个文件，见下面 |
@@ -69,9 +70,37 @@
 - `"archive": true` 的老版本单独存档，不往后带，也不收别的版本的成绩。v2.4 就是这样，它的题没有 `revision`。
 - 作品不打分，小版本相同就沿用，并排对比时两边的小版本不同，页面会提醒。
 
-名字以 `-dev` 结尾的版本还没发布，构建会拦下，定稿了再加。清单里也只留 `kind` 和 `revision`，其他字段不要带过来。
+名字以 `-dev` 结尾的版本还没发布，构建会拦下，定稿了再加。清单里也只留 `kind`、`revision` 和 `tier`，其他字段不要带过来。
 
-题号固定用 Q01、Q02 这样的流水号，不带等级，同一道题在不同题库版本里编号不变，新题接着往后编。等级只写在 `data/tasks.json`。
+### 等级跟着大版本走
+
+清单里没写的，用 `data/tasks.json` 的 `tier` 和 `data/tiers.json` 的机会、给分。新版本有改动，只写改了的：
+
+```json
+"tiers": { "expert": { "defects": [3, 6] } },
+"tasks": {
+  "Q13": { "kind": "code", "revision": 2, "tier": "expert" }
+}
+```
+
+- 题的 `tier` 写它在这个大版本里的等级。没有题用到的等级，这个版本的页面就不列。
+- 顶层的 `tiers` 可以改某个等级的 `points`、`defects` 和 `blurb`，只在这个大版本里有效。
+- 每轮给分变了，那道题就要升一版，不然老成绩会按新分值算，构建会拦下。
+- 等级个数、满分、通过率都是现算的，不用另外改文字。`summary` 是手写的，记得对上。
+
+### 什么时候显示
+
+大版本有了自己考出来的有效成绩才显示，也就是 `data/runs/` 里有 `release` 写着它的场次。之前榜单、版本列表、选手卡、对阵和规则页都不提它，构建时会说一声“先不显示”。沿用的老成绩不算。作品不受影响，加了就显示。
+
+## 新的大版本开考后要加哪些文件
+
+1. `data/releases/<大版本>.json`：照上一个版本复制一份，改 `release`、`name`、`opened`、`summary`、`codebase` 和 `roster`，再改每道题的 `revision` 和 `tier`。`status` 写 `running`。可以先合并，没有成绩时不会显示。
+2. 有新题、新选手，先加 `data/tasks.json`、`data/contestants.json` 等，见上面的表。
+3. `data/runs/<场次 id>.json`：每位选手一个文件，只放这次新考的题。沿用的题不要抄过来，构建会自己带。合并后这个大版本就出现了。
+4. 作品：`public/works/<作品 id>/` 和 `data/works/<作品 id>.json`。
+5. 名单里的选手都考满后，把 `status` 改成 `scored`。想让首页和排行榜默认打开它，再改 `data/site.json` 的 `defaultRelease`。
+
+题号固定用 Q01、Q02 这样的流水号，不带等级，同一道题在不同题库版本里编号不变，新题接着往后编。
 
 ## 排名规则
 

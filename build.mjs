@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { createHash } from 'node:crypto';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { load, validate } from './src/lib/data.mjs';
+import { load, validate, visible } from './src/lib/data.mjs';
 import { html, raw } from './src/lib/html.mjs';
 import { pages, shell } from './src/pages.mjs';
 
@@ -13,9 +13,10 @@ const root = dirname(fileURLToPath(import.meta.url));
 const bundle = process.argv.includes('--bundle'); const check = process.argv.includes('--check');
 const fail = (list) => { console.error(`构建停止，有 ${list.length} 个问题：\n${list.map((x) => `  - ${x}`).join('\n')}`); process.exit(1); };
 
-const db = load(root);
-const errors = validate(db, root);
+const data = load(root);
+const errors = validate(data, root);
 if (errors.length) fail(errors);
+const db = visible(data);
 
 const all = pages(db); const routes = new Set(all.map((p) => p.route)); const broken = [];
 const slug = (route) => (route === 'index.html' ? 'home' : route.replace(/\.html$/, '').replace(/[^a-zA-Z0-9]+/g, '-'));
@@ -80,3 +81,4 @@ if (!check) {
   for (const [name, text] of files) { const p = join(out, name); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); }
 }
 console.log(`${check ? '检查通过' : `写到 ${out}`}：${all.length} 页，${db.contestants.length} 位选手，${db.runs.length} 场，${db.works.length} 件作品`);
+for (const r of db.hidden) console.log(`${r.id} 还没有自己考出来的成绩，页面上先不显示`);
