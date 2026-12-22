@@ -1,0 +1,29 @@
+{
+  "id": "v2.4-2026-12-20-claude-code-claude-opus-5.5-medium-1",
+  "bank": "v2.4",
+  "contestant": "claude-code-claude-opus-5.5-medium",
+  "date": "2026-12-20",
+  "status": "valid",
+  "harnessVersion": null,
+  "seconds": 984,
+  "cost": {
+    "basis": "subscription",
+    "equivalentUsd": 5.7294
+  },
+  "results": [
+    {
+      "task": "Q07",
+      "rounds": [
+        "pass"
+      ]
+    },
+    {
+      "task": "Q10",
+      "rounds": [
+        "regression",
+        "regression",
+        "regression"
+      ]
+    }
+  ]
+}

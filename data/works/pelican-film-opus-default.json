@@ -1,0 +1,15 @@
+{
+  "id": "pelican-film-opus-default",
+  "challenge": "pelican-film",
+  "pack": "v1",
+  "contestant": "claude-subagent-claude-opus-default",
+  "date": "2026-12-21",
+  "stage": "rehearsal",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "嘴里的鱼尾巴",
+  "spoiler": "鹈鹕嘴里露着鱼尾巴，看着像偷吃，到站才知道它是公交车：三条鱼坐着它的下喙滑下来上班去了，最后下车的“乘客”是另一只骑着车、嘴里同样露着鱼尾巴的鹈鹕，它骑走后的画面正好接回第一帧，这趟车没有终点。"
+}

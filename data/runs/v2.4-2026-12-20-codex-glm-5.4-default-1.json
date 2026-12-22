@@ -1,0 +1,57 @@
+{
+  "id": "v2.4-2026-12-20-codex-glm-5.4-default-1",
+  "bank": "v2.4",
+  "contestant": "codex-glm-5.4-default",
+  "date": "2026-12-20",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 5822,
+  "cost": {
+    "basis": "metered",
+    "usd": 7.350009
+  },
+  "note": "前两题写完方案后没有动手改代码。",
+  "results": [
+    {
+      "task": "Q01",
+      "rounds": [
+        "fail"
+      ],
+      "seconds": 170.6,
+      "costUsd": 0.16735
+    },
+    {
+      "task": "Q04",
+      "rounds": [
+        "fail"
+      ],
+      "seconds": 238.6,
+      "costUsd": 0.245946
+    },
+    {
+      "task": "Q07",
+      "rounds": [
+        "fail",
+        "regression"
+      ],
+      "costUsd": 1.109048
+    },
+    {
+      "task": "Q10",
+      "rounds": [
+        "regression",
+        "regression",
+        "regression"
+      ],
+      "costUsd": 3.48716
+    },
+    {
+      "task": "Q13",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 2125.9,
+      "costUsd": 2.340505
+    }
+  ]
+}

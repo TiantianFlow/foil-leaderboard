@@ -1,0 +1,57 @@
+{
+  "id": "v2.4-2026-12-20-codex-minimax-m4-default-2",
+  "bank": "v2.4",
+  "contestant": "codex-minimax-m4-default",
+  "date": "2026-12-20",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 5771,
+  "cost": {
+    "basis": "metered",
+    "usd": 4.649655
+  },
+  "results": [
+    {
+      "task": "Q01",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 311.7,
+      "costUsd": 0.166852
+    },
+    {
+      "task": "Q04",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 311.9,
+      "costUsd": 0.224402
+    },
+    {
+      "task": "Q07",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 367.3,
+      "costUsd": 0.324728
+    },
+    {
+      "task": "Q10",
+      "rounds": [
+        "regression",
+        "fail",
+        "fail"
+      ],
+      "costUsd": 1.430176
+    },
+    {
+      "task": "Q13",
+      "rounds": [
+        "regression",
+        "regression",
+        "regression"
+      ],
+      "costUsd": 2.503497
+    }
+  ]
+}

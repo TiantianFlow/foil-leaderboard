@@ -1,0 +1,38 @@
+{
+  "id": "v2.5",
+  "name": "题库 v2.5",
+  "status": "running",
+  "opened": "2026-12-21",
+  "tasks": [
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "Q06",
+    "Q07",
+    "Q08",
+    "Q09",
+    "Q10",
+    "Q11",
+    "Q12",
+    "Q13",
+    "Q14",
+    "Q15"
+  ],
+  "codebase": {
+    "lines": 11611,
+    "files": 214,
+    "regressionTests": 122
+  },
+  "summary": "每个等级三道题，满分 30 分。六位选手用同一个 harness、同一档思考强度，每题考一场。",
+  "roster": [
+    "codex-gpt-6-luna-max",
+    "codex-kimi-k3.1-pro-max",
+    "codex-gpt-6.2-sol-max",
+    "codex-muse-ember-1.1-max",
+    "codex-deepseek-v4.1-flash-max",
+    "codex-claude-sonnet-5.6-max"
+  ],
+  "notes": []
+}

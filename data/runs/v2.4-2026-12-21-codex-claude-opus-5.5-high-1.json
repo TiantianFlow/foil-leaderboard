@@ -1,0 +1,25 @@
+{
+  "id": "v2.4-2026-12-21-codex-claude-opus-5.5-high-1",
+  "bank": "v2.4",
+  "contestant": "codex-claude-opus-5.5-high",
+  "date": "2026-12-21",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 1317,
+  "cost": {
+    "basis": "metered",
+    "usd": 13.1771
+  },
+  "results": [
+    {
+      "task": "Q10",
+      "rounds": [
+        "regression",
+        "regression",
+        "regression"
+      ],
+      "seconds": 1317,
+      "costUsd": 13.1771
+    }
+  ]
+}

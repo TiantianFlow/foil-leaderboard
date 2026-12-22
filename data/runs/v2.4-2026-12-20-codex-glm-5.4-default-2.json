@@ -1,0 +1,58 @@
+{
+  "id": "v2.4-2026-12-20-codex-glm-5.4-default-2",
+  "bank": "v2.4",
+  "contestant": "codex-glm-5.4-default",
+  "date": "2026-12-20",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 7275,
+  "cost": {
+    "basis": "metered",
+    "usd": 7.198482
+  },
+  "note": "Q04 途中断线重连，用时偏长。",
+  "results": [
+    {
+      "task": "Q01",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 241.7,
+      "costUsd": 0.272836
+    },
+    {
+      "task": "Q04",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 2494.9,
+      "costUsd": 1.209843
+    },
+    {
+      "task": "Q07",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 970.1,
+      "costUsd": 1.59912
+    },
+    {
+      "task": "Q10",
+      "rounds": [
+        "regression",
+        "regression",
+        "regression"
+      ],
+      "seconds": 2980,
+      "costUsd": 3.637979
+    },
+    {
+      "task": "Q13",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 588.3,
+      "costUsd": 0.478704
+    }
+  ]
+}

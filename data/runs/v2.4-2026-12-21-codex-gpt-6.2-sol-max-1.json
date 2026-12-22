@@ -1,0 +1,31 @@
+{
+  "id": "v2.4-2026-12-21-codex-gpt-6.2-sol-max-1",
+  "bank": "v2.4",
+  "contestant": "codex-gpt-6.2-sol-max",
+  "date": "2026-12-21",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 3276,
+  "cost": {
+    "basis": "metered",
+    "usd": 3.2468
+  },
+  "results": [
+    {
+      "task": "Q07",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 1842,
+      "costUsd": 1.8527
+    },
+    {
+      "task": "Q13",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 1434,
+      "costUsd": 1.3941
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+[
+  {
+    "id": "low",
+    "name": "low",
+    "level": 1
+  },
+  {
+    "id": "medium",
+    "name": "medium",
+    "level": 2
+  },
+  {
+    "id": "high",
+    "name": "high",
+    "level": 3
+  },
+  {
+    "id": "xhigh",
+    "name": "xhigh",
+    "level": 4
+  },
+  {
+    "id": "max",
+    "name": "max",
+    "level": 5
+  },
+  {
+    "id": "default",
+    "name": "默认",
+    "level": null,
+    "note": "开考时没有指定思考强度，用的是模型自带的默认值"
+  }
+]

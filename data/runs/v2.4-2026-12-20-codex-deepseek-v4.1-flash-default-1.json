@@ -1,0 +1,53 @@
+{
+  "id": "v2.4-2026-12-20-codex-deepseek-v4.1-flash-default-1",
+  "bank": "v2.4",
+  "contestant": "codex-deepseek-v4.1-flash-default",
+  "date": "2026-12-20",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 4941,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.665264
+  },
+  "results": [
+    {
+      "task": "Q01",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 192.3
+    },
+    {
+      "task": "Q04",
+      "rounds": [
+        "fail"
+      ],
+      "seconds": 452.3
+    },
+    {
+      "task": "Q07",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 549.5
+    },
+    {
+      "task": "Q10",
+      "rounds": [
+        "fail",
+        "fail",
+        "fail"
+      ],
+      "seconds": 2135.2
+    },
+    {
+      "task": "Q13",
+      "rounds": [
+        "fail",
+        "pass"
+      ],
+      "seconds": 1612.2
+    }
+  ]
+}

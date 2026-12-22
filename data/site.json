@@ -1,0 +1,14 @@
+{
+  "name": "Foil Bench",
+  "tagline": "让 AI 编程选手去修祖传代码",
+  "description": "Foil Bench 把 AI 编程选手关进一套祖传代码里修 bug，记录谁修得好、修得快、修得省。",
+  "url": "",
+  "lang": "zh-CN",
+  "repo": "",
+  "defaultBank": "v2.4",
+  "defaultBoard": "score",
+  "featuredDuel": [
+    "codex-gpt-6.3-astra-max",
+    "codex-gpt-6.3-astra-low"
+  ]
+}

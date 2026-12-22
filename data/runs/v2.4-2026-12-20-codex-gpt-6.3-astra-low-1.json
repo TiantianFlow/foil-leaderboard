@@ -1,0 +1,31 @@
+{
+  "id": "v2.4-2026-12-20-codex-gpt-6.3-astra-low-1",
+  "bank": "v2.4",
+  "contestant": "codex-gpt-6.3-astra-low",
+  "date": "2026-12-20",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 840,
+  "cost": {
+    "basis": "metered",
+    "usd": 3.664072
+  },
+  "note": "开考时没指定思考强度，落到了默认的 low。",
+  "results": [
+    {
+      "task": "Q07",
+      "rounds": [
+        "fail",
+        "fail"
+      ]
+    },
+    {
+      "task": "Q10",
+      "rounds": [
+        "fail",
+        "fail",
+        "fail"
+      ]
+    }
+  ]
+}
