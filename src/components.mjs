@@ -28,7 +28,7 @@ export function record(db, id) {
   const parts = [];
   for (const bank of [...db.releases].reverse()) {
     const s = summary(db, bank.id, id);
-    if (s.attempts.length) parts.push(`${bank.id} 得 ${num(s.points)}/${s.max} 分，${stillIn(db, bank.id, id) ? '还在考，' : ''}考了 ${s.covered.length}/${bank.tasks.length} 题`);
+    if (s.attempts.length) parts.push(`${bank.id} 得 ${num(s.points)}/${s.max} 分，${stillIn(db, bank.id, id) ? '还在考，' : ''}${coverage(s)}`);
     else if (bank.status === 'running' && bank.roster?.includes(id)) parts.push(`${bank.id} 考试中`);
   }
   const works = db.works.filter((w) => w.contestant === id).length;
@@ -74,22 +74,29 @@ export function whoLink(db, ctx, id) {
   return html`<a class="who" href="${ctx.url(`contestants/${id}.html`)}"><span class="who-face">${mask(w.model, w.color, w.effort.level)}</span><span><b>${w.model.name}</b><small>${w.harness.name} · ${w.effort.name}</small></span></a>`;
 }
 
-// 灯板：行是选手，列是题目，格子里每行一场。
+// 灯板：行是选手，列是题目，格子里每行一场，最后一列是得分。
 export function matrix(db, ctx, bank, ids) {
-  return html`<div class="scroll"><table class="matrix ${bank.tasks.length > 8 ? 'wide' : ''}"><thead><tr><th scope="col">选手</th><th scope="col" class="r sum">得分</th><th scope="col" class="r sum">用时</th><th scope="col" class="r sum">费用</th>${bank.tasks.map((t) => { const tier = db.by.tiers.get(db.by.tasks.get(t).tier); return html`<th scope="col"><a href="${ctx.url(`tasks/${t}.html`)}">${t}</a><small>${tier.name}</small></th>`; })}</tr></thead><tbody>
+  return html`<div class="scroll"><table class="matrix ${bank.tasks.length > 8 ? 'wide' : ''}"><thead><tr><th scope="col">选手</th>${bank.tasks.map((t) => { const tier = db.by.tiers.get(db.by.tasks.get(t).tier); return html`<th scope="col"><a href="${ctx.url(`tasks/${t}.html`)}">${t}</a><small>${tier.name}</small></th>`; })}<th scope="col" class="r">得分</th></tr></thead><tbody>
 ${ids.map((id) => {
-    const s = summary(db, bank.id, id); const t = totals(s); const none = !s.attempts.length; const time = t.seconds == null ? '没有记录' : duration(t.seconds); const cost = t.cost != null ? usd(t.cost) : s.subscription ? '订阅内' : '没有记录';
-    const scope = none ? '' : !s.full ? `${s.covered.length} 题合计` : t.sittings > 1 ? `${t.sittings} 场平均` : ''; const small = scope && html`<small>${scope}</small>`;
-    return html`<tr><th scope="row">${whoLink(db, ctx, id)}${none ? '' : html`<span class="row-sum"><b>${num(s.points)}/${s.max} 分</b><span>${time}</span><span>${cost}</span>${small}</span>`}</th><td class="r sum score">${s.attempts.length ? html`<b>${num(s.points)}</b><small>/${s.max}</small>` : html`<small>等成绩</small>`}</td><td class="r sum">${none ? '' : html`${time}${small}`}</td><td class="r sum">${none ? '' : html`${cost}${small}`}</td>${bank.tasks.map((t) => {
+    const s = summary(db, bank.id, id);
+    return html`<tr><th scope="row">${whoLink(db, ctx, id)}</th>${bank.tasks.map((t) => {
       const { points } = db.by.tiers.get(db.by.tasks.get(t).tier); const p = s.perTask.get(t);
       return html`<td>${p ? p.attempts.map((a) => lamps(a.rounds, points)) : html`<span class="none">未考</span>`}</td>`;
-    })}</tr>`;
+    })}<td class="r score">${s.attempts.length ? html`<b>${num(s.points)}</b><small>/${s.max}</small>` : html`<small>等成绩</small>`}</td></tr>`;
   })}</tbody></table></div>`;
 }
 
+// 考了多少：考满的写“15 题全考完”，整套考过几遍才写取几场平均。
+export function coverage(s) {
+  if (!s.full) return `考了 ${s.covered.length}/${s.release.tasks.length} 题`;
+  const { sittings } = totals(s);
+  return `${s.covered.length} 题全考完${sittings === 1 ? '' : sittings ? `，取 ${sittings} 场平均` : '，考过几场的题取平均'}`;
+}
+
+export const PENDING = '（待核对）';
 export function costText(run) {
   if (run.cost.basis === 'subscription') return run.cost.equivalentUsd ? `订阅内，折算约 ${usd(run.cost.equivalentUsd)}` : '订阅内，没有按量计费';
-  return usd(run.cost.usd);
+  return `${usd(run.cost.usd)}${run.cost.unverified ? PENDING : ''}`;
 }
 
 // 小版本：每道题自己数，改了题才加一。

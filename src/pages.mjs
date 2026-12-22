@@ -1,11 +1,13 @@
 import { hero, logo } from './art.mjs';
-import { costText, date, duration, idCard, lamps, legend, matrix, NETWORK, num, radar, reading, revision, stageTag, tierTag, usd, who, whoLink, workCard, workTask } from './components.mjs';
+import { costText, coverage, date, duration, idCard, lamps, legend, matrix, NETWORK, num, PENDING, radar, reading, revision, stageTag, tierTag, usd, who, whoLink, workCard, workTask } from './components.mjs';
 import { ability } from './lib/ability.mjs';
 import { html, json, range, raw } from './lib/html.mjs';
-import { attempts, maxPoints, metrics, passRate, progress, rank, record, runsOf, stillIn, summary, taskTable, tierOf } from './lib/score.mjs';
+import { attempts, maxPoints, metrics, passRate, progress, rank, record, runsOf, stillIn, summary, taskTable, tierOf, totals } from './lib/score.mjs';
 
 const pct = (v) => `${Math.round(v * 100)}%`;
 const METRIC_FMT = { points: (v) => num(v), firstPassRate: pct, secondsPerPoint: duration, costPerPoint: usd, seconds: duration, costUsd: usd };
+// 按每得 1 分折算的榜，旁边再写整套题一共用了多少。
+const PER_POINT = { secondsPerPoint: (t) => duration(t.seconds), costPerPoint: (t) => usd(t.cost) };
 const head = (title, lead, extra) => html`<header class="page-head"><h1>${title}</h1>${lead && html`<p class="lead">${lead}</p>`}${extra}</header>`;
 const crumbs = (ctx, items) => html`<nav class="crumbs" aria-label="位置">${items.map(([t, r]) => (r ? html`<a href="${ctx.url(r)}">${t}</a>` : html`<span>${t}</span>`))}</nav>`;
 const boardRoute = (bank, board) => `banks/${bank}-${board}.html`;
@@ -27,7 +29,7 @@ function live(db, bank) {
 function rankRows(db, ctx, bankId, board, limit) {
   const { ranked } = rank(db, bankId, board); const fmt = METRIC_FMT[board.metric];
   const top = Math.max(...ranked.map((x) => x.value)); const full = board.metric === 'points' ? maxPoints(db, db.by.releases.get(bankId).tasks) : board.metric === 'firstPassRate' ? 1 : top;
-  return html`<ol class="ranks">${ranked.slice(0, limit).map((x) => html`<li class="${x.rank === 1 ? 'first' : ''}"><span class="no">${x.rank}</span>${whoLink(db, ctx, x.id)}<span class="bar"><i style="width:${Math.max(2, (x.value / full) * 100).toFixed(1)}%"></i></span><span class="val"><b>${fmt(x.value)}</b><small>${board.metric === 'points' ? `满分 ${full}，` : board.metric === 'firstPassRate' ? '' : '每得 1 分，'}${x.s.runs.length > 1 ? `${x.s.runs.length} 场平均` : '只考了 1 场'}</small></span></li>`)}</ol>`;
+  return html`<ol class="ranks">${ranked.slice(0, limit).map((x) => html`<li class="${x.rank === 1 ? 'first' : ''}"><span class="no">${x.rank}</span>${whoLink(db, ctx, x.id)}<span class="bar"><i style="width:${Math.max(2, (x.value / full) * 100).toFixed(1)}%"></i></span><span class="val"><b>${fmt(x.value)}</b>${PER_POINT[board.metric] && html`<small>每得 1 分</small>`}<small>${`${board.metric === 'points' ? `满分 ${full}，` : ''}${coverage(x.s)}${PER_POINT[board.metric] ? `，共 ${PER_POINT[board.metric](totals(x.s))}` : ''}`.replaceAll(' ', '\u00a0')}</small></span></li>`)}</ol>`;
 }
 
 function home(db, ctx) {
@@ -53,7 +55,7 @@ function rules(db, ctx) {
     const a = attempts(db, { release: bank.id }).filter((x) => x.tier.id === t.id); const r = passRate(a);
     return html`<article style="--t:${t.color}"><h3>${t.name}</h3><p>${t.blurb}</p><dl><div><dt>机会</dt><dd>${t.points.length} 轮</dd></div><div><dt>得分</dt><dd>${t.points.map((p, i) => html`<span>第 ${i + 1} 轮 ${p} 分</span>`)}</dd></div><div><dt>藏了几处问题</dt><dd>${range(t.defects)} 处</dd></div><div><dt>${bank.id} 通过率</dt><dd>${r == null ? '还没人考' : html`${pct(r)}<small>${a.length} 场里过了 ${a.filter((x) => x.pass).length} 场</small>`}</dd></div></dl></article>`;
   })}</div></div></section>
-<section class="band tint" id="ranking"><div class="in cols"><div><h2>怎么排名</h2><p>每个大版本单独排，不同大版本的总分不能放在一起比。</p><p>只有考满全部题目的选手才有名次。只考了几道的，列在榜单下面，写明考了哪几道。</p><p>同一位选手考过几场，按每道题取平均。场次少的时候，运气也是实力的一部分，所以每个名次旁边都写着考了几场，只考过一场的别太当真。</p></div>
+<section class="band tint" id="ranking"><div class="in cols"><div><h2>怎么排名</h2><p>每个大版本单独排，不同大版本的总分不能放在一起比。</p><p>只有考满全部题目的选手才有名次。只考了几道的，列在榜单下面，写明考了哪几道。</p><p>同一位选手把题考过几遍，就按每道题取平均，名次旁边会写明取了几场。没写的，每道题都只考了一遍，运气也是实力的一部分，别太当真。</p></div>
 <div><h2>时间和费用</h2><p>只算选手答题的时间，判分的时间不记在选手头上。没通关的题照样计时，排名时再除以得到的分数，想靠早早交卷混个第一，没门。</p><p>费用按 token 用量和模型价格表折算，不是账单。在订阅里跑的场次没有按量计费，可那不叫免费，所以不参加费用排名。</p><p>单题纪录只收通关的场次。</p></div></div></section>
 <section class="band" id="fair"><div class="in cols"><div><h2>考场纪律</h2><ul class="plain"><li>选手关在隔离的账户里答题，只看得到自己那道题，抄不到隔壁的。</li><li>写方案和动手改是两个全新会话，上一步的记忆不许带进场。</li><li>赛后逐条翻命令记录，一次越界偷看都没有，才算正式成绩。</li><li>额度用完、网络断线没考成的，那场作废，写明原因，不算零分。</li></ul></div>
 <div><h2>题目去哪了</h2><p>锁柜子里了。题面、代码和答案一公开，下一代模型就会把它们当课文背下来，这比赛也就没得看了。所以这里只讲怎么考、有多难、谁得了几分。</p><p>赛制受「屎山论剑」启发，题目和系统代码是重新写的。</p></div></div></section>
@@ -105,15 +107,15 @@ function runTable(db, ctx, runs, { solo, home } = {}) {
 function boardPage(db, ctx, bank, board) {
   const { ranked, rest } = rank(db, bank.id, board); const fmt = METRIC_FMT[board.metric];
   const going = progress(db, bank.id)?.going ?? []; const still = (x) => going.find((y) => y.id === x.id);
-  const why = (x) => (still(x) ? `考了 ${x.s.covered.length}/${bank.tasks.length} 题，${missing(still(x))}` : !x.s.full ? `考了 ${x.s.covered.join('、')}` : x.s.subscription ? '在订阅里跑，没有按量计费' : '记录不全');
-  const partial = (x) => (x.value == null ? (x.s.subscription && board.metric === 'costPerPoint' ? '订阅内，不计费' : '没得分，算不出') : board.metric === 'points' ? `${num(x.value)}/${x.s.max} 分` : fmt(x.value));
+  const why = (x) => (still(x) ? `考了 ${x.s.covered.length}/${bank.tasks.length} 题，${missing(still(x))}` : !x.s.full ? `考了 ${x.s.covered.join('、')}` : x.s.subscription ? '在订阅里跑，没有按量计费' : x.s.costUnverified && board.metric === 'costPerPoint' ? '费用还在核对' : '记录不全');
+  const partial = (x) => (x.value == null ? (x.s.subscription && board.metric === 'costPerPoint' ? '订阅内，不计费' : '没得分，算不出') : board.metric === 'points' ? `${num(x.value)}/${x.s.max} 分` : !PER_POINT[board.metric] ? fmt(x.value) : `每得 1 分 ${fmt(x.value)}${board.metric === 'costPerPoint' && x.s.costUnverified ? PENDING : ''}`);
   return html`${head(board.title, board.explain, html`<div class="tabrow">${bankTabs(db, ctx, bank, board)}${boardTabs(db, ctx, bank, board)}</div>`)}
 <section class="band flush"><div class="in">${live(db, bank)}${ranked.length ? rankRows(db, ctx, bank.id, board) : html`<div class="empty"><h2>成绩待公布</h2><p>${bank.name} 正在考，成绩出来就会排在这里。</p><div class="cards six">${(bank.roster ?? []).map((id) => idCard(db, ctx, id))}</div></div>`}</div></section>
 ${board.records && ranked.length ? html`<section class="box"><div class="in"><h2>${board.records.title}</h2><ul class="records">${bank.tasks.map((t) => {
     const x = record(db, bank.id, t, board.records.metric); const n = attempts(db, { release: bank.id, task: t }).filter((y) => y.pass).length; const known = attempts(db, { release: bank.id, task: t }).filter((y) => y.pass && y[board.records.metric] != null).length;
     return html`<li><a href="${ctx.url(`tasks/${t}.html`)}">${t}</a>${tierTag(tierOf(db, t))}<b>${x ? METRIC_FMT[board.records.metric](x[board.records.metric]) : '还没有'}</b>${x ? whoLink(db, ctx, x.contestant) : ''}<small>${n} 场通关${known < n ? `，其中 ${n - known} 场没有单题记录` : ''}</small></li>`;
   })}</ul></div></section>` : ''}
-${rest.length ? html`<section class="band"><div class="in"><h2>${going.length ? '还在考，先不排名' : '没考全，不排名'}</h2><p class="lead">${going.length ? '剩下的题考完就上榜。现在' : ''}题目不同，不能和上面直接比。想公平地比两位选手，用<a href="${ctx.url('duel.html')}">对阵</a>，它只算两边都考过的题。</p><ul class="partial">${rest.map((x) => html`<li>${whoLink(db, ctx, x.id)}<span>${why(x)}</span><b>${partial(x)}</b></li>`)}</ul></div></section>` : ''}`;
+${rest.length ? html`<section class="band"><div class="in"><h2>${going.length ? '还在考，先不排名' : '没考全，不排名'}</h2><p class="lead">${going.length ? '剩下的题考完就上榜。右边只算已经考过的题，不能和上面直接比。' : '题目不同，不能和上面直接比。'}想公平地比两位选手，用<a href="${ctx.url('duel.html')}">对阵</a>，它只算两边都考过的题。</p><ul class="partial">${rest.map((x) => html`<li>${whoLink(db, ctx, x.id)}<span>${why(x)}</span><b>${partial(x)}</b></li>`)}</ul></div></section>` : ''}`;
 }
 
 function taskPage(db, ctx, task) {
@@ -121,7 +123,7 @@ function taskPage(db, ctx, task) {
   const sib = db.tasks.filter((t) => t.tier === task.tier && t.id !== task.id);
   return html`${crumbs(ctx, [['题库', 'rules.html'], ...banks.slice(0, 1).map((b) => [b.name, `banks/${b.id}.html`]), [task.id]])}
 ${head(task.id, `${tier.name}题，${tier.points.length} 次机会，${tier.points.map((p, i) => `第 ${i + 1} 轮修好得 ${p} 分`).join('，')}。`, html`<div class="facts"><div><b>${all.length}</b><span>场考试${all.length ? `（${banks[0].id}）` : ''}</span></div><div><b>${r == null ? '–' : pct(r)}</b><span>通过率</span></div><div><b>${all.filter((x) => x.rounds[0] === 'pass').length}</b><span>场一轮就过</span></div><div><b>${all.reduce((a, x) => a + x.rounds.filter((o) => o === 'regression').length, 0)}</b><span>次白灯</span></div></div>`)}
-${banks.map((b) => { const rows = taskTable(db, b.id, task.id); return html`<section class="band ${rows.length ? '' : 'tint'}"><div class="in"><h2><a href="${ctx.url(`banks/${b.id}.html`)}">${b.name}</a></h2>${!b.archive && html`<p class="lead">用的是 ${task.id} ${revision(b.revisions.get(task.id))}。</p>`}${rows.length ? html`<div class="box inset"><ul class="taskrows">${rows.map((x) => html`<li>${whoLink(db, ctx, x.id)}<span class="att">${x.attempts.map((a) => lamps(a.rounds, tier.points))}</span><span><b>${num(x.points)}</b><small>/${tier.points[0]} 分</small></span><span><small>用时</small>${duration(x.seconds)}</span><span><small>费用</small>${x.attempts.every((a) => a.run.cost.basis === 'subscription') ? '订阅内' : usd(x.cost)}</span></li>`)}</ul></div><p class="note">先比得分，再比用时。考过几场的取平均。</p>` : html`<p class="lead">成绩待公布。</p>`}</div></section>`; })}
+${banks.map((b) => { const rows = taskTable(db, b.id, task.id); return html`<section class="band ${rows.length ? '' : 'tint'}"><div class="in"><h2><a href="${ctx.url(`banks/${b.id}.html`)}">${b.name}</a></h2>${!b.archive && html`<p class="lead">用的是 ${task.id} ${revision(b.revisions.get(task.id))}。</p>`}${rows.length ? html`<div class="box inset"><ul class="taskrows">${rows.map((x) => html`<li>${whoLink(db, ctx, x.id)}<span class="att">${x.attempts.map((a) => lamps(a.rounds, tier.points))}</span><span><b>${num(x.points)}</b><small>/${tier.points[0]} 分</small></span><span><small>用时</small>${duration(x.seconds)}</span><span><small>费用</small>${x.attempts.every((a) => a.run.cost.basis === 'subscription') ? '订阅内' : `${usd(x.cost)}${x.attempts.some((a) => a.run.cost.unverified) ? PENDING : ''}`}</span></li>`)}</ul></div><p class="note">先比得分，再比用时。考过几场的取平均。</p>` : html`<p class="lead">成绩待公布。</p>`}</div></section>`; })}
 <section class="band"><div class="in"><h2>题面锁着呢</h2><p class="lead">一公开就会被背下来。<a href="${ctx.url('rules.html')}">怎么考、有多难，看这里</a>。同是${tier.name}题的还有${sib.map((t, i) => html`${i ? '、' : ' '}<a href="${ctx.url(`tasks/${t.id}.html`)}">${t.id}</a>`)}。</p></div></section>`;
 }
 
@@ -160,7 +162,7 @@ function powerSection(db, ctx, id) {
 
 export function exportData(db) {
   const contestants = Object.fromEntries(db.contestants.map((c) => { const w = who(db, c.id); return [c.id, { model: w.model.name, vendor: w.model.vendor, harness: w.harness.name, effort: w.effort.name, color: w.color }]; }));
-  const banks = Object.fromEntries(db.releases.map((b) => [b.id, { name: b.name, status: b.status, tasks: b.tasks, contestants: Object.fromEntries(db.contestants.map((c) => [c.id, summary(db, b.id, c.id)]).filter(([, s]) => s.attempts.length).map(([id, s]) => [id, Object.fromEntries([...s.perTask].map(([t, p]) => [t, { points: p.points, attempts: p.attempts.map((a) => ({ rounds: a.rounds, points: a.points, seconds: a.seconds ?? null, costUsd: a.costUsd ?? null, date: a.run.date })) }]))])) }]));
+  const banks = Object.fromEntries(db.releases.map((b) => [b.id, { name: b.name, status: b.status, tasks: b.tasks, contestants: Object.fromEntries(db.contestants.map((c) => [c.id, summary(db, b.id, c.id)]).filter(([, s]) => s.attempts.length).map(([id, s]) => [id, Object.fromEntries([...s.perTask].map(([t, p]) => [t, { points: p.points, attempts: p.attempts.map((a) => ({ rounds: a.rounds, points: a.points, seconds: a.seconds ?? null, costUsd: a.costUsd ?? null, costUnverified: !!a.run.cost.unverified, date: a.run.date })) }]))])) }]));
   const tasks = Object.fromEntries(db.tasks.map((t) => { const tier = db.by.tiers.get(t.tier); return [t.id, { tier: tier.name, points: tier.points }]; }));
   return { contestants, tasks, banks };
 }

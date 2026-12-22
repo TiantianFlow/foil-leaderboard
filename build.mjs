@@ -2,6 +2,7 @@
 // node build.mjs --bundle   → dist-preview/  整站装进一个 index.html，用于私有预览
 // node build.mjs --check    → 只校验数据和链接，不写文件
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load, validate } from './src/lib/data.mjs';
@@ -35,6 +36,8 @@ function context(from) {
 }
 
 const css = readFileSync(join(root, 'src/site.css'), 'utf8'); const js = readFileSync(join(root, 'src/site.js'), 'utf8');
+// 样式和脚本的地址带上内容指纹：内容一变地址就变，浏览器不会拿旧样式去配新页面。
+const v = (text) => (bundle ? '' : `?v=${createHash('sha256').update(text).digest('hex').slice(0, 10)}`); const fonts = readFileSync(join(root, 'public/fonts/fonts.css'), 'utf8');
 const out = join(root, bundle ? 'dist-preview' : 'dist');
 const files = new Map();
 const doc = (ctx, page, body, extra = '') => {
@@ -43,7 +46,7 @@ const doc = (ctx, page, body, extra = '') => {
   return `<!DOCTYPE html>\n${html`<html lang="${db.site.lang}"><head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${page.description}">${bundle ? html`<meta name="claude:search" content="Foil Bench 排行榜网站的预览。AI 编程模型修老代码的考试成绩：题库机制、总分、通关时间、通关费用榜单，选手身份卡，两两对阵，以及可以玩的黄金矿工小游戏和鹈鹕短片。击剑主题，红白黑配色。">` : ''}
 <meta property="og:title" content="${title}"><meta property="og:description" content="${page.description}"><meta property="og:type" content="website">${abs && page.route !== '404.html' ? html`<link rel="canonical" href="${abs}${page.route === 'index.html' ? '' : page.route}"><meta property="og:url" content="${abs}${page.route}"><meta property="og:image" content="${abs}assets/og.png"><meta name="twitter:card" content="summary_large_image">` : ''}
 ${page.route === '404.html' && !bundle ? raw(`<script>/* 404 会出现在任意深度的地址上，先把相对路径定到站点根目录。github.io 的项目站根目录是第一段路径 */{const m=location.pathname.match(/^\\/[^/]+\\//);document.write('<base href="'+(m&&/(github\\.io|localhost|127\\.0\\.0\\.1)$/.test(location.hostname)?m[0]:'/')+'">')}</script>`) : ''}
-<link rel="icon" href="${up}assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${up}assets/fonts/fonts.css"><link rel="stylesheet" href="${up}assets/site.css"></head><body>${body}${raw(extra)}<script src="${up}assets/site.js" defer></script></body></html>`}\n`;
+<link rel="icon" href="${up}assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${up}assets/fonts/fonts.css${v(fonts)}"><link rel="stylesheet" href="${up}assets/site.css${v(css)}"></head><body>${body}${raw(extra)}<script src="${up}assets/site.js${v(js)}" defer></script></body></html>`}\n`;
 };
 
 if (bundle) {
