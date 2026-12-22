@@ -1,6 +1,7 @@
 {
   "id": "v2.4-2026-12-21-codex-gpt-6.2-sol-max-1",
-  "bank": "v2.4",
+  "release": "v2.4",
+  "network": "open",
   "contestant": "codex-gpt-6.2-sol-max",
   "date": "2026-12-21",
   "status": "valid",

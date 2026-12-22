@@ -10,7 +10,7 @@ Foil Bench is a benchmark for AI coding agents fixing bugs in a legacy codebase.
 
 ## 网站上有什么
 
-- **排行榜：** 总分、一轮通过率、通关时间、通关费用各排一张，每个题库版本分开排。
+- **排行榜：** 总分、一轮通过率、通关时间、通关费用各排一张，每个大版本分开排，没改过的题沿用老成绩。
 - **选手卡：** 用的什么工具、什么模型、多高的思考强度，考过哪些题，每题第几轮修好。
 - **战斗力：** 选手卡上的五项能力值，由 [Arena](https://arena.ai/leaderboard/agent) 的公开数据换算，和考试成绩分开。[怎么算、怎么一键更新](docs/abilities.md)。
 - **对阵：** 任选两位选手，同一道题摆在一起比。

@@ -1,15 +1,17 @@
 {
-  "id": "v2.4",
+  "release": "v2.4",
   "name": "题库 v2.4",
   "status": "scored",
+  "archive": true,
+  "network": "open",
   "opened": "2026-12-20",
-  "tasks": [
-    "Q01",
-    "Q04",
-    "Q07",
-    "Q10",
-    "Q13"
-  ],
+  "tasks": {
+    "Q01": { "kind": "code" },
+    "Q04": { "kind": "code" },
+    "Q07": { "kind": "code" },
+    "Q10": { "kind": "code" },
+    "Q13": { "kind": "code" }
+  },
   "codebase": {
     "lines": 11510,
     "files": 214,

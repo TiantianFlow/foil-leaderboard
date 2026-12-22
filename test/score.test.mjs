@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { load, validate } from '../src/lib/data.mjs';
-import { metrics, pointsFor, rank, record, summary } from '../src/lib/score.mjs';
+import { metrics, pointsFor, rank, record, summary, runsOf } from '../src/lib/score.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const db = load(root);
@@ -18,7 +18,7 @@ test('按第几轮修好给分', () => {
 });
 
 test('v2.4 全卷得分和当时的成绩单一致', () => {
-  const perRun = (id) => db.runs.filter((r) => r.contestant === id && r.bank === 'v2.4').map((r) => r.results.reduce((a, x) => a + pointsFor(db.by.tiers.get(db.by.tasks.get(x.task).tier), x.rounds), 0));
+  const perRun = (id) => db.runs.filter((r) => r.contestant === id && r.release === 'v2.4').map((r) => r.results.reduce((a, x) => a + pointsFor(db.by.tiers.get(db.by.tasks.get(x.task).tier), x.rounds), 0));
   assert.deepEqual(perRun('codex-deepseek-v4.1-flash-default'), [5]);
   assert.deepEqual(perRun('codex-minimax-m4-default'), [7, 4]);
   assert.deepEqual(perRun('codex-glm-5.4-default'), [3, 7]);
@@ -45,4 +45,42 @@ test('写错的数据会被拦下', () => {
   copy.runs[0].contestant = 'nobody';
   copy.runs[1].results[0].rounds = ['pass', 'pass'];
   assert.ok(validate(copy, root).length >= 2);
+});
+
+// 造一个 v9.0：Q07 升到第 2 版，其余不动。看 v2.5 的成绩怎么沿用。
+function withNext(network, runs, extra = {}) {
+  const src = structuredClone({ ...db, by: undefined }); const last = src.releases.find((r) => r.id === 'v2.5');
+  const revisions = new Map(last.revisions); revisions.set('Q07', 2);
+  src.releases.push({ ...last, id: 'v9.0', network, revisions, list: last.list.map((x) => ({ ...x, revision: revisions.get(x.id) })), ...extra });
+  src.runs.push(...runs);
+  src.by = Object.fromEntries(Object.entries(src).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, new Map(v.map((x) => [x.id, x]))]));
+  return src;
+}
+const old = (over = {}) => ({ id: 'x', release: 'v2.5', contestant: 'codex-gpt-6-luna-max', date: '2026-12-22', status: 'valid', network: 'open', seconds: 300, cost: { basis: 'metered', usd: 0.3 }, results: [{ task: 'Q01', revision: 1, rounds: ['pass'], seconds: 100, costUsd: 0.1 }, { task: 'Q07', revision: 1, rounds: ['pass'], seconds: 200, costUsd: 0.2 }], ...over });
+
+test('没升版的题沿用老成绩，升了版的不带过来，用时和费用跟着题走', () => {
+  const next = withNext('open', [old()]); const s = summary(next, 'v9.0', 'codex-gpt-6-luna-max');
+  assert.deepEqual(s.covered, ['Q01']); near(s.seconds, 100); near(s.cost, 0.1);
+  assert.deepEqual(summary(next, 'v2.5', 'codex-gpt-6-luna-max').covered, ['Q01', 'Q07']); near(summary(next, 'v2.5', 'codex-gpt-6-luna-max').seconds, 300);
+});
+
+test('没有单题用时，就不硬算沿用部分的用时', () => {
+  const run = old(); delete run.results[0].seconds;
+  assert.equal(summary(withNext('open', [run]), 'v9.0', 'codex-gpt-6-luna-max').seconds, null);
+});
+
+test('断网的版本不收联网考的成绩，除非查过没上网', () => {
+  const covered = (over) => summary(withNext('cut', [old(over)]), 'v9.0', 'codex-gpt-6-luna-max').covered;
+  assert.deepEqual(covered(), []); assert.deepEqual(covered({ audit: { web: 'used' } }), []);
+  assert.deepEqual(covered({ audit: { web: 'none' } }), ['Q01']); assert.deepEqual(covered({ network: 'cut' }), ['Q01']);
+});
+
+test('存档的 v2.4 不往后带，也不收后来的', () => {
+  const next = withNext('open', [old()]);
+  assert.equal(runsOf(next, 'v2.4').length, runsOf(db, 'v2.4').length); assert.ok(runsOf(next, 'v9.0').every((r) => r.release !== 'v2.4'));
+});
+
+test('小版本写错会被拦下', () => {
+  const wrong = withNext('open', [old({ release: 'v9.0' })]);
+  assert.ok(validate(wrong, root).some((e) => e.includes('Q07') && e.includes('第 2 版')));
 });

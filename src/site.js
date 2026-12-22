@@ -71,16 +71,16 @@
         if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: '点一下开始玩' })); b.dataset.game = it.game; b.dataset.title = it.title; slot.replaceChildren(b); }
         else if (view === 'film') { const v = el('video', { src: it.film, poster: first, muted: true, loop: true, playsInline: true, controls: true }); slot.replaceChildren(v); }
         else slot.replaceChildren(it.shots[view] ? el('img', { src: it.shots[view], alt: `${it.title}，${ch.shots.find((s) => s.id === view).name}` }) : el('p', { textContent: '没有这张画面' }));
-        cap.replaceChildren(el('a', { href: it.url, textContent: it.title }), ` ${it.by}，${it.pack}，${it.stage}`);
+        cap.replaceChildren(el('a', { href: it.url, textContent: it.title }), ` ${it.by}，${it.version}，${it.stage}`);
       }
-      $('[data-packs]', box).hidden = item(sel.a.value)?.pack === item(sel.b.value)?.pack;
+      const [x, y] = [item(sel.a.value), item(sel.b.value)]; const mixed = $('[data-revs]', box); const why = []; if (x?.revision !== y?.revision) why.push(`左边考的是${x.version}，右边是${y.version}，题目改过。`); if (x?.network !== y?.network) why.push(`左边${x.network}，右边${y.network}。`); mixed.hidden = !why.length; mixed.textContent = why.length ? `${why.join('')}差别不全是选手造成的。` : '';
       if (view === 'film') { const vs = $$('video', box); Promise.all(vs.map((v) => new Promise((r) => { if (v.readyState > 2) r(); else { v.addEventListener('canplay', r, { once: true }); setTimeout(r, 8000); } }))).then(() => { if (vs[0].isConnected) vs.forEach((v) => { v.currentTime = 0; v.play().catch(() => {}); }); }); }
       $$('button', views).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === view)); remember({ a: sel.a.value, b: sel.b.value, view });
     };
     const open = (id, a, b, v) => {
       ch = db.challenges.find((c) => c.id === id); const list = db.items.filter((i) => i.challenge === id); $$('[data-ch]', box).forEach((x) => x.setAttribute('aria-pressed', x.dataset.ch === id));
-      for (const k of ['a', 'b']) sel[k].replaceChildren(...list.map((i) => el('option', { value: i.id, textContent: `${i.title}（${i.by}）` })));
-      sel.a.value = a && list.some((i) => i.id === a) ? a : list[0].id; sel.b.value = b && list.some((i) => i.id === b) ? b : (list.find((i) => i.id !== sel.a.value) ?? list[0]).id;
+      for (const k of ['a', 'b']) sel[k].replaceChildren(...list.map((i) => el('option', { value: i.id, textContent: `${i.title}（${i.by}${list.some((o) => o.revision !== list[0].revision) ? `，第 ${i.revision} 版` : ''}）` })));
+      sel.a.value = a && list.some((i) => i.id === a) ? a : list[0].id; sel.b.value = b && list.some((i) => i.id === b) ? b : (list.find((i) => i.id !== sel.a.value && i.revision === item(sel.a.value).revision) ?? list.find((i) => i.id !== sel.a.value) ?? list[0]).id;
       const o = opts(ch); view = o.some(([x]) => x === v) ? v : ch.kind === 'game' ? o[1][0] : o[0][0];
       views.replaceChildren(...o.map(([x, t]) => { const btn = el('button', { type: 'button', textContent: t }); btn.dataset.v = x; btn.onclick = () => { view = x; fill(); }; return btn; })); fill();
     };

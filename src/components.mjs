@@ -26,7 +26,7 @@ export function who(db, id) {
 
 export function record(db, id) {
   const parts = [];
-  for (const bank of [...db.banks].reverse()) {
+  for (const bank of [...db.releases].reverse()) {
     const s = summary(db, bank.id, id);
     if (s.attempts.length) parts.push(`${bank.id} 得 ${num(s.points)}/${s.max} 分，考了 ${s.covered.length}/${bank.tasks.length} 题`);
     else if (bank.status === 'running' && bank.roster?.includes(id)) parts.push(`${bank.id} 考试中`);
@@ -91,13 +91,16 @@ export function costText(run) {
   return usd(run.cost.usd);
 }
 
-export const packTag = (db, work) => html`<span class="tag">${db.by.packs.get(work.pack).name}</span>`;
+// 小版本：每道题自己数，改了题才加一。
+export const revision = (n) => `第 ${n} 版`;
+export const workTask = (db, work) => `${db.by.challenges.get(work.task).name} ${revision(work.revision)}`;
+export const NETWORK = { cut: '断网考的', open: '考的时候没断网', unknown: '有没有断网没记录' };
 export const stageTag = (work) => (work.stage === 'rehearsal' ? html`<span class="tag">预演</span>` : html`<span class="tag solid">正式</span>`);
 
 export function workCard(db, ctx, work) {
-  const ch = db.by.challenges.get(work.challenge); const w = who(db, work.contestant);
-  return html`<a class="work" href="${ctx.url(`works/${work.id}.html`)}" data-item data-kind="${ch.kind}" data-pack="${work.pack}" data-challenge="${ch.id}" data-harness="${w.c.harness}" data-vendor="${w.model.vendor}" data-effort="${w.c.effort}" data-text="${`${ch.name} ${work.title} ${w.full}`.toLowerCase()}">
-<img src="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" width="900" height="1200" loading="lazy" alt="${ch.name}：${work.title}"><span class="work-cap"><b>${work.title}</b><small>${ch.name} · ${w.short} ${packTag(db, work)} ${stageTag(work)}</small></span></a>`;
+  const ch = db.by.challenges.get(work.task); const w = who(db, work.contestant);
+  return html`<a class="work" href="${ctx.url(`works/${work.id}.html`)}" data-item data-kind="${ch.kind}" data-rev="${ch.id}@${work.revision}" data-harness="${w.c.harness}" data-vendor="${w.model.vendor}" data-effort="${w.c.effort}" data-text="${`${ch.name} ${work.title} ${w.full}`.toLowerCase()}">
+<img src="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" width="900" height="1200" loading="lazy" alt="${ch.name}：${work.title}"><span class="work-cap"><b>${work.title}</b><small>${workTask(db, work)} · ${w.short} ${stageTag(work)}</small></span></a>`;
 }
 
 export { date, duration, num, usd };

@@ -1,6 +1,7 @@
 {
   "id": "v2.4-2026-12-20-claude-code-claude-opus-5.5-medium-1",
-  "bank": "v2.4",
+  "release": "v2.4",
+  "network": "open",
   "contestant": "claude-code-claude-opus-5.5-medium",
   "date": "2026-12-20",
   "status": "valid",

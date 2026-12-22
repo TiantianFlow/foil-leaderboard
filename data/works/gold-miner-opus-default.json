@@ -1,7 +1,9 @@
 {
   "id": "gold-miner-opus-default",
-  "challenge": "gold-miner",
-  "pack": "v1",
+  "task": "V-01",
+  "release": "v2.5",
+  "revision": 1,
+  "network": "open",
   "contestant": "claude-subagent-claude-opus-default",
   "date": "2026-12-21",
   "stage": "rehearsal",
