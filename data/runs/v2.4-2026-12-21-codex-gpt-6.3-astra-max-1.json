@@ -1,0 +1,32 @@
+{
+  "id": "v2.4-2026-12-21-codex-gpt-6.3-astra-max-1",
+  "bank": "v2.4",
+  "contestant": "codex-gpt-6.3-astra-max",
+  "date": "2026-12-21",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 1519.2,
+  "cost": {
+    "basis": "metered",
+    "usd": 6.212697
+  },
+  "note": "D-04 第一次有人通过。",
+  "results": [
+    {
+      "task": "G-03",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 635.1,
+      "costUsd": 2.592181
+    },
+    {
+      "task": "D-04",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 884.1,
+      "costUsd": 3.620516
+    }
+  ]
+}

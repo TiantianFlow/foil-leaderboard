@@ -1,0 +1,50 @@
+[
+  {
+    "id": "score",
+    "name": "总分",
+    "metric": "points",
+    "order": "desc",
+    "coverage": "full",
+    "unit": "分",
+    "title": "总分榜",
+    "explain": "每题按第几轮修好给分，同一题考过几场取平均，再把各题加起来。只排考满全部题目的选手。"
+  },
+  {
+    "id": "first-pass",
+    "name": "一轮通过率",
+    "metric": "firstPassRate",
+    "order": "desc",
+    "coverage": "full",
+    "unit": "%",
+    "title": "一轮通过率",
+    "explain": "第一轮就修好、而且没碰坏别的功能，占全部考题场次的比例。"
+  },
+  {
+    "id": "time",
+    "name": "通关时间",
+    "metric": "secondsPerPoint",
+    "order": "asc",
+    "coverage": "full",
+    "unit": "每得 1 分用时",
+    "title": "通关时间榜",
+    "explain": "全部答题时间除以得到的分数，没通关的题也计时。只看总用时的话，早早放弃的反而占便宜。",
+    "records": {
+      "metric": "seconds",
+      "title": "单题最快通关"
+    }
+  },
+  {
+    "id": "cost",
+    "name": "通关费用",
+    "metric": "costPerPoint",
+    "order": "asc",
+    "coverage": "full",
+    "unit": "每得 1 分花费",
+    "title": "通关费用榜",
+    "explain": "按 token 用量和模型价格表折算的 API 费用，除以得到的分数。这是折算价，不是账单。订阅里跑的场次没有按量计费，不参加排名。",
+    "records": {
+      "metric": "costUsd",
+      "title": "单题最省通关"
+    }
+  }
+]

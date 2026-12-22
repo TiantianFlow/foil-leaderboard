@@ -1,0 +1,62 @@
+[
+  {
+    "id": "B-01",
+    "tier": "easy"
+  },
+  {
+    "id": "B-06",
+    "tier": "easy"
+  },
+  {
+    "id": "B-07",
+    "tier": "easy"
+  },
+  {
+    "id": "S-02",
+    "tier": "normal"
+  },
+  {
+    "id": "S-08",
+    "tier": "normal"
+  },
+  {
+    "id": "S-09",
+    "tier": "normal"
+  },
+  {
+    "id": "G-03",
+    "tier": "hard"
+  },
+  {
+    "id": "G-10",
+    "tier": "hard"
+  },
+  {
+    "id": "G-11",
+    "tier": "hard"
+  },
+  {
+    "id": "D-04",
+    "tier": "expert"
+  },
+  {
+    "id": "D-12",
+    "tier": "expert"
+  },
+  {
+    "id": "D-13",
+    "tier": "expert"
+  },
+  {
+    "id": "K-05",
+    "tier": "hell"
+  },
+  {
+    "id": "K-14",
+    "tier": "hell"
+  },
+  {
+    "id": "K-15",
+    "tier": "hell"
+  }
+]

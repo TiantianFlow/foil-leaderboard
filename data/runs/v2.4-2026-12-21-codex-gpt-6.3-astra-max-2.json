@@ -1,0 +1,23 @@
+{
+  "id": "v2.4-2026-12-21-codex-gpt-6.3-astra-max-2",
+  "bank": "v2.4",
+  "contestant": "codex-gpt-6.3-astra-max",
+  "date": "2026-12-21",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 385,
+  "cost": {
+    "basis": "metered",
+    "usd": 2.215
+  },
+  "results": [
+    {
+      "task": "K-05",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 385,
+      "costUsd": 2.215
+    }
+  ]
+}

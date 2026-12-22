@@ -1,0 +1,14 @@
+{
+  "id": "v2.4-2026-12-21-claude-code-claude-opus-5.5-max-1",
+  "bank": "v2.4",
+  "contestant": "claude-code-claude-opus-5.5-max",
+  "date": "2026-12-21",
+  "status": "void",
+  "harnessVersion": "2.1.353",
+  "seconds": 2,
+  "cost": {
+    "basis": "subscription"
+  },
+  "note": "开考时撞上使用额度上限，没有答题，不计成绩。",
+  "results": []
+}

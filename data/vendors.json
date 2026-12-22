@@ -1,0 +1,30 @@
+[
+  {
+    "id": "OpenAI",
+    "color": "#1d6b57"
+  },
+  {
+    "id": "Anthropic",
+    "color": "#c4633f"
+  },
+  {
+    "id": "月之暗面",
+    "color": "#3a4a9f"
+  },
+  {
+    "id": "智谱",
+    "color": "#2f62d9"
+  },
+  {
+    "id": "MiniMax",
+    "color": "#c2316b"
+  },
+  {
+    "id": "DeepSeek",
+    "color": "#4660e0"
+  },
+  {
+    "id": "Meta",
+    "color": "#1f7ae0"
+  }
+]

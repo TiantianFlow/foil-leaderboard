@@ -1,0 +1,31 @@
+{
+  "id": "v2.4-2026-12-21-codex-kimi-k3.1-pro-max-1",
+  "bank": "v2.4",
+  "contestant": "codex-kimi-k3.1-pro-max",
+  "date": "2026-12-21",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 1621,
+  "cost": {
+    "basis": "metered",
+    "usd": 1.427
+  },
+  "results": [
+    {
+      "task": "G-03",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 671,
+      "costUsd": 0.5178
+    },
+    {
+      "task": "K-05",
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 950,
+      "costUsd": 0.9092
+    }
+  ]
+}

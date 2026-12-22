@@ -1,0 +1,18 @@
+[
+  {
+    "id": "codex",
+    "name": "Codex",
+    "vendor": "OpenAI"
+  },
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "vendor": "Anthropic"
+  },
+  {
+    "id": "claude-subagent",
+    "name": "Claude 子代理",
+    "vendor": "Anthropic",
+    "note": "只用于预演，没有独立考场"
+  }
+]

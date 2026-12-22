@@ -1,0 +1,16 @@
+{
+  "id": "gold-miner-opus-max",
+  "challenge": "gold-miner",
+  "contestant": "claude-subagent-claude-opus-max",
+  "date": "2026-12-22",
+  "stage": "rehearsal",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "三色套印招贴",
+  "quote": "把一局六十秒的挖矿印成一张会动的三色套印招贴：只用蓝、红、黄三种油墨和网点，穿花棉袄的奶奶从早晨摇绞盘摇到天黑，钩住大金块的那一刻，整个地下只被它一个照亮。"
+}
