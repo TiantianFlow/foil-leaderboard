@@ -68,6 +68,10 @@ const texts = [...files].concat(walk(join(root, 'public')).filter((p) => /\.(htm
 const leaks = texts.flatMap(([name, text]) => LEAKS.filter(([re]) => re.test(text)).map(([re, what]) => `${name} 里有${what}：${text.match(re)[0]}`));
 if (leaks.length) fail(leaks);
 
+// 模板取空了会把 undefined 或 NaN 写进页面，拦在发布前。
+const holes = [...files].filter(([name, text]) => name.endsWith('.html') && />[^<]*\b(?:undefined|NaN)\b|="[^"]*\b(?:undefined|NaN)\b/.test(text.replace(/<script[\s\S]*?<\/script>/g, ''))).map(([name]) => `${name} 里有 undefined 或 NaN`);
+if (holes.length) fail(holes);
+
 if (!check) {
   rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });
   cpSync(join(root, 'public'), join(out, 'assets'), { recursive: true });
