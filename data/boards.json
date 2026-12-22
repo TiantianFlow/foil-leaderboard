@@ -7,7 +7,7 @@
     "coverage": "full",
     "unit": "分",
     "title": "总分榜",
-    "explain": "每题按第几轮修好给分，同一题考过几场取平均，再把各题加起来。只排考满全部题目的选手。"
+    "explain": "每题按第几轮修好给分，再把各题加起来。"
   },
   {
     "id": "first-pass",
@@ -27,7 +27,7 @@
     "coverage": "full",
     "unit": "每得 1 分用时",
     "title": "通关时间榜",
-    "explain": "全部答题时间除以得到的分数，没通关的题也计时。只看总用时的话，早早放弃的反而占便宜。",
+    "explain": "全部答题时间除以得到的分数，没通关的题也计时。",
     "records": {
       "metric": "seconds",
       "title": "单题最快通关"
@@ -41,7 +41,7 @@
     "coverage": "full",
     "unit": "每得 1 分花费",
     "title": "通关费用榜",
-    "explain": "按 token 用量和模型价格表折算的 API 费用，除以得到的分数。这是折算价，不是账单。订阅里跑的场次没有按量计费，不参加排名。",
+    "explain": "按 token 用量和模型价格表折算的 API 费用，除以得到的分数。",
     "records": {
       "metric": "costUsd",
       "title": "单题最省通关"

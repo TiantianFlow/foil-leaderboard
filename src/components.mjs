@@ -33,7 +33,7 @@ export function record(db, id) {
   }
   const works = db.works.filter((w) => w.contestant === id).length;
   if (works) parts.push(`${works} 件作品`);
-  if (!parts.length && db.runs.some((r) => r.contestant === id && r.status === 'void')) parts.push('有 1 场作废，没有成绩');
+  if (!parts.length) parts.push('还没有成绩');
   return parts;
 }
 
@@ -93,16 +93,14 @@ export function coverage(s) {
   return `${s.covered.length} 题全考完${sittings === 1 ? '' : sittings ? `，取 ${sittings} 场平均` : '，考过几场的题取平均'}`;
 }
 
-export const PENDING = '（待核对）';
 export function costText(run) {
-  if (run.cost.basis === 'subscription') return run.cost.equivalentUsd ? `订阅内，折算约 ${usd(run.cost.equivalentUsd)}` : '订阅内，没有按量计费';
-  return `${usd(run.cost.usd)}${run.cost.unverified ? PENDING : ''}`;
+  if (run.cost.basis === 'subscription') return run.cost.equivalentUsd ? `订阅内，折算约 ${usd(run.cost.equivalentUsd)}` : '订阅内';
+  return usd(run.cost.usd);
 }
 
 // 小版本：每道题自己数，改了题才加一。
 export const revision = (n) => `第 ${n} 版`;
 export const workTask = (db, work) => `${db.by.challenges.get(work.task).name} ${revision(work.revision)}`;
-export const NETWORK = { cut: '断网考的', open: '考的时候没断网', unknown: '有没有断网没记录' };
 export const stageTag = (work) => (work.stage === 'rehearsal' ? html`<span class="tag">预演</span>` : html`<span class="tag solid">正式</span>`);
 
 export function workCard(db, ctx, work) {
