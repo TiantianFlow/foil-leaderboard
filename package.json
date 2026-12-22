@@ -1,5 +1,7 @@
 {
   "name": "foil-leaderboard",
+  "description": "Leaderboard site for Foil Bench, a benchmark of AI coding agents on legacy code",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20" },
