@@ -4,7 +4,7 @@
   "description": "Foil Bench 把 AI 编程选手关进一套祖传代码里修 bug，记录谁修得好、修得快、修得省。",
   "url": "https://tiantianflow.github.io/foil-leaderboard/",
   "lang": "zh-CN",
-  "repo": "",
+  "repo": "https://github.com/TiantianFlow/foil-leaderboard",
   "defaultBank": "v2.4",
   "defaultBoard": "score",
   "featuredDuel": [

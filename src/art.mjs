@@ -56,7 +56,7 @@ ${limb('M362 236 L452 262 L536 232', 40)}
 // 选手面罩：颜色跟厂商走，网纹、护颈条纹由模型名决定，同一个模型永远是同一张脸。
 export function mask(model, color, effortLevel) {
   const h = hash(model.id); const uid = `m${h.toString(36)}${Math.floor((effortLevel ?? 9))}`;
-  const angle = [0, 30, 45, 60, 90, 20][h % 6]; const gap = 7 + (h >> 4) % 4; const bib = (h >> 8) % 5; const band = (h >> 12) % 4;
+  const angle = [0, 30, 45, 60, 90, 20][h % 6]; const gap = 7 + (h >>> 4) % 4; const bib = (h >>> 8) % 5; const band = (h >>> 12) % 4;
   const stripes = [
     '<path d="M52 150h96v14H48z" fill="#fff" opacity=".85"/>',
     '<path d="M92 132h16v70H92z" fill="#fff" opacity=".85"/>',

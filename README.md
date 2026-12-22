@@ -41,7 +41,6 @@ node build.mjs --bundle   # 整站装进一个 index.html（dist-preview/），�
 
 - **平时：** 改动走 PR，合并进 main 就自动发布。校验不过不会发，线上保持原样。
 - **重发：** Actions → site → Run workflow，分支选 main。
-- **第一次：** 仓库 Settings → Pages，Source 选 GitHub Actions，只用选一次。仓库要保持私有，GitHub 账号得是付费版。
 - **换域名：** 同时改 `data/site.json` 的 `url`，分享到社媒的预览图靠它。
 
 ## 参与
