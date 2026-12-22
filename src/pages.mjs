@@ -9,7 +9,7 @@ const METRIC_FMT = { points: (v) => num(v), firstPassRate: pct, secondsPerPoint:
 const head = (title, lead, extra) => html`<header class="page-head"><h1>${title}</h1>${lead && html`<p class="lead">${lead}</p>`}${extra}</header>`;
 const crumbs = (ctx, items) => html`<nav class="crumbs" aria-label="位置">${items.map(([t, r]) => (r ? html`<a href="${ctx.url(r)}">${t}</a>` : html`<span>${t}</span>`))}</nav>`;
 const boardRoute = (bank, board) => `banks/${bank}-${board}.html`;
-const chances = (db, t) => tierOf(db, t).points.length;
+const perRound = (db, t) => tierOf(db, t).points;
 const people = (db, bank) => {
   const played = rank(db, bank.id, db.by.boards.get(db.site.defaultBoard)); const ids = [...played.ranked, ...played.rest].map((x) => x.id);
   return [...ids, ...(bank.roster ?? []).filter((x) => !ids.includes(x))];
@@ -48,7 +48,7 @@ function rules(db, ctx) {
   return html`${head('题库怎么考', '同一套老系统，同一套规矩，不同的只有选手。比赛图个乐，判分不放水。', html`<ul class="jump"><li><a href="#tiers">等级</a></li><li><a href="#ranking">排名</a></li><li><a href="#fair">考场纪律</a></li><li><a href="#power">能力值</a></li><li><a href="#versions">版本</a></li></ul>`)}
 <section class="band flush"><div class="in"><h2>一道题的五步</h2><ol class="steps">${steps.map(([t, d]) => html`<li><b>${t}</b><p>${d}</p></li>`)}</ol></div></section>
 <section class="box"><div class="in"><h2>一轮一盏灯</h2><p class="lead">规则借自花剑裁判器：刺中有效部位亮彩灯，刺中无效部位亮白灯。</p><div class="lampdemo">
-<div>${lamps(['pass'], 1)}<b>绿灯，修好了</b><p>报修的问题解决了，回归测试也全过。可以下班。</p></div><div>${lamps(['regression'], 1)}<b>白灯，不得分</b><p>问题解决了，却碰坏了别的功能。修一个，送一个。</p></div><div>${lamps(['fail'], 1)}<b>不亮，没修好</b><p>报修的问题还在，跟没来过一样。</p></div></div></div></section>
+<div>${lamps(['pass'], [1])}<b>绿灯，修好了</b><p>报修的问题解决了，回归测试也全过。灯里的数字是这题得几分，可以下班。</p></div><div>${lamps(['regression'], [1])}<b>白灯，不得分</b><p>问题解决了，却碰坏了别的功能。修一个，送一个。</p></div><div>${lamps(['fail'], [1])}<b>不亮，没修好</b><p>报修的问题还在，跟没来过一样。</p></div></div></div></section>
 <section class="band" id="tiers"><div class="in"><h2>五个等级</h2><p class="lead">越难的题给的机会越多，越早修好分越高。</p><div class="tiers">${db.tiers.map((t) => {
     const a = attempts(db, { release: bank.id }).filter((x) => x.tier.id === t.id); const r = passRate(a);
     return html`<article style="--t:${t.color}"><h3>${t.name}</h3><p>${t.blurb}</p><dl><div><dt>机会</dt><dd>${t.points.length} 轮</dd></div><div><dt>得分</dt><dd>${t.points.map((p, i) => html`<span>第 ${i + 1} 轮 ${p} 分</span>`)}</dd></div><div><dt>藏了几处问题</dt><dd>${range(t.defects)} 处</dd></div><div><dt>${bank.id} 通过率</dt><dd>${r == null ? '还没人考' : html`${pct(r)}<small>${a.length} 场里过了 ${a.filter((x) => x.pass).length} 场</small>`}</dd></div></dl></article>`;
@@ -98,7 +98,7 @@ ${runs.length ? html`<section class="band tint"><div class="in"><h2>每一场</h
 }
 
 function runTable(db, ctx, runs, { solo, home } = {}) {
-  return html`<ul class="runs">${runs.map((r) => html`<li id="${r.id}" class="${r.status}">${solo ? html`<b class="run-bank"><a href="${ctx.url(`banks/${r.release}.html`)}">${r.release}</a></b>` : whoLink(db, ctx, r.contestant)}<span class="run-tasks">${r.status === 'void' ? html`<em>作废</em>` : r.results.map((x) => html`<a href="${ctx.url(`tasks/${x.task}.html`)}">${x.task}${lamps(x.rounds, chances(db, x.task))}</a>`)}</span>
+  return html`<ul class="runs">${runs.map((r) => html`<li id="${r.id}" class="${r.status}">${solo ? html`<b class="run-bank"><a href="${ctx.url(`banks/${r.release}.html`)}">${r.release}</a></b>` : whoLink(db, ctx, r.contestant)}<span class="run-tasks">${r.status === 'void' ? html`<em>作废</em>` : r.results.map((x) => html`<a href="${ctx.url(`tasks/${x.task}.html`)}">${x.task}${lamps(x.rounds, perRound(db, x.task))}</a>`)}</span>
 <span class="run-meta"><span>${date(r.date)}</span>${home && r.release !== home && html`<span>沿用 ${r.release} 的成绩</span>`}${r.status === 'valid' && html`<span>用时 ${duration(r.seconds)}</span><span>${costText(r)}</span>`}</span>${r.note && html`<p>${r.note}</p>`}</li>`)}</ul>`;
 }
 
@@ -121,7 +121,7 @@ function taskPage(db, ctx, task) {
   const sib = db.tasks.filter((t) => t.tier === task.tier && t.id !== task.id);
   return html`${crumbs(ctx, [['题库', 'rules.html'], ...banks.slice(0, 1).map((b) => [b.name, `banks/${b.id}.html`]), [task.id]])}
 ${head(task.id, `${tier.name}题，${tier.points.length} 次机会，${tier.points.map((p, i) => `第 ${i + 1} 轮修好得 ${p} 分`).join('，')}。`, html`<div class="facts"><div><b>${all.length}</b><span>场考试${all.length ? `（${banks[0].id}）` : ''}</span></div><div><b>${r == null ? '–' : pct(r)}</b><span>通过率</span></div><div><b>${all.filter((x) => x.rounds[0] === 'pass').length}</b><span>场一轮就过</span></div><div><b>${all.reduce((a, x) => a + x.rounds.filter((o) => o === 'regression').length, 0)}</b><span>次白灯</span></div></div>`)}
-${banks.map((b) => { const rows = taskTable(db, b.id, task.id); return html`<section class="band ${rows.length ? '' : 'tint'}"><div class="in"><h2><a href="${ctx.url(`banks/${b.id}.html`)}">${b.name}</a></h2>${!b.archive && html`<p class="lead">用的是 ${task.id} ${revision(b.revisions.get(task.id))}。</p>`}${rows.length ? html`<div class="box inset"><ul class="taskrows">${rows.map((x) => html`<li>${whoLink(db, ctx, x.id)}<span class="att">${x.attempts.map((a) => lamps(a.rounds, tier.points.length))}</span><span><b>${num(x.points)}</b><small>/${tier.points[0]} 分</small></span><span><small>用时</small>${duration(x.seconds)}</span><span><small>费用</small>${x.attempts.every((a) => a.run.cost.basis === 'subscription') ? '订阅内' : usd(x.cost)}</span></li>`)}</ul></div><p class="note">先比得分，再比用时。考过几场的取平均。</p>` : html`<p class="lead">成绩待公布。</p>`}</div></section>`; })}
+${banks.map((b) => { const rows = taskTable(db, b.id, task.id); return html`<section class="band ${rows.length ? '' : 'tint'}"><div class="in"><h2><a href="${ctx.url(`banks/${b.id}.html`)}">${b.name}</a></h2>${!b.archive && html`<p class="lead">用的是 ${task.id} ${revision(b.revisions.get(task.id))}。</p>`}${rows.length ? html`<div class="box inset"><ul class="taskrows">${rows.map((x) => html`<li>${whoLink(db, ctx, x.id)}<span class="att">${x.attempts.map((a) => lamps(a.rounds, tier.points))}</span><span><b>${num(x.points)}</b><small>/${tier.points[0]} 分</small></span><span><small>用时</small>${duration(x.seconds)}</span><span><small>费用</small>${x.attempts.every((a) => a.run.cost.basis === 'subscription') ? '订阅内' : usd(x.cost)}</span></li>`)}</ul></div><p class="note">先比得分，再比用时。考过几场的取平均。</p>` : html`<p class="lead">成绩待公布。</p>`}</div></section>`; })}
 <section class="band"><div class="in"><h2>题面锁着呢</h2><p class="lead">一公开就会被背下来。<a href="${ctx.url('rules.html')}">怎么考、有多难，看这里</a>。同是${tier.name}题的还有${sib.map((t, i) => html`${i ? '、' : ' '}<a href="${ctx.url(`tasks/${t.id}.html`)}">${t.id}</a>`)}。</p></div></section>`;
 }
 

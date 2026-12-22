@@ -1,17 +1,17 @@
 import { mask } from './art.mjs';
 import { date, duration, html, num, usd } from './lib/html.mjs';
 import { ability } from './lib/ability.mjs';
-import { stillIn, summary } from './lib/score.mjs';
+import { stillIn, summary, totals } from './lib/score.mjs';
 
 const OUT = { pass: ['hit', '修好了'], regression: ['off', '修好了，但碰坏了别处'], fail: ['miss', '没修好'] };
 
-// 一场考试的一排灯：每轮一盏，没用上的机会画成短线。
-export function lamps(rounds, chances) {
-  const label = rounds.map((o, i) => `第 ${i + 1} 轮${OUT[o][1]}`).join('，');
-  return html`<span class="lamps" role="img" aria-label="${label}" title="${label}">${rounds.map((o, i) => html`<i class="lamp ${OUT[o][0]}">${o === 'pass' ? i + 1 : ''}</i>`)}${Array.from({ length: chances - rounds.length }, () => html`<i class="lamp unused"></i>`)}</span>`;
+// 一场考试的一排灯：每轮一盏，绿灯里写这题的得分，没用上的机会画成小点。points 是这个等级每一轮通过给几分。
+export function lamps(rounds, points) {
+  const label = rounds.map((o, i) => `第 ${i + 1} 轮${OUT[o][1]}${o === 'pass' ? `，得 ${points[i]} 分` : ''}`).join('，');
+  return html`<span class="lamps" role="img" aria-label="${label}" title="${label}">${rounds.map((o, i) => html`<i class="lamp ${OUT[o][0]}">${o === 'pass' ? points[i] : ''}</i>`)}${Array.from({ length: points.length - rounds.length }, () => html`<i class="lamp unused"></i>`)}</span>`;
 }
 
-export const legend = html`<ul class="legend"><li><i class="lamp hit">1</i>绿灯：修好了，数字是第几轮</li><li><i class="lamp off"></i>白灯：修好了，但碰坏了别处</li><li><i class="lamp miss"></i>不亮：没修好</li></ul>`;
+export const legend = html`<ul class="legend"><li><i class="lamp hit">3</i>绿灯：修好了，数字是得分</li><li><i class="lamp off"></i>白灯：修好了，但碰坏了别处</li><li><i class="lamp miss"></i>不亮：没修好</li><li><i class="lamp unused"></i>小点：已经修好，后面几轮不用考</li><li><i class="none">未考</i>没考这道题</li></ul>`;
 
 export const tierTag = (tier) => html`<span class="tier" style="--t:${tier.color}">${tier.name}</span>`;
 
@@ -76,13 +76,14 @@ export function whoLink(db, ctx, id) {
 
 // 灯板：行是选手，列是题目，格子里每行一场。
 export function matrix(db, ctx, bank, ids) {
-  return html`<div class="scroll"><table class="matrix"><thead><tr><th scope="col">选手</th>${bank.tasks.map((t) => { const tier = db.by.tiers.get(db.by.tasks.get(t).tier); return html`<th scope="col"><a href="${ctx.url(`tasks/${t}.html`)}">${t}</a><small>${tier.name}</small></th>`; })}<th scope="col" class="r">得分</th></tr></thead><tbody>
+  return html`<div class="scroll"><table class="matrix ${bank.tasks.length > 8 ? 'wide' : ''}"><thead><tr><th scope="col">选手</th><th scope="col" class="r sum">得分</th><th scope="col" class="r sum">用时</th><th scope="col" class="r sum">费用</th>${bank.tasks.map((t) => { const tier = db.by.tiers.get(db.by.tasks.get(t).tier); return html`<th scope="col"><a href="${ctx.url(`tasks/${t}.html`)}">${t}</a><small>${tier.name}</small></th>`; })}</tr></thead><tbody>
 ${ids.map((id) => {
-    const s = summary(db, bank.id, id);
-    return html`<tr><th scope="row">${whoLink(db, ctx, id)}</th>${bank.tasks.map((t) => {
-      const chances = db.by.tiers.get(db.by.tasks.get(t).tier).points.length; const p = s.perTask.get(t);
-      return html`<td>${p ? p.attempts.map((a) => lamps(a.rounds, chances)) : html`<span class="none" aria-label="${!s.attempts.length ? '等成绩' : stillIn(db, bank.id, id) ? '还没考' : '没考'}"></span>`}</td>`;
-    })}<td class="r score">${s.attempts.length ? html`<b>${num(s.points)}</b><small>/${s.max}</small>` : html`<small>等成绩</small>`}</td></tr>`;
+    const s = summary(db, bank.id, id); const t = totals(s); const none = !s.attempts.length; const time = t.seconds == null ? '没有记录' : duration(t.seconds); const cost = t.cost != null ? usd(t.cost) : s.subscription ? '订阅内' : '没有记录';
+    const scope = none ? '' : !s.full ? `${s.covered.length} 题合计` : t.sittings > 1 ? `${t.sittings} 场平均` : ''; const small = scope && html`<small>${scope}</small>`;
+    return html`<tr><th scope="row">${whoLink(db, ctx, id)}${none ? '' : html`<span class="row-sum"><b>${num(s.points)}/${s.max} 分</b><span>${time}</span><span>${cost}</span>${small}</span>`}</th><td class="r sum score">${s.attempts.length ? html`<b>${num(s.points)}</b><small>/${s.max}</small>` : html`<small>等成绩</small>`}</td><td class="r sum">${none ? '' : html`${time}${small}`}</td><td class="r sum">${none ? '' : html`${cost}${small}`}</td>${bank.tasks.map((t) => {
+      const { points } = db.by.tiers.get(db.by.tasks.get(t).tier); const p = s.perTask.get(t);
+      return html`<td>${p ? p.attempts.map((a) => lamps(a.rounds, points)) : html`<span class="none">未考</span>`}</td>`;
+    })}</tr>`;
   })}</tbody></table></div>`;
 }
 
