@@ -118,7 +118,7 @@ test('榜单写清考了几题，考过几遍才写取平均', () => {
   const say = (r, id) => coverage(summary(db, r, id));
   assert.equal(say('v2.5', 'codex-deepseek-v4.1-flash-max'), '15 题全考完');
   assert.equal(say('v2.4', 'codex-minimax-m4-default'), '5 题全考完，取 2 场平均');
-  assert.equal(say('v2.5', 'codex-gpt-6-luna-max'), '考了 14/15 题');
+  assert.equal(say('v2.5', 'codex-claude-sonnet-5.6-max'), '考了 3/15 题');
 });
 
 test('费用没核对完的不进费用榜，也不算单题最省', () => {
