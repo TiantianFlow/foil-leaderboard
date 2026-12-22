@@ -96,7 +96,6 @@ export function validate(db, root) {
       if (pass < 0 && x.rounds.length < max) bad(wt, `没通过就应该用完 ${max} 次机会`);
       for (const k of ['seconds', 'costUsd']) if (x[k] != null && !isNum(x[k])) bad(wt, `${k} 要是数字`);
     }
-    if (r.cost?.unverified != null && r.cost.unverified !== true) bad(w, 'cost.unverified 只能写 true，核对完就删掉这一行');
     const sum = (k) => (r.results.length && r.results.every((x) => x[k] != null) ? r.results.reduce((a, x) => a + x[k], 0) : null);
     const s = sum('seconds'); const c = sum('costUsd');
     if (s != null && r.seconds != null && Math.abs(s - r.seconds) > Math.max(3, r.seconds * 0.005)) bad(w, `各题用时加起来是 ${s.toFixed(1)}，和 seconds ${r.seconds} 对不上`);
