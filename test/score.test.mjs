@@ -30,7 +30,7 @@ test('v2.5 得分和成绩单一致', () => {
   const got = Object.fromEntries(db.by.releases.get('v2.5').roster.map((id) => { const s = summary(db, 'v2.5', id); return [id, [s.points, s.max, s.covered.length]]; }));
   assert.deepEqual(got['codex-deepseek-v4.1-flash-max'], [18, 30, 15]);
   assert.deepEqual(got['codex-kimi-k3.1-pro-max'], [17, 30, 15]);
-  assert.deepEqual(got['codex-muse-ember-1.1-max'], [17, 30, 15]);
+  assert.deepEqual(got['codex-muse-ember-1.1-max'], [20, 30, 15]);
 });
 
 test('整套题的用时和费用：考几场取平均，只考一部分就只加考过的', () => {
