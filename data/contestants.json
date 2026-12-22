@@ -96,6 +96,24 @@
     "effort": "max"
   },
   {
+    "id": "claude-code-claude-opus-5.6-max",
+    "harness": "claude-code",
+    "model": "claude-opus-5.6",
+    "effort": "max"
+  },
+  {
+    "id": "claude-code-claude-sonnet-5.6-max",
+    "harness": "claude-code",
+    "model": "claude-sonnet-5.6",
+    "effort": "max"
+  },
+  {
+    "id": "codex-kimi-k3.2-flash-max",
+    "harness": "codex",
+    "model": "kimi-k3.2-flash",
+    "effort": "max"
+  },
+  {
     "id": "claude-subagent-claude-opus-max",
     "harness": "claude-subagent",
     "model": "claude-opus",

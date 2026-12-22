@@ -5,10 +5,10 @@
   "url": "https://tiantianflow.github.io/foil-leaderboard/",
   "lang": "zh-CN",
   "repo": "https://github.com/TiantianFlow/foil-leaderboard",
-  "defaultRelease": "v2.4",
+  "defaultRelease": "v2.5",
   "defaultBoard": "score",
   "featuredDuel": [
-    "codex-gpt-6.3-astra-max",
-    "codex-gpt-6.3-astra-low"
+    "codex-deepseek-v4.1-flash-max",
+    "codex-kimi-k3.1-pro-max"
   ]
 }

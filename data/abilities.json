@@ -66,6 +66,7 @@
     "codex-gpt-6-luna-max": { "arena": "GPT-6 Luna (Max)" },
     "codex-kimi-k3.1-pro-max": { "arena": "Kimi K3.1 Pro (Max)" },
     "codex-muse-ember-1.1-max": { "arena": "Muse Ember 1.1 (Max)" },
+    "codex-kimi-k3.2-flash-max": { "arena": "Kimi K3.2 Flash (Max)" },
     "codex-minimax-m4-default": { "arena": "MiniMax-M4", "note": "Arena 没写它的思考强度，按默认档对上" },
     "codex-deepseek-v4.1-flash-max": { "arena": "DeepSeek-V4.1-Flash-20261214 (Max)", "note": "Arena 按发布日期分了几版，这里用的是 12 月 14 日版" },
     "codex-claude-opus-5.5-high": { "arena": "Claude Opus 5.5 (High)" },
@@ -79,6 +80,8 @@
     "codex-glm-5.4-default": "Arena 上没有它的默认档",
     "codex-deepseek-v4.1-flash-default": "Arena 上没有它的默认档",
     "codex-claude-sonnet-5.6-max": "Arena 上还没有这个模型",
+    "claude-code-claude-sonnet-5.6-max": "Arena 上还没有这个模型",
+    "claude-code-claude-opus-5.6-max": "Arena 上还没有这个模型",
     "claude-subagent-claude-opus-max": "预演时没记具体版本，对不上号",
     "claude-subagent-claude-opus-default": "预演时没记具体版本，对不上号"
   }

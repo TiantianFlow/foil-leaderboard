@@ -53,6 +53,14 @@ export function summary(db, releaseId, contestantId) {
   };
 }
 
+// 还在考的大版本考到哪了：名单里谁考完了、谁还差哪几题，成绩截至哪天。考完的大版本返回 null。
+export function progress(db, releaseId) {
+  const release = db.by.releases.get(releaseId); if (release.status !== 'running') return null;
+  const going = (release.roster ?? []).map((id) => { const s = summary(db, releaseId, id); return { id, covered: s.covered.length, left: release.tasks.filter((t) => !s.perTask.has(t)) }; });
+  return { asOf: runsOf(db, releaseId).map((r) => r.date).sort().at(-1) ?? null, done: going.filter((x) => !x.left.length), going: going.filter((x) => x.left.length) };
+}
+export const stillIn = (db, releaseId, id) => progress(db, releaseId)?.going.find((x) => x.id === id) ?? null;
+
 // 新指标加在这里：输入 summary，返回数字；算不出来就返回 null。
 export const metrics = {
   points: (s) => s.points,

@@ -1,0 +1,34 @@
+{
+  "id": "v2.5-2026-12-22-codex-muse-ember-1.1-max-1",
+  "release": "v2.5",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-muse-ember-1.1-max",
+  "date": "2026-12-22",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 7234.7,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.6422
+  },
+  "results": [
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 160.2, "costUsd": 0.014},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 65.0, "costUsd": 0.0059},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 47.6, "costUsd": 0.0047},
+    {"task": "Q04", "revision": 1, "rounds": ["fail"], "seconds": 355.4, "costUsd": 0.0273},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 111.6, "costUsd": 0.0108},
+    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 313.2, "costUsd": 0.0262},
+    {"task": "Q07", "revision": 1, "rounds": ["pass"], "seconds": 333.9, "costUsd": 0.0323},
+    {"task": "Q08", "revision": 1, "rounds": ["fail", "fail"], "seconds": 1134.9, "costUsd": 0.1099},
+    {"task": "Q09", "revision": 1, "rounds": ["pass"], "seconds": 149.4, "costUsd": 0.0125},
+    {"task": "Q10", "revision": 1, "rounds": ["fail", "fail", "regression"], "seconds": 1143.9, "costUsd": 0.1196},
+    {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 201.5, "costUsd": 0.0215},
+    {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 275.2, "costUsd": 0.0202},
+    {"task": "Q13", "revision": 1, "rounds": ["fail", "fail", "fail"], "seconds": 1615.7, "costUsd": 0.1169},
+    {"task": "Q14", "revision": 1, "rounds": ["pass"], "seconds": 105.5, "costUsd": 0.0111},
+    {"task": "Q15", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 1221.7, "costUsd": 0.1093}
+  ]
+}

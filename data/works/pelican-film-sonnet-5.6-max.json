@@ -1,0 +1,17 @@
+{
+  "id": "pelican-film-sonnet-5.6-max",
+  "task": "V-02",
+  "release": "v2.5",
+  "revision": 1,
+  "network": "open",
+  "contestant": "claude-code-claude-sonnet-5.6-max",
+  "date": "2026-12-22",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "防偷车妙招",
+  "spoiler": "鹈鹕为了防偷车把整辆自行车吞进喉囊，偷车的浣熊却跟着钻了进去，在里面照样把车轮和车座拆走，拼成独轮车从嘴里骑了出来。"
+}

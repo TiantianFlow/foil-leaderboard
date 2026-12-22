@@ -1,0 +1,17 @@
+{
+  "id": "pelican-film-muse-ember-1.1-max",
+  "task": "V-02",
+  "release": "v2.5",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-muse-ember-1.1-max",
+  "date": "2026-12-22",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "下坡风大",
+  "spoiler": "鹈鹕下坡时被风吹胀的喉囊，在撞上路障的瞬间像安全气囊一样爆开，反而把自己弹得毫发无损。"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "v2.5-2026-12-22-codex-deepseek-v4.1-flash-max-1",
+  "release": "v2.5",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-deepseek-v4.1-flash-max",
+  "date": "2026-12-22",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 9061.1,
+  "cost": {
+    "basis": "metered",
+    "usd": 8.1445
+  },
+  "results": [
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 193.1, "costUsd": 0.1537},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 82.2, "costUsd": 0.0558},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 76.9, "costUsd": 0.052},
+    {"task": "Q04", "revision": 1, "rounds": ["pass"], "seconds": 323.1, "costUsd": 0.2308},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 91.8, "costUsd": 0.085},
+    {"task": "Q06", "revision": 1, "rounds": ["pass"], "seconds": 131.7, "costUsd": 0.0884},
+    {"task": "Q07", "revision": 1, "rounds": ["pass"], "seconds": 202.2, "costUsd": 0.1632},
+    {"task": "Q08", "revision": 1, "rounds": ["fail", "fail"], "seconds": 1408.5, "costUsd": 1.1423},
+    {"task": "Q09", "revision": 1, "rounds": ["pass"], "seconds": 167.1, "costUsd": 0.1497},
+    {"task": "Q10", "revision": 1, "rounds": ["fail", "fail", "regression"], "seconds": 1334.8, "costUsd": 1.246},
+    {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 283.1, "costUsd": 0.2527},
+    {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 391.7, "costUsd": 0.3252},
+    {"task": "Q13", "revision": 1, "rounds": ["fail", "pass"], "seconds": 1518.2, "costUsd": 1.1703},
+    {"task": "Q14", "revision": 1, "rounds": ["fail", "regression", "regression"], "seconds": 1780.1, "costUsd": 1.9577},
+    {"task": "Q15", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 1076.6, "costUsd": 1.0717}
+  ]
+}

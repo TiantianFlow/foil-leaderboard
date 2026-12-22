@@ -1,0 +1,33 @@
+{
+  "id": "v2.5-2026-12-22-codex-gpt-6.2-sol-max-1",
+  "release": "v2.5",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-gpt-6.2-sol-max",
+  "date": "2026-12-22",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 30683.5,
+  "cost": {
+    "basis": "metered",
+    "usd": 31.0665
+  },
+  "results": [
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 410.7, "costUsd": 0.4605},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 395.3, "costUsd": 0.4328},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 416.7, "costUsd": 0.4666},
+    {"task": "Q04", "revision": 1, "rounds": ["pass"], "seconds": 540.2, "costUsd": 0.6381},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 835.5, "costUsd": 0.934},
+    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 591.3, "costUsd": 0.553},
+    {"task": "Q07", "revision": 1, "rounds": ["pass"], "seconds": 1483.0, "costUsd": 1.4197},
+    {"task": "Q08", "revision": 1, "rounds": ["fail", "fail"], "seconds": 4040.3, "costUsd": 3.8766},
+    {"task": "Q09", "revision": 1, "rounds": ["pass"], "seconds": 493.7, "costUsd": 0.5349},
+    {"task": "Q10", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 6748.6, "costUsd": 5.9548},
+    {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 836.9, "costUsd": 0.7973},
+    {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 998.9, "costUsd": 0.9119},
+    {"task": "Q13", "revision": 1, "rounds": ["fail", "regression", "regression"], "seconds": 7773.6, "costUsd": 9.1312},
+    {"task": "Q14", "revision": 1, "rounds": ["regression", "fail", "fail"], "seconds": 5118.8, "costUsd": 4.9551}
+  ]
+}

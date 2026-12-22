@@ -35,8 +35,12 @@
     const db = JSON.parse($('script', box).textContent); const A = $('#duel-a', box); const B = $('#duel-b', box); const bankSel = $('#duel-bank', box); const out = $('[data-out]', box); const p = params();
     for (const [k, s] of [['a', A], ['b', B]]) if (db.contestants[p.get(k)]) s.value = p.get(k);
     if (db.banks[p.get('bank')]) bankSel.value = p.get('bank');
+    // 没指定题库时，挑一个这两位都考过的；单带一位过来，先挑 TA 考过的
+    const settle = (ok) => { if (!ok(bankSel.value)) bankSel.value = [...bankSel.options].map((o) => o.value).find(ok) ?? bankSel.value; };
+    const has = (id) => (v) => !!db.banks[v].contestants[id];
     const shared = (x, y) => { const c = db.banks[bankSel.value].contestants; return db.banks[bankSel.value].tasks.filter((t) => c[x]?.[t] && c[y]?.[t]); };
     // 只带了一位选手过来时，替 TA 找一位共同考题最多的对手
+    if (p.get('a') && !p.get('bank')) settle(has(A.value));
     if (p.get('a') && !p.get('b')) { const best = [...B.options].map((o) => o.value).filter((v) => v !== A.value).sort((x, y) => shared(A.value, y).length - shared(A.value, x).length)[0]; if (best) B.value = best; }
     const draw = () => {
       const c = db.banks[bankSel.value].contestants; const both = shared(A.value, B.value); out.className = 'duel-out'; out.replaceChildren(); remember({ a: A.value, b: B.value, bank: bankSel.options.length > 1 ? bankSel.value : '' });
@@ -44,7 +48,7 @@
       if (A.value === B.value) { out.append(el('p', { textContent: '两边是同一位选手，换一位吧。' })); return; }
       const total = (id) => both.reduce((t, k) => t + c[id][k].points, 0); const a = total(A.value); const b = total(B.value);
       const row = el('div', { className: 'duel-row' }, el('div', {}, face(A.value)), el('div'), el('div', {}, face(B.value))); row.style.borderTop = 0; out.append(row);
-      if (!both.length) { out.append(el('p', { textContent: '这两位没有考过同一道题，没法比。换一位对手试试。' })); return; }
+      if (!both.length) { out.append(el('p', { textContent: `这两位在${bankSel.options[bankSel.selectedIndex].textContent}里没有考过同一道题，没法比。换一位对手试试。` })); return; }
       out.append(el('div', { className: 'duel-score' }, el('b', { textContent: num(a), className: a > b ? 'win' : '' }), el('span', { textContent: `${both.length} 道共同考题` }), el('b', { textContent: num(b), className: b > a ? 'win' : '' })));
       for (const t of both) {
         const side = (id) => { const at = c[id][t].attempts; const s = mean(at, 'seconds'); const u = mean(at, 'costUsd'); return el('div', {}, ...at.map((x) => lamps(x.rounds, db.tasks[t].points.length)), el('small', { textContent: [`${num(c[id][t].points)} 分`, s != null && dur(s), u != null && usd(u)].filter(Boolean).join('，') })); };
@@ -52,7 +56,9 @@
       }
       out.append(el('p', { textContent: `${a === b ? '打平。' : ''}考过几场的题取平均分。只考了一场的，运气成分大。` }));
     };
-    for (const s of [A, B, bankSel]) s.addEventListener('change', draw); draw();
+    const both = (v) => { const c = db.banks[v].contestants; return db.banks[v].tasks.some((t) => c[A.value]?.[t] && c[B.value]?.[t]); };
+    for (const s of [A, B]) s.addEventListener('change', () => { settle(both); draw(); }); bankSel.addEventListener('change', draw);
+    if (!p.get('bank')) settle(both); draw();
   }
 
   function startGame(btn) {
