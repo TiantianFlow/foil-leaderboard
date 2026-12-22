@@ -13,6 +13,8 @@ export function load(root) {
   db.banks = dir(join(d, 'banks'));
   db.runs = dir(join(d, 'runs'));
   db.works = dir(join(d, 'works'));
+  db.abilities = read(join(d, 'abilities.json'));
+  db.abilityValues = read(join(d, 'ability-values.json'));
   db.by = {};
   for (const k of Object.keys(db)) if (Array.isArray(db[k])) db.by[k] = new Map(db[k].map((x) => [x.id, x]));
   return db;
@@ -102,6 +104,19 @@ export function validate(db, root) {
     if (ch?.kind === 'game' && !x.game) bad(w, '游戏作品要写 game');
     if (ch?.kind === 'film' && !x.film) bad(w, '短片作品要写 film');
     for (const f of [x.game, x.film]) if (f && !existsSync(join(root, 'public/works', x.id, f))) bad(w, `缺文件 public/works/${x.id}/${f}`);
+  }
+  const { items, match, missing } = db.abilities; const vals = db.abilityValues;
+  if (items.reduce((a, x) => a + x.weight, 0) !== 100) bad('abilities.json', '各项 weight 加起来要等于 100');
+  for (const c of [...Object.keys(match), ...Object.keys(missing)]) ref('abilities.json', 'contestants', c);
+  for (const c of Object.keys(match)) if (missing[c]) bad('abilities.json', `${c} 同时写在 match 和 missing 里`);
+  if (!isDate(vals.fetched)) bad('ability-values.json', 'fetched 要写成 YYYY-MM-DD');
+  for (const x of items) {
+    const w = `abilities.json ${x.id}`; const m = vals.metrics[x.id]; const { type, zero, full } = x.scale;
+    if (!['linear', 'log'].includes(type) || ![zero, full].every(Number.isFinite) || zero === full || (type === 'log' && Math.min(zero, full) <= 0)) bad(w, 'scale 的 type 只能是 linear 或 log，zero 和 full 要是两个不同的数，log 还要大于 0');
+    if (!m) { bad(w, 'ability-values.json 里没有这一项，跑一次 node scripts/update-abilities.mjs'); continue; }
+    if (!isDate(m.published)) bad(w, 'published 要写成 YYYY-MM-DD');
+    for (const { arena } of Object.values(match)) if (!(arena in m.values)) bad(w, `ability-values.json 里没有 ${arena}，跑一次 node scripts/update-abilities.mjs`);
+    for (const [n, v] of Object.entries(m.values)) if (!(v === null || (Number.isFinite(v) && (type !== 'log' || v > 0)))) bad(w, `${n} 的读数不对：${v}`);
   }
   ref('site.json defaultBank', 'banks', db.site.defaultBank);
   ref('site.json defaultBoard', 'boards', db.site.defaultBoard);

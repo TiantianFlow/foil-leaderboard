@@ -1,5 +1,6 @@
 import { mask } from './art.mjs';
 import { date, duration, html, num, usd } from './lib/html.mjs';
+import { ability } from './lib/ability.mjs';
 import { summary } from './lib/score.mjs';
 
 const OUT = { pass: ['hit', '修好了'], regression: ['off', '修好了，但碰坏了别处'], fail: ['miss', '没修好'] };
@@ -36,11 +37,31 @@ export function record(db, id) {
   return parts;
 }
 
+const FMT = { index: (v) => Math.round(v).toLocaleString('en-US'), signed: (v) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(3)}`, usd, count: (v) => Math.round(v).toLocaleString('en-US') };
+export const reading = (item) => (item.raw == null ? '暂无' : FMT[item.metric.format](item.raw));
+const pt = (v) => (v == null ? '暂无' : Math.round(v));
+const meter = (v) => html`<i class="meter"><i style="width:${v == null ? 0 : v.toFixed(1)}%"></i></i>`;
+
+// 能力值是外部数据，和考试成绩分开放，卡片上写明来源。
+export function power(db, id) {
+  const a = ability(db, id); const { name, source } = db.abilities;
+  if (!a.arena) return html`<span class="power none"><span class="power-top"><em>${name}</em><span>暂无</span></span><small>${a.reason}</small></span>`;
+  return html`<span class="power"><span class="power-top"><em>${name}</em><b>${pt(a.total)}</b></span>${a.items.map((x) => html`<span class="stat"><em>${x.name}</em>${meter(x.value)}<b>${pt(x.value)}</b></span>`)}<small>数据来自 ${source.name}</small></span>`;
+}
+
+// 五边形雷达图，缺项按 0 画并在旁边的清单里写“暂无”。
+export function radar(items) {
+  const at = (i, r) => { const t = (Math.PI * 2 * i) / items.length - Math.PI / 2; return [200 + Math.cos(t) * r, 172 + Math.sin(t) * r].map((v) => v.toFixed(1)); };
+  const ring = (r) => items.map((_, i) => at(i, r).join(',')).join(' ');
+  const label = items.map((x) => `${x.name} ${pt(x.value)}`).join('，');
+  return html`<svg class="radar" viewBox="0 0 400 350" role="img" aria-label="${label}">${[30, 60, 90, 120].map((r) => html`<polygon class="ring" points="${ring(r)}"/>`)}${items.map((_, i) => { const [x, y] = at(i, 120); return html`<path class="ring" d="M200 172L${x} ${y}"/>`; })}<polygon class="shape" points="${items.map((x, i) => at(i, (x.value ?? 0) * 1.2).join(',')).join(' ')}"/>${items.map((x, i) => { const [a, b] = at(i, (x.value ?? 0) * 1.2); return html`<circle cx="${a}" cy="${b}" r="4.5"/>`; })}${items.map((x, i) => { const [a, b] = at(i, 146); return html`<text x="${a}" y="${+b + 5}" text-anchor="middle">${x.name}</text>`; })}</svg>`;
+}
+
 // 参赛证。big 用在选手页，其余地方是可点的小卡。
 export function idCard(db, ctx, id, { big = false } = {}) {
   const w = who(db, id);
   const inner = html`<span class="card-top"><b>Foil Bench</b><span>参赛证</span></span><span class="card-face">${mask(w.model, w.color, w.effort.level)}</span>
-<span class="card-name">${w.model.name}</span><span class="card-rows"><span><em>兵器</em>${w.harness.name}</span><span><em>思考强度</em>${w.effort.name}${pips(w.effort)}</span><span><em>厂商</em>${w.model.vendor}</span></span>
+<span class="card-name">${w.model.name}</span><span class="card-rows"><span><em>兵器</em>${w.harness.name}</span><span><em>思考强度</em>${w.effort.name}${pips(w.effort)}</span><span><em>厂商</em>${w.model.vendor}</span></span>${power(db, id)}
 <span class="card-foot">${record(db, id).map((x) => html`<span>${x}</span>`)}</span>`;
   const data = { harness: w.c.harness, vendor: w.model.vendor, effort: w.c.effort, text: `${w.full} ${w.model.vendor}`.toLowerCase() };
   return big

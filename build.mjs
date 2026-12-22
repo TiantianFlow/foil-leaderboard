@@ -6,7 +6,7 @@ import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load, validate } from './src/lib/data.mjs';
 import { html, raw } from './src/lib/html.mjs';
-import { exportData, pages, shell } from './src/pages.mjs';
+import { pages, shell } from './src/pages.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const bundle = process.argv.includes('--bundle'); const check = process.argv.includes('--check');
@@ -21,14 +21,14 @@ const slug = (route) => (route === 'index.html' ? 'home' : route.replace(/\.html
 function context(from) {
   const up = '../'.repeat(from.split('/').length - 1);
   return {
-    url(route, query) {
+    url(route, query, hash) {
       if (!routes.has(route)) broken.push(`${from} 链到不存在的页面 ${route}`);
       if (bundle) return `#${slug(route)}`;
       const rel = posix.relative(posix.dirname(from), route) || route;
-      return rel + (query ? `?${new URLSearchParams(query)}` : '');
+      return rel + (query ? `?${new URLSearchParams(query)}` : '') + (hash ? `#${hash}` : '');
     },
     asset(path) {
-      if (path !== 'data.json' && !existsSync(join(root, 'public', path))) broken.push(`${from} 用到不存在的文件 public/${path}`);
+      if (!existsSync(join(root, 'public', path))) broken.push(`${from} 用到不存在的文件 public/${path}`);
       return `${bundle ? '' : up}assets/${path}`;
     },
   };
@@ -58,7 +58,6 @@ if (bundle) {
   files.set('.nojekyll', '');
 }
 files.set('assets/site.css', css); files.set('assets/site.js', js);
-files.set('assets/data.json', `${JSON.stringify(exportData(db), null, 1)}\n`);
 if (broken.length) fail([...new Set(broken)]);
 
 // 公开内容兜底检查：凭据、内网地址、邮箱、本机路径一律不许出现在成品里。
@@ -67,6 +66,10 @@ const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return
 const texts = [...files].concat(walk(join(root, 'public')).filter((p) => /\.(html|css|js|json|svg|txt|md)$/.test(p) && !p.endsWith('OFL.txt')).map((p) => [p.slice(root.length + 1), readFileSync(p, 'utf8')]));
 const leaks = texts.flatMap(([name, text]) => LEAKS.filter(([re]) => re.test(text)).map(([re, what]) => `${name} 里有${what}：${text.match(re)[0]}`));
 if (leaks.length) fail(leaks);
+
+// 模板取空了会把 undefined 或 NaN 写进页面，拦在发布前。
+const holes = [...files].filter(([name, text]) => name.endsWith('.html') && />[^<]*\b(?:undefined|NaN)\b|="[^"]*\b(?:undefined|NaN)\b/.test(text.replace(/<script[\s\S]*?<\/script>/g, ''))).map(([name]) => `${name} 里有 undefined 或 NaN`);
+if (holes.length) fail(holes);
 
 if (!check) {
   rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true });

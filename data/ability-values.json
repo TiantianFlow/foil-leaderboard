@@ -1,0 +1,80 @@
+{
+  "fetched": "2026-12-22",
+  "metrics": {
+    "finish": {
+      "published": "2026-12-21",
+      "values": {
+        "Claude Opus 5.5 (High)": 1332.83,
+        "Claude Opus 5.5 (Max)": 1482.6,
+        "Claude Sonnet 5.5 (Max)": 1366.63,
+        "DeepSeek-V4.1-Flash-20261214 (Max)": 1195.03,
+        "GPT-6 Luna (Max)": 1106.86,
+        "GPT-6.2 Sol (Max)": 1291.56,
+        "GPT-6.3 Astra (Max)": 1519.8,
+        "Kimi K3.1 Pro (Max)": 1201.33,
+        "MiniMax-M4": 1264.88,
+        "Muse Ember 1.1 (Max)": 1101.15
+      }
+    },
+    "listen": {
+      "published": "2026-12-21",
+      "values": {
+        "Claude Opus 5.5 (High)": 0.141445,
+        "Claude Opus 5.5 (Max)": 0.187282,
+        "Claude Sonnet 5.5 (Max)": 0.134242,
+        "DeepSeek-V4.1-Flash-20261214 (Max)": 0.0346549,
+        "GPT-6 Luna (Max)": 0.0132074,
+        "GPT-6.2 Sol (Max)": 0.0779485,
+        "GPT-6.3 Astra (Max)": 0.163313,
+        "Kimi K3.1 Pro (Max)": 0.0378999,
+        "MiniMax-M4": 0.0776776,
+        "Muse Ember 1.1 (Max)": -0.0150625
+      }
+    },
+    "hands": {
+      "published": "2026-12-21",
+      "values": {
+        "Claude Opus 5.5 (High)": 1244.28,
+        "Claude Opus 5.5 (Max)": 1270.74,
+        "Claude Sonnet 5.5 (Max)": 1267.45,
+        "DeepSeek-V4.1-Flash-20261214 (Max)": 1133.07,
+        "GPT-6 Luna (Max)": 1078.87,
+        "GPT-6.2 Sol (Max)": 1187.61,
+        "GPT-6.3 Astra (Max)": 1230.87,
+        "Kimi K3.1 Pro (Max)": 1126.5,
+        "MiniMax-M4": 1084.96,
+        "Muse Ember 1.1 (Max)": 1101.04
+      }
+    },
+    "thrift": {
+      "published": "2026-12-21",
+      "values": {
+        "Claude Opus 5.5 (High)": 2.37399,
+        "Claude Opus 5.5 (Max)": 7.66758,
+        "Claude Sonnet 5.5 (Max)": 4.39878,
+        "DeepSeek-V4.1-Flash-20261214 (Max)": 0.156738,
+        "GPT-6 Luna (Max)": 0.0992093,
+        "GPT-6.2 Sol (Max)": 1.05743,
+        "GPT-6.3 Astra (Max)": 3.97506,
+        "Kimi K3.1 Pro (Max)": 1.48673,
+        "MiniMax-M4": 0.661546,
+        "Muse Ember 1.1 (Max)": 0.0479476
+      }
+    },
+    "brief": {
+      "published": "2026-12-21",
+      "values": {
+        "Claude Opus 5.5 (High)": 37285,
+        "Claude Opus 5.5 (Max)": 145937,
+        "Claude Sonnet 5.5 (Max)": 196480,
+        "DeepSeek-V4.1-Flash-20261214 (Max)": 91720,
+        "GPT-6 Luna (Max)": 46719,
+        "GPT-6.2 Sol (Max)": 40195,
+        "GPT-6.3 Astra (Max)": 35526,
+        "Kimi K3.1 Pro (Max)": 40926,
+        "MiniMax-M4": 75314,
+        "Muse Ember 1.1 (Max)": 32746
+      }
+    }
+  }
+}

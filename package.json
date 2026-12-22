@@ -10,6 +10,7 @@
     "check": "node build.mjs --check",
     "test": "node --test",
     "preview": "node build.mjs --bundle",
-    "serve": "node serve.mjs"
+    "serve": "node serve.mjs",
+    "abilities": "node scripts/update-abilities.mjs"
   }
 }
