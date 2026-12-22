@@ -9,10 +9,10 @@
   "date": "2026-12-22",
   "status": "valid",
   "harnessVersion": "0.177.4",
-  "seconds": 30683.5,
+  "seconds": 35790.5,
   "cost": {
     "basis": "metered",
-    "usd": 31.0665
+    "usd": 36.017
   },
   "results": [
     {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 410.7, "costUsd": 0.4605},
@@ -28,6 +28,7 @@
     {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 836.9, "costUsd": 0.7973},
     {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 998.9, "costUsd": 0.9119},
     {"task": "Q13", "revision": 1, "rounds": ["fail", "regression", "regression"], "seconds": 7773.6, "costUsd": 9.1312},
-    {"task": "Q14", "revision": 1, "rounds": ["regression", "fail", "fail"], "seconds": 5118.8, "costUsd": 4.9551}
+    {"task": "Q14", "revision": 1, "rounds": ["regression", "fail", "fail"], "seconds": 5118.8, "costUsd": 4.9551},
+    {"task": "Q15", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 5107.0, "costUsd": 4.9505}
   ]
 }
