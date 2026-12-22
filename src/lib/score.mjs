@@ -50,10 +50,11 @@ export function summary(db, releaseId, contestantId) {
     seconds: sumOrNull(runs.map((r) => r.seconds)),
     cost: sumOrNull(runs.map((r) => (r.cost.basis === 'metered' ? r.cost.usd : null))),
     subscription: runs.some((r) => r.cost.basis === 'subscription'),
+    costUnverified: runs.some((r) => r.cost.unverified),
   };
 }
 
-// 成绩表上的用时和费用：把考过的题加起来。同一题考过几场就取平均，算不出来返回 null。
+// 考一遍的总用时和总费用：把考过的题加起来。同一题考过几场就取平均，算不出来返回 null。
 export function totals(s) {
   const tasks = [...s.perTask.values()].map((x) => x.attempts); const n = tasks[0]?.length ?? 0; const even = tasks.every((a) => a.length === n);
   const per = (k) => sumOrNull(tasks.map((a) => (a.every((x) => x[k] != null) ? mean(a.map((x) => x[k])) : null)));
@@ -80,7 +81,8 @@ export function rank(db, releaseId, board) {
   const ids = [...new Set(runsOf(db, releaseId).map((r) => r.contestant))];
   const all = ids.map((id) => { const s = summary(db, releaseId, id); return { id, s, value: metrics[board.metric](s) }; });
   const dir = board.order === 'asc' ? 1 : -1;
-  const ok = (x) => x.value != null && (board.coverage === 'any' || x.s.full);
+  // 费用还没核对完的，先不进费用榜。
+  const ok = (x) => x.value != null && (board.coverage === 'any' || x.s.full) && !(board.metric === 'costPerPoint' && x.s.costUnverified);
   const ranked = all.filter(ok).sort((a, b) => dir * (a.value - b.value) || a.id.localeCompare(b.id));
   ranked.forEach((x, i) => { x.rank = i && Math.abs(ranked[i - 1].value - x.value) < 1e-9 ? ranked[i - 1].rank : i + 1; });
   const rest = all.filter((x) => !ok(x)).sort((a, b) => b.s.covered.length - a.s.covered.length || b.s.points / b.s.max - a.s.points / a.s.max);
@@ -89,7 +91,7 @@ export function rank(db, releaseId, board) {
 
 // 单题最好纪录：只看通关的场次。metric 是 seconds 或 costUsd。
 export function record(db, releaseId, taskId, metric) {
-  return attempts(db, { release: releaseId, task: taskId }).filter((x) => x.pass && x[metric] != null).sort((a, b) => a[metric] - b[metric])[0] ?? null;
+  return attempts(db, { release: releaseId, task: taskId }).filter((x) => x.pass && x[metric] != null && !(metric === 'costUsd' && x.run.cost.unverified)).sort((a, b) => a[metric] - b[metric])[0] ?? null;
 }
 
 export function taskTable(db, releaseId, taskId) {

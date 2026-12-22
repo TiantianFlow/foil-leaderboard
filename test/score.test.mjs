@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { load, validate } from '../src/lib/data.mjs';
-import { lamps } from '../src/components.mjs';
+import { coverage, lamps } from '../src/components.mjs';
 import { metrics, pointsFor, rank, record, summary, runsOf, progress, totals } from '../src/lib/score.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -33,7 +33,7 @@ test('v2.5 得分和成绩单一致', () => {
   assert.deepEqual(got['codex-muse-ember-1.1-max'], [17, 30, 15]);
 });
 
-test('成绩表的用时和费用：考几场取平均，只考一部分就只加考过的', () => {
+test('整套题的用时和费用：考几场取平均，只考一部分就只加考过的', () => {
   const v25 = totals(summary(db, 'v2.5', 'codex-deepseek-v4.1-flash-max')); near(v25.seconds, 9061.1); near(v25.cost, 8.1445);
   const two = totals(summary(db, 'v2.4', 'codex-minimax-m4-default')); near(two.seconds, (3531 + 5771) / 2); near(two.cost, (2.875012 + 4.649655) / 2); assert.equal(two.sittings, 2);
   const parts = totals(summary(db, 'v2.4', 'codex-gpt-6.3-astra-max')); near(parts.seconds, 1519.2 + 385);
@@ -112,4 +112,19 @@ test('存档的 v2.4 不往后带，也不收后来的', () => {
 test('小版本写错会被拦下', () => {
   const wrong = withNext('open', [old({ release: 'v9.0' })]);
   assert.ok(validate(wrong, root).some((e) => e.includes('Q07') && e.includes('第 2 版')));
+});
+
+test('榜单写清考了几题，考过几遍才写取平均', () => {
+  const say = (r, id) => coverage(summary(db, r, id));
+  assert.equal(say('v2.5', 'codex-deepseek-v4.1-flash-max'), '15 题全考完');
+  assert.equal(say('v2.4', 'codex-minimax-m4-default'), '5 题全考完，取 2 场平均');
+  assert.equal(say('v2.5', 'codex-gpt-6-luna-max'), '考了 14/15 题');
+});
+
+test('费用没核对完的不进费用榜，也不算单题最省', () => {
+  const board = db.by.boards.get('cost'); const id = 'codex-deepseek-v4.1-flash-max';
+  const runs = db.runs.map((r) => (r.release === 'v2.5' && r.contestant === id ? { ...r, cost: { ...r.cost, unverified: true } } : r)); const next = { ...db, runs };
+  assert.ok(rank(db, 'v2.5', board).ranked.some((x) => x.id === id)); assert.ok(!rank(next, 'v2.5', board).ranked.some((x) => x.id === id));
+  assert.ok(rank(next, 'v2.5', db.by.boards.get('score')).ranked.some((x) => x.id === id));
+  for (const t of db.by.releases.get('v2.5').tasks) assert.notEqual(record(next, 'v2.5', t, 'costUsd')?.contestant, id);
 });
