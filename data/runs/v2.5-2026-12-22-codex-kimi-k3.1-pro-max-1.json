@@ -1,0 +1,34 @@
+{
+  "id": "v2.5-2026-12-22-codex-kimi-k3.1-pro-max-1",
+  "release": "v2.5",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-kimi-k3.1-pro-max",
+  "date": "2026-12-22",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 13329.8,
+  "cost": {
+    "basis": "metered",
+    "usd": 13.9099
+  },
+  "results": [
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 382.7, "costUsd": 0.3342},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 211.0, "costUsd": 0.2799},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 208.4, "costUsd": 0.1879},
+    {"task": "Q04", "revision": 1, "rounds": ["fail"], "seconds": 444.8, "costUsd": 0.4883},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 247.4, "costUsd": 0.3133},
+    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 414.6, "costUsd": 0.3982},
+    {"task": "Q07", "revision": 1, "rounds": ["pass"], "seconds": 877.2, "costUsd": 0.7397},
+    {"task": "Q08", "revision": 1, "rounds": ["fail", "fail"], "seconds": 1566.3, "costUsd": 1.6601},
+    {"task": "Q09", "revision": 1, "rounds": ["pass"], "seconds": 285.9, "costUsd": 0.3583},
+    {"task": "Q10", "revision": 1, "rounds": ["fail", "regression", "regression"], "seconds": 2467.2, "costUsd": 2.3102},
+    {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 750.2, "costUsd": 0.6707},
+    {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 574.7, "costUsd": 0.5361},
+    {"task": "Q13", "revision": 1, "rounds": ["pass"], "seconds": 989.1, "costUsd": 1.316},
+    {"task": "Q14", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 2001.3, "costUsd": 2.2156},
+    {"task": "Q15", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 1909.0, "costUsd": 2.1014}
+  ]
+}

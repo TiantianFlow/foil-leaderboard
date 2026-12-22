@@ -12,6 +12,7 @@
         "GPT-6.2 Sol (Max)": 1291.56,
         "GPT-6.3 Astra (Max)": 1519.8,
         "Kimi K3.1 Pro (Max)": 1201.33,
+        "Kimi K3.2 Flash (Max)": 1298.37,
         "MiniMax-M4": 1264.88,
         "Muse Ember 1.1 (Max)": 1101.15
       }
@@ -27,6 +28,7 @@
         "GPT-6.2 Sol (Max)": 0.0779485,
         "GPT-6.3 Astra (Max)": 0.163313,
         "Kimi K3.1 Pro (Max)": 0.0378999,
+        "Kimi K3.2 Flash (Max)": 0.125859,
         "MiniMax-M4": 0.0776776,
         "Muse Ember 1.1 (Max)": -0.0150625
       }
@@ -42,6 +44,7 @@
         "GPT-6.2 Sol (Max)": 1187.61,
         "GPT-6.3 Astra (Max)": 1230.87,
         "Kimi K3.1 Pro (Max)": 1126.5,
+        "Kimi K3.2 Flash (Max)": 1038.78,
         "MiniMax-M4": 1084.96,
         "Muse Ember 1.1 (Max)": 1101.04
       }
@@ -57,6 +60,7 @@
         "GPT-6.2 Sol (Max)": 1.05743,
         "GPT-6.3 Astra (Max)": 3.97506,
         "Kimi K3.1 Pro (Max)": 1.48673,
+        "Kimi K3.2 Flash (Max)": 0.333981,
         "MiniMax-M4": 0.661546,
         "Muse Ember 1.1 (Max)": 0.0479476
       }
@@ -72,6 +76,7 @@
         "GPT-6.2 Sol (Max)": 40195,
         "GPT-6.3 Astra (Max)": 35526,
         "Kimi K3.1 Pro (Max)": 40926,
+        "Kimi K3.2 Flash (Max)": 154271,
         "MiniMax-M4": 75314,
         "Muse Ember 1.1 (Max)": 32746
       }

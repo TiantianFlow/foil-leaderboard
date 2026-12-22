@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { load, validate } from '../src/lib/data.mjs';
-import { metrics, pointsFor, rank, record, summary, runsOf } from '../src/lib/score.mjs';
+import { metrics, pointsFor, rank, record, summary, runsOf, progress } from '../src/lib/score.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const db = load(root);
@@ -23,6 +23,22 @@ test('v2.4 全卷得分和当时的成绩单一致', () => {
   assert.deepEqual(perRun('codex-minimax-m4-default'), [7, 4]);
   assert.deepEqual(perRun('codex-glm-5.4-default'), [3, 7]);
   near(summary(db, 'v2.4', 'codex-minimax-m4-default').points, 5.5);
+});
+
+test('v2.5 得分和成绩单一致', () => {
+  const got = Object.fromEntries(db.by.releases.get('v2.5').roster.map((id) => { const s = summary(db, 'v2.5', id); return [id, [s.points, s.max, s.covered.length]]; }));
+  assert.deepEqual(got['codex-deepseek-v4.1-flash-max'], [18, 30, 15]);
+  assert.deepEqual(got['codex-kimi-k3.1-pro-max'], [17, 30, 15]);
+  assert.deepEqual(got['codex-muse-ember-1.1-max'], [17, 30, 15]);
+});
+
+test('还在考的选手不排名，写明还差哪几题', () => {
+  const copy = structuredClone({ ...db, by: undefined }); copy.runs = copy.runs.map((r) => (r.release === 'v2.5' && r.contestant === 'codex-kimi-k3.1-pro-max' ? { ...r, results: r.results.filter((x) => x.task !== 'Q15') } : r));
+  copy.releases.find((r) => r.id === 'v2.5').status = 'running';
+  copy.by = Object.fromEntries(Object.entries(copy).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, new Map(v.map((x) => [x.id, x]))]));
+  assert.deepEqual(progress(copy, 'v2.5').going.find((x) => x.id === 'codex-kimi-k3.1-pro-max'), { id: 'codex-kimi-k3.1-pro-max', covered: 14, left: ['Q15'] });
+  for (const b of db.boards) assert.ok(!rank(copy, 'v2.5', b).ranked.some((x) => x.id === 'codex-kimi-k3.1-pro-max'));
+  assert.equal(progress(copy, 'v2.4'), null);
 });
 
 test('没考满的选手不进全卷榜，同分并列', () => {
@@ -52,7 +68,7 @@ function withNext(network, runs, extra = {}) {
   const src = structuredClone({ ...db, by: undefined }); const last = src.releases.find((r) => r.id === 'v2.5');
   const revisions = new Map(last.revisions); revisions.set('Q07', 2);
   src.releases.push({ ...last, id: 'v9.0', network, revisions, list: last.list.map((x) => ({ ...x, revision: revisions.get(x.id) })), ...extra });
-  src.runs.push(...runs);
+  src.runs = [...src.runs.filter((r) => r.release !== 'v2.5'), ...runs];
   src.by = Object.fromEntries(Object.entries(src).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, new Map(v.map((x) => [x.id, x]))]));
   return src;
 }

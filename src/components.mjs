@@ -1,7 +1,7 @@
 import { mask } from './art.mjs';
 import { date, duration, html, num, usd } from './lib/html.mjs';
 import { ability } from './lib/ability.mjs';
-import { summary } from './lib/score.mjs';
+import { stillIn, summary } from './lib/score.mjs';
 
 const OUT = { pass: ['hit', '修好了'], regression: ['off', '修好了，但碰坏了别处'], fail: ['miss', '没修好'] };
 
@@ -28,7 +28,7 @@ export function record(db, id) {
   const parts = [];
   for (const bank of [...db.releases].reverse()) {
     const s = summary(db, bank.id, id);
-    if (s.attempts.length) parts.push(`${bank.id} 得 ${num(s.points)}/${s.max} 分，考了 ${s.covered.length}/${bank.tasks.length} 题`);
+    if (s.attempts.length) parts.push(`${bank.id} 得 ${num(s.points)}/${s.max} 分，${stillIn(db, bank.id, id) ? '还在考，' : ''}考了 ${s.covered.length}/${bank.tasks.length} 题`);
     else if (bank.status === 'running' && bank.roster?.includes(id)) parts.push(`${bank.id} 考试中`);
   }
   const works = db.works.filter((w) => w.contestant === id).length;
@@ -81,7 +81,7 @@ ${ids.map((id) => {
     const s = summary(db, bank.id, id);
     return html`<tr><th scope="row">${whoLink(db, ctx, id)}</th>${bank.tasks.map((t) => {
       const chances = db.by.tiers.get(db.by.tasks.get(t).tier).points.length; const p = s.perTask.get(t);
-      return html`<td>${p ? p.attempts.map((a) => lamps(a.rounds, chances)) : html`<span class="none" aria-label="${s.attempts.length ? '没考' : '等成绩'}"></span>`}</td>`;
+      return html`<td>${p ? p.attempts.map((a) => lamps(a.rounds, chances)) : html`<span class="none" aria-label="${!s.attempts.length ? '等成绩' : stillIn(db, bank.id, id) ? '还没考' : '没考'}"></span>`}</td>`;
     })}<td class="r score">${s.attempts.length ? html`<b>${num(s.points)}</b><small>/${s.max}</small>` : html`<small>等成绩</small>`}</td></tr>`;
   })}</tbody></table></div>`;
 }

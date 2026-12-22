@@ -41,7 +41,9 @@
 - 在订阅里跑的场次，`cost` 写 `{ "basis": "subscription" }`，不要写成 0 元。知道折算价可以加 `equivalentUsd`。
 - 单题用时或费用没记录，就把那一项留空，不要填 0。
 - 作废的场次写 `"status": "void"` 和 `note`，不计入任何榜。
-- v2.5 出成绩后，把 `data/releases/v2.5.json` 的 `status` 改成 `scored`，`data/site.json` 的 `defaultRelease` 改成 `v2.5`。
+- 没考完也能先放：大版本的 `status` 留 `running`，考了几题就在 `results` 写几题。页面自动写明成绩截至哪天、谁还差哪几题，这些选手先不排名。
+- 后来补考的题，加进同一个文件的 `results`，再把 `date`、`seconds`、`cost.usd` 改成新的合计。名单里的选手全部考满后，`status` 改成 `scored`。
+- `cost` 只算计入成绩的那几题。断线、重跑和作废场次花的钱不算，两种口径不要混在一张榜里。
 
 引用不存在、轮次超过机会数、各题加起来和总数对不上、缺图，构建都会停下来并指出是哪个文件。
 

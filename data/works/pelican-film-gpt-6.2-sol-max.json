@@ -1,0 +1,17 @@
+{
+  "id": "pelican-film-gpt-6.2-sol-max",
+  "task": "V-02",
+  "release": "v2.5",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-gpt-6.2-sol-max",
+  "date": "2026-12-22",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "下车抓条鱼",
+  "spoiler": "鹈鹕跳进池塘抓鱼时，鱼却跳进自行车后篮骑车逃走，鹈鹕只好追着自己的自行车跑。"
+}
