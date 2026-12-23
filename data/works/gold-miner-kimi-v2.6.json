@@ -1,0 +1,19 @@
+{
+  "id": "gold-miner-kimi-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-kimi-k3.1-pro-max",
+  "date": "2026-12-23",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "黄铜矿场",
+  "quote": "以夕阳下的黄铜矿场与层叠的蓝紫色矿脉构成温暖而神秘的剖面世界，用夸张的矿石切面、矿工的小动作和抓金时的金色碎光营造一场手工绘本式的寻宝冒险。"
+}
