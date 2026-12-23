@@ -115,7 +115,7 @@ function runTable(db, ctx, runs, { solo, home } = {}) {
 function boardPage(db, ctx, bank, board) {
   const { ranked, rest } = rank(db, bank.id, board); const fmt = METRIC_FMT[board.metric];
   const going = progress(db, bank.id)?.going ?? []; const still = (x) => going.find((y) => y.id === x.id);
-  const why = (x) => (still(x) ? `考了 ${x.s.covered.length}/${bank.tasks.length} 题，${missing(still(x))}` : !x.s.full ? `考了 ${x.s.covered.join('、')}` : x.s.subscription ? '订阅内，不按量计费' : '记录不全');
+  const why = (x) => (still(x) ? `考了 ${x.s.covered.length}/${bank.tasks.length} 题，${missing(still(x))}` : !x.s.full ? `考了 ${x.s.covered.join('、')}` : x.s.subscription ? (x.s.cost != null ? '订阅内，折算约 $' + x.s.cost.toFixed(2) : '订阅内') : '记录不全');
   const partial = (x) => (x.value == null ? (x.s.subscription && board.metric === 'costPerPoint' ? '不计费' : '没得分，算不出') : board.metric === 'points' ? `${num(x.value)}/${x.s.max} 分` : !PER_POINT[board.metric] ? fmt(x.value) : `每得 1 分 ${fmt(x.value)}`);
   return html`${head(board.title, board.explain, html`<div class="tabrow">${bankTabs(db, ctx, bank, board)}${boardTabs(db, ctx, bank, board)}</div>`)}
 <section class="band flush"><div class="in">${live(db, bank)}${ranked.length ? rankRows(db, ctx, bank.id, board) : html`<div class="empty"><h2>成绩待公布</h2><p>${bank.name} 正在考，成绩出来就会排在这里。</p><div class="cards six">${(bank.roster ?? []).map((id) => idCard(db, ctx, id))}</div></div>`}</div></section>

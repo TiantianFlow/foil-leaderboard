@@ -31,8 +31,9 @@ test('v2.4 全卷得分和当时的成绩单一致', () => {
 });
 
 test('整套题的用时和费用：考几场取平均，只考一部分就只加考过的', () => {
-  const two = totals(summary(db, 'v2.4', 'codex-minimax-m4-default')); near(two.seconds, (3531 + 5771) / 2); near(two.cost, (2.875012 + 4.649655) / 2); assert.equal(two.sittings, 2);
+  const two = totals(summary(db, 'v2.4', 'codex-minimax-m4-default')); near(two.seconds, (3531 + 5771) / 2); near(two.cost, (2.875012 + 4.649655) / 4); assert.equal(two.sittings, 2);
   const parts = totals(summary(db, 'v2.4', 'codex-gpt-6.3-astra-max')); near(parts.seconds, 1519.2 + 385);
+  // 订阅场次没有单题费用时不硬算总费用
   assert.equal(totals(summary(db, 'v2.4', 'claude-code-claude-opus-5.5-medium')).cost, null);
 });
 
@@ -56,8 +57,9 @@ test('没考满的选手不进全卷榜，同分并列', () => {
   assert.ok(rest.some((x) => x.id === 'codex-gpt-6.3-astra-max'));
 });
 
-test('订阅场次不算免费', () => {
-  assert.equal(metrics.costPerPoint(summary(db, 'v2.4', 'claude-code-claude-opus-5.5-medium')), null);
+test('订阅场次有折算价时，整套费用按每题折算价合计', () => {
+  const c = summary(db, 'v2.6', 'codex-kimi-k3.2-flash-max');
+  assert.ok(Math.abs(c.cost - 2.6903) < 1e-9);
 });
 
 test('作废场次不计入', () => assert.equal(summary(db, 'v2.4', 'claude-code-claude-opus-5.5-max').attempts.length, 0));
