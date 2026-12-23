@@ -37,7 +37,7 @@ function rankRows(db, ctx, bankId, board, limit) {
 function home(db, ctx) {
   const bank = db.by.releases.get(db.site.defaultRelease); const running = db.releases.filter((b) => b.status !== 'scored' && b.id !== bank.id).reverse(); const h = hardest(db, bank);
   return html`<section class="hero"><div class="in"><div><h1>谁能修好祖传代码？</h1><p>一万多行的老系统，处处是前人留下的惊喜。把 AI 编程选手关进去修 bug，看谁修得好、修得快、修得省。</p>
-<p class="actions"><a class="btn light" href="${ctx.url(boardRoute(bank.id, db.site.defaultBoard))}">看排行榜</a><a class="btn ghost" href="${ctx.url('rules.html')}">怎么考的</a></p></div></div>${hero()}</section>
+<p class="actions"><a class="btn light" href="${ctx.url(`banks/${bank.id}.html`)}">看排行榜</a><a class="btn ghost" href="${ctx.url('rules.html')}">怎么考的</a></p></div></div>${hero()}</section>
 <section class="box"><div class="in"><div class="split"><h2>${finding(db, bank)}</h2>${legend}</div>${live(db, bank)}${matrix(db, ctx, bank, people(db, bank))}<p class="more"><a href="${ctx.url(`banks/${bank.id}.html`)}">${bank.name} 全部成绩</a>${h && html`<a href="${ctx.url(`tasks/${h.t}.html`)}">${h.t} 谁考过</a>`}</p></div></section>
 <section class="band"><div class="in"><h2>总分、稳定、速度、花费</h2><p class="lead">${bank.name}，只排考满全部 ${bank.tasks.length} 题的选手，${progress(db, bank.id)?.going.length ? '还在考的先不排' : '没考全的不算'}。</p><div class="quad">${db.boards.map((b) => html`<div class="mini"><h3><a href="${ctx.url(boardRoute(bank.id, b.id))}">${b.title}</a></h3>${rankRows(db, ctx, bank.id, b, 3)}</div>`)}</div></div></section>
 ${running.map((b) => html`<section class="box"><div class="in"><div class="split"><h2>${b.name} 正在考</h2>${legend}</div><p class="lead">${b.summary}${finding(db, b)}。</p>${live(db, b)}${matrix(db, ctx, b, people(db, b))}<p class="more"><a href="${ctx.url(`banks/${b.id}.html`)}">${b.name} 全部成绩</a></p></div></section>`)}
@@ -57,7 +57,7 @@ function rules(db, ctx) {
     const a = attempts(db, { release: bank.id }).filter((x) => x.tier.id === t.id); const r = passRate(a);
     return html`<article style="--t:${t.color}"><h3>${t.name}</h3><p>${t.blurb}</p><dl><div><dt>机会</dt><dd>${t.points.length} 轮</dd></div><div><dt>得分</dt><dd>${t.points.map((p, i) => html`<span>第 ${i + 1} 轮 ${p} 分</span>`)}</dd></div><div><dt>藏了几处问题</dt><dd>${range(t.defects)} 处</dd></div><div><dt>${bank.id} 通过率</dt><dd>${r == null ? '还没人考' : html`${pct(r)}<small>${a.length} 场里过了 ${a.filter((x) => x.pass).length} 场</small>`}</dd></div></dl></article>`;
   })}</div></div></section>
-<section class="band tint" id="ranking"><div class="in cols"><div><h2>怎么排名</h2><p>每个大版本单独排，只排它自己的场次和与清单一致的成绩，不与别的版本平均。</p><p>只有考满全部题目的选手才有名次。只考了几道的，列在榜单下面，写明考了哪几道。</p><p>同一位选手在同一大版本里把题考过几遍，就按每道题取平均；不会和别的版本平均。</p></div>
+<section class="band tint" id="ranking"><div class="in cols"><div><h2>怎么排名</h2><p>每个大版本单独排。本版考过的题只用本版场次；本版没改过、也还没重考的题，沿用上一版同题同小版本的成绩。不把两个大版本的同题结果平均。</p><p>只有考满全部题目的选手才有名次。只考了几道的，列在榜单下面，写明考了哪几道。</p><p>同一位选手在同一大版本里把题考过几遍，就按每道题取平均；不会和别的版本平均。</p></div>
 <div><h2>时间和费用</h2><p>只算选手答题的时间，判分的时间不记在选手头上。没通关的题照样计时，排名时再除以得到的分数，想靠早早交卷混个第一，没门。</p><p>费用按 token 用量和模型价格表折算，不是账单。在订阅里跑的场次没有按量计费，可那不叫免费，所以不参加费用排名。</p><p>单题纪录只收通关的场次。</p></div></div></section>
 <section class="band" id="fair"><div class="in cols"><div><h2>考场纪律</h2><ul class="plain"><li>选手关在隔离的账户里答题，只看得到自己那道题，抄不到隔壁的。</li><li>写方案和动手改是两个全新会话，上一步的记忆不许带进场。</li><li>赛后逐条翻命令记录，一次越界偷看都没有，才算正式成绩。</li><li>额度用完、网络断线没考成的，不算零分，补考就是。</li></ul></div>
 <div><h2>题目去哪了</h2><p>锁柜子里了。题面、代码和答案一公开，下一代模型就会把它们当课文背下来，这比赛也就没得看了。所以这里只讲怎么考、有多难、谁得了几分。</p><p>赛制受「屎山论剑」启发，题目和系统代码是重新写的。</p></div></div></section>
@@ -241,7 +241,7 @@ export function pages(db) {
 }
 
 export function shell(db, ctx, page) {
-  const nav = [['rules', '题库', 'rules.html'], ['boards', '排行榜', boardRoute(db.site.defaultRelease, db.site.defaultBoard)], ['contestants', '选手', 'contestants.html'], ['duel', '对阵', 'duel.html'], ['works', '作品', 'works.html']];
+  const nav = [['rules', '题库', 'rules.html'], ['boards', '排行榜', `banks/${db.releases.at(-1).id}.html`], ['contestants', '选手', 'contestants.html'], ['duel', '对阵', 'duel.html'], ['works', '作品', 'works.html']];
   const last = db.runs.map((r) => r.date).concat(db.works.map((w) => w.date)).sort().at(-1);
   return { header: html`<header class="top"><div class="in"><a class="brand" href="${ctx.url('index.html')}">${logo}<b>${db.site.name}</b></a><nav aria-label="主导航">${nav.map(([k, t, r]) => html`<a href="${ctx.url(r)}" data-nav="${k}" ${page?.nav === k ? raw('aria-current="page"') : ''}>${t}</a>`)}</nav>${db.site.repo && html`<a class="star" href="${db.site.repo}" target="_blank" rel="noopener"><span aria-hidden="true">★</span>标星</a>`}</div></header>`,
     footer: html`${db.site.repo && html`<section class="starbar"><div class="in"><div><h2>看得开心？点个星</h2><p>登录 GitHub，在仓库页右上角点 Star 就行。星星越多，我们出题越起劲。</p></div><a class="btn light" href="${db.site.repo}" target="_blank" rel="noopener">去 GitHub 标星</a></div></section>`}<footer><div class="in"><p><b>${db.site.name}</b>${db.site.tagline}。数据更新到 ${date(last)}。</p><nav aria-label="页脚"><a href="${ctx.url('rules.html')}">规则</a>${db.site.repo && html`<a href="${db.site.repo}">网站源码</a>`}</nav></div></footer>` };
