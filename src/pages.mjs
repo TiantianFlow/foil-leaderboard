@@ -58,7 +58,7 @@ function rules(db, ctx) {
     return html`<article style="--t:${t.color}"><h3>${t.name}</h3><p>${t.blurb}</p><dl><div><dt>机会</dt><dd>${t.points.length} 轮</dd></div><div><dt>得分</dt><dd>${t.points.map((p, i) => html`<span>第 ${i + 1} 轮 ${p} 分</span>`)}</dd></div><div><dt>藏了几处问题</dt><dd>${range(t.defects)} 处</dd></div><div><dt>${bank.id} 通过率</dt><dd>${r == null ? '还没人考' : html`${pct(r)}<small>${a.length} 场里过了 ${a.filter((x) => x.pass).length} 场</small>`}</dd></div></dl></article>`;
   })}</div></div></section>
 <section class="band tint" id="ranking"><div class="in cols"><div><h2>怎么排名</h2><p>每个大版本单独排。本版考过的题只用本版场次；本版没改过、也还没重考的题，沿用上一版同题同小版本的成绩。不把两个大版本的同题结果平均。</p><p>只有考满全部题目的选手才有名次。只考了几道的，列在榜单下面，写明考了哪几道。</p><p>同一位选手在同一大版本里把题考过几遍，就按每道题取平均；不会和别的版本平均。</p></div>
-<div><h2>时间和费用</h2><p>只算选手答题的时间，判分的时间不记在选手头上。没通关的题照样计时，排名时再除以得到的分数，想靠早早交卷混个第一，没门。</p><p>费用按 token 用量和模型价格表折算，不是账单。在订阅里跑的场次没有按量计费，可那不叫免费，所以不参加费用排名。</p><p>单题纪录只收通关的场次。</p></div></div></section>
+<div><h2>时间和费用</h2><p>只算选手答题的时间，判分的时间不记在选手头上。没通关的题照样计时，排名时再除以得到的分数，想靠早早交卷混个第一，没门。</p><p>费用按 token 用量和官网 API 价格折算，不是账单。在订阅里跑的场次也这样折算，一起参加费用排名。</p><p>单题纪录只收通关的场次。</p></div></div></section>
 <section class="band" id="fair"><div class="in cols"><div><h2>考场纪律</h2><ul class="plain"><li>选手关在隔离的账户里答题，只看得到自己那道题，抄不到隔壁的。</li><li>写方案和动手改是两个全新会话，上一步的记忆不许带进场。</li><li>赛后逐条翻命令记录，一次越界偷看都没有，才算正式成绩。</li><li>额度用完、网络断线没考成的，不算零分，补考就是。</li></ul></div>
 <div><h2>题目去哪了</h2><p>锁柜子里了。题面、代码和答案一公开，下一代模型就会把它们当课文背下来，这比赛也就没得看了。所以这里只讲怎么考、有多难、谁得了几分。</p><p>赛制受「屎山论剑」启发，题目和系统代码是重新写的。</p></div></div></section>
 ${powerRules(db)}
@@ -116,7 +116,7 @@ function boardPage(db, ctx, bank, board) {
   const { ranked, rest } = rank(db, bank.id, board); const fmt = METRIC_FMT[board.metric];
   const going = progress(db, bank.id)?.going ?? []; const still = (x) => going.find((y) => y.id === x.id);
   const why = (x) => (still(x) ? `考了 ${x.s.covered.length}/${bank.tasks.length} 题，${missing(still(x))}` : !x.s.full ? `考了 ${x.s.covered.join('、')}` : x.s.subscription ? (x.s.cost != null ? '订阅内，折算约 $' + x.s.cost.toFixed(2) : '订阅内') : '记录不全');
-  const partial = (x) => (x.value == null ? (x.s.subscription && board.metric === 'costPerPoint' ? '不计费' : '没得分，算不出') : board.metric === 'points' ? `${num(x.value)}/${x.s.max} 分` : !PER_POINT[board.metric] ? fmt(x.value) : `每得 1 分 ${fmt(x.value)}`);
+  const partial = (x) => (x.value == null ? (x.s.subscription && board.metric === 'costPerPoint' ? '没记单题费用' : '没得分，算不出') : board.metric === 'points' ? `${num(x.value)}/${x.s.max} 分` : !PER_POINT[board.metric] ? fmt(x.value) : `每得 1 分 ${fmt(x.value)}`);
   return html`${head(board.title, board.explain, html`<div class="tabrow">${bankTabs(db, ctx, bank, board)}${boardTabs(db, ctx, bank, board)}</div>`)}
 <section class="band flush"><div class="in">${live(db, bank)}${ranked.length ? rankRows(db, ctx, bank.id, board) : html`<div class="empty"><h2>成绩待公布</h2><p>${bank.name} 正在考，成绩出来就会排在这里。</p><div class="cards six">${(bank.roster ?? []).map((id) => idCard(db, ctx, id))}</div></div>`}</div></section>
 ${board.records && ranked.length ? html`<section class="box"><div class="in"><h2>${board.records.title}</h2><ul class="records">${bank.tasks.map((t) => {
