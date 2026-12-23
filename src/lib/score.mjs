@@ -7,14 +7,15 @@ const sum = (a) => a.reduce((x, y) => x + y, 0);
 const mean = (a) => sum(a) / a.length;
 const sumOrNull = (a) => (a.length && a.every((x) => x != null) ? sum(a) : null);
 
-// 一场成绩能不能算进某个大版本：每场只算它自己所属的大版本，不跨版平均，也不把另一版的同题结果带进来。
-const fits = (release, home, run) => release.id === home.id;
+// 一场成绩能不能算进某个大版本。优先本版本自己的场次：同一位选手、同一道题只要本版考过，就不带别版的进来；本版没考过的题，才沿用上一版同题同小版本的成绩，避免一套题算两遍再平均。
+const fits = (order, release, home, run) => release.id === home.id || (order(release) >= order(home) && !release.archive && !home.archive && (release.network === 'open' || run.network === 'cut' || run.audit?.web === 'none'));
 
 // 一个大版本的全部有效场次。题的小版本和清单一致才算；只有几道题对得上，就只取那几道，用时和费用也按题重新加。
 export function runsOf(db, releaseId) {
   const release = db.by.releases.get(releaseId); const out = [];
+  const order = (r) => db.releases.indexOf(r);
   for (const run of db.runs) {
-    if (run.status !== 'valid' || !fits(release, db.by.releases.get(run.release), run)) continue;
+    if (run.status !== 'valid' || !fits(order, release, db.by.releases.get(run.release), run)) continue;
     const results = run.results.filter((x) => release.revisions.has(x.task) && release.revisions.get(x.task) === (x.revision ?? null));
     if (!results.length) continue;
     out.push(results.length === run.results.length ? run : { ...run, results, seconds: sumOrNull(results.map((x) => x.seconds)), cost: run.cost.basis === 'metered' ? { ...run.cost, usd: sumOrNull(results.map((x) => x.costUsd)) } : run.cost });
@@ -23,11 +24,14 @@ export function runsOf(db, releaseId) {
 }
 
 export function attempts(db, { release, contestant, task }) {
+  const all = runsOf(db, release).filter((r) => !contestant || r.contestant === contestant);
+  const own = new Set(all.filter((r) => r.release === release).flatMap((r) => r.results.map((x) => x.task)));
   const out = [];
-  for (const run of runsOf(db, release)) {
-    if (contestant && run.contestant !== contestant) continue;
+  for (const run of all) {
     for (const x of run.results) {
       if (task && x.task !== task) continue;
+      // 本版已经考过的题，不再沿用别版的同一题，避免一套题算两遍。
+      if (run.release !== release && own.has(x.task)) continue;
       const tier = tierOf(db, release, x.task);
       out.push({ ...x, run, contestant: run.contestant, tier, points: pointsFor(tier, x.rounds), pass: x.rounds.includes('pass') });
     }
