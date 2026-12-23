@@ -78,7 +78,7 @@ function withNext(network, runs, extra = {}) {
   const src = structuredClone({ ...db, by: undefined }); const last = src.releases.find((r) => r.id === 'v2.5');
   const revisions = new Map(last.revisions); revisions.set('Q07', 2);
   src.releases.push({ ...last, id: 'v9.0', network, revisions, list: last.list.map((x) => ({ ...x, revision: revisions.get(x.id) })), ...extra });
-  src.runs = [...src.runs.filter((r) => r.release !== 'v2.5'), ...runs];
+  src.runs = [...src.runs.filter((r) => r.release === 'v2.4'), ...runs];   // 真实的其它版本成绩不参与这个假版本
   src.by = Object.fromEntries(Object.entries(src).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, new Map(v.map((x) => [x.id, x]))]));
   return src;
 }
