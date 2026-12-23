@@ -74,5 +74,10 @@
     "name": "Claude Opus",
     "vendor": "Anthropic",
     "note": "预演时没有记录具体版本号"
+  },
+  {
+    "id": "grok-4.7",
+    "name": "Grok 4.7",
+    "vendor": "xAI"
   }
 ]

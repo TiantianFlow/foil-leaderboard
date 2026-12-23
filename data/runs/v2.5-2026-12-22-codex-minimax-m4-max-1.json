@@ -1,0 +1,34 @@
+{
+  "id": "v2.5-2026-12-22-codex-minimax-m4-max-1",
+  "release": "v2.5",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-minimax-m4-max",
+  "date": "2026-12-22",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 15377.0,
+  "cost": {
+    "basis": "metered",
+    "usd": 11.6069
+  },
+  "results": [
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 421.7, "costUsd": 0.2987},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 278.3, "costUsd": 0.1635},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 267.2, "costUsd": 0.1587},
+    {"task": "Q04", "revision": 1, "rounds": ["pass"], "seconds": 898.0, "costUsd": 0.5223},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 347.0, "costUsd": 0.2005},
+    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 646.8, "costUsd": 0.4156},
+    {"task": "Q07", "revision": 1, "rounds": ["regression", "regression"], "seconds": 2874.3, "costUsd": 2.6778},
+    {"task": "Q08", "revision": 1, "rounds": ["fail", "fail"], "seconds": 2439.3, "costUsd": 1.9747},
+    {"task": "Q09", "revision": 1, "rounds": ["pass"], "seconds": 473.2, "costUsd": 0.3414},
+    {"task": "Q10", "revision": 1, "rounds": ["pass"], "seconds": 648.5, "costUsd": 0.3543},
+    {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 704.4, "costUsd": 0.3829},
+    {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 559.8, "costUsd": 0.4388},
+    {"task": "Q13", "revision": 1, "rounds": ["pass"], "seconds": 818.4, "costUsd": 0.7435},
+    {"task": "Q14", "revision": 1, "rounds": ["pass"], "seconds": 659.1, "costUsd": 0.3476},
+    {"task": "Q15", "revision": 1, "rounds": ["regression", "regression", "fail"], "seconds": 3341.0, "costUsd": 2.5866}
+  ]
+}
