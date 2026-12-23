@@ -1,0 +1,27 @@
+{
+  "id": "v2.6-2026-12-23-codex-kimi-k3.2-flash-max-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-kimi-k3.2-flash-max",
+  "date": "2026-12-23",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 8580.2,
+  "cost": {
+    "basis": "subscription"
+  },
+  "results": [
+    {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 746.5},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2484.3},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 256.2},
+    {"task": "Q10", "revision": 2, "rounds": ["regression", "regression", "regression"], "seconds": 1632.9},
+    {"task": "Q11", "revision": 2, "rounds": ["regression", "pass"], "seconds": 1190.5},
+    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 557.7},
+    {"task": "Q13", "revision": 2, "rounds": ["pass"], "seconds": 832.6},
+    {"task": "Q14", "revision": 2, "rounds": ["pass"], "seconds": 417.5},
+    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 462.0}
+  ]
+}
