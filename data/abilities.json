@@ -16,8 +16,18 @@
       "exam": "得分",
       "why": "修没修好最要紧，所以占得最多。",
       "weight": 40,
-      "metric": { "label": "Task Outcome 指数，只看编程任务", "subset": "agent_task_outcome", "category": "code", "column": "index_score", "format": "index" },
-      "scale": { "type": "linear", "zero": 800, "full": 1600 }
+      "metric": {
+        "label": "Task Outcome 指数，只看编程任务",
+        "subset": "agent_task_outcome",
+        "category": "code",
+        "column": "index_score",
+        "format": "index"
+      },
+      "scale": {
+        "type": "linear",
+        "zero": 800,
+        "full": 1600
+      }
     },
     {
       "id": "listen",
@@ -26,8 +36,18 @@
       "exam": "几轮修好",
       "why": "对应我们按第几轮修好给分。",
       "weight": 20,
-      "metric": { "label": "Steerability 得分，全部任务", "subset": "agent_steerability", "category": "overall", "column": "score", "format": "signed" },
-      "scale": { "type": "linear", "zero": -0.25, "full": 0.25 }
+      "metric": {
+        "label": "Steerability 得分，全部任务",
+        "subset": "agent_steerability",
+        "category": "overall",
+        "column": "score",
+        "format": "signed"
+      },
+      "scale": {
+        "type": "linear",
+        "zero": -0.25,
+        "full": 0.25
+      }
     },
     {
       "id": "hands",
@@ -36,8 +56,18 @@
       "exam": "动手改的过程",
       "why": "我们不单独给这一项打分，但改老代码离不开它。",
       "weight": 20,
-      "metric": { "label": "Tool Use 指数，只看编程任务", "subset": "agent_tool_efficiency", "category": "code", "column": "index_score", "format": "index" },
-      "scale": { "type": "linear", "zero": 900, "full": 1300 }
+      "metric": {
+        "label": "Tool Use 指数，只看编程任务",
+        "subset": "agent_tool_efficiency",
+        "category": "code",
+        "column": "index_score",
+        "format": "index"
+      },
+      "scale": {
+        "type": "linear",
+        "zero": 900,
+        "full": 1300
+      }
     },
     {
       "id": "thrift",
@@ -46,8 +76,18 @@
       "exam": "通关费用",
       "why": "省钱是加分项，不能盖过修得好。",
       "weight": 10,
-      "metric": { "label": "每个任务的费用中位数（美元）", "subset": "agent", "category": "overall", "column": "cost_per_task_p50", "format": "usd" },
-      "scale": { "type": "log", "zero": 20, "full": 0.02 }
+      "metric": {
+        "label": "每个任务的费用中位数（美元）",
+        "subset": "agent",
+        "category": "overall",
+        "column": "cost_per_task_p50",
+        "format": "usd"
+      },
+      "scale": {
+        "type": "log",
+        "zero": 20,
+        "full": 0.02
+      }
     },
     {
       "id": "brief",
@@ -56,24 +96,63 @@
       "exam": "通关时间，只是近似",
       "why": "Arena 没有公布用时，写得少通常也就快，只好拿它顶一下。",
       "weight": 10,
-      "metric": { "label": "每个任务输出 token 的中位数", "subset": "agent", "category": "overall", "column": "output_tokens_per_task_p50", "format": "count" },
-      "scale": { "type": "log", "zero": 400000, "full": 4000 }
+      "metric": {
+        "label": "每个任务输出 token 的中位数",
+        "subset": "agent",
+        "category": "overall",
+        "column": "output_tokens_per_task_p50",
+        "format": "count"
+      },
+      "scale": {
+        "type": "log",
+        "zero": 400000,
+        "full": 4000
+      }
     }
   ],
   "match": {
-    "codex-gpt-6.3-astra-max": { "arena": "GPT-6.3 Astra (Max)" },
-    "codex-gpt-6.2-sol-max": { "arena": "GPT-6.2 Sol (Max)" },
-    "codex-gpt-6-luna-max": { "arena": "GPT-6 Luna (Max)" },
-    "codex-kimi-k3.1-pro-max": { "arena": "Kimi K3.1 Pro (Max)" },
-    "codex-muse-ember-1.1-max": { "arena": "Muse Ember 1.1 (Max)" },
-    "codex-kimi-k3.2-flash-max": { "arena": "Kimi K3.2 Flash (Max)" },
-    "codex-minimax-m4-default": { "arena": "MiniMax-M4", "note": "Arena 没写它的思考强度，按默认档对上" },
-    "codex-minimax-m4-max": { "arena": "MiniMax-M4", "note": "Arena 没写它的思考强度，按默认档对上" },
-    "codex-grok-4.7-xhigh": { "arena": "Grok 4.7 (xHigh)" },
-    "codex-deepseek-v4.1-flash-max": { "arena": "DeepSeek-V4.1-Flash-20261214 (Max)", "note": "Arena 按发布日期分了几版，我们考的和这里用的都是 12 月 14 日版" },
-    "codex-claude-opus-5.5-high": { "arena": "Claude Opus 5.5 (High)" },
-    "claude-code-claude-opus-5.5-max": { "arena": "Claude Opus 5.5 (Max)" },
-    "claude-code-claude-sonnet-5.5-max": { "arena": "Claude Sonnet 5.5 (Max)" }
+    "codex-gpt-6.3-astra-max": {
+      "arena": "GPT-6.3 Astra (Max)"
+    },
+    "codex-gpt-6.2-sol-max": {
+      "arena": "GPT-6.2 Sol (Max)"
+    },
+    "codex-gpt-6-luna-max": {
+      "arena": "GPT-6 Luna (Max)"
+    },
+    "codex-kimi-k3.1-pro-max": {
+      "arena": "Kimi K3.1 Pro (Max)"
+    },
+    "codex-muse-ember-1.1-max": {
+      "arena": "Muse Ember 1.1 (Max)"
+    },
+    "codex-kimi-k3.2-flash-max": {
+      "arena": "Kimi K3.2 Flash (Max)"
+    },
+    "codex-minimax-m4-default": {
+      "arena": "MiniMax-M4",
+      "note": "Arena 没写它的思考强度，按默认档对上"
+    },
+    "codex-minimax-m4-max": {
+      "arena": "MiniMax-M4",
+      "note": "Arena 没写它的思考强度，按默认档对上"
+    },
+    "codex-grok-4.7-xhigh": {
+      "arena": "Grok 4.7 (xHigh)"
+    },
+    "codex-deepseek-v4.1-flash-max": {
+      "arena": "DeepSeek-V4.1-Flash-20261214 (Max)",
+      "note": "Arena 按发布日期分了几版，我们考的和这里用的都是 12 月 14 日版"
+    },
+    "codex-claude-opus-5.5-high": {
+      "arena": "Claude Opus 5.5 (High)"
+    },
+    "claude-code-claude-opus-5.5-max": {
+      "arena": "Claude Opus 5.5 (Max)"
+    },
+    "claude-code-claude-sonnet-5.5-max": {
+      "arena": "Claude Sonnet 5.5 (Max)"
+    }
   },
   "missing": {
     "codex-gpt-6.3-astra-low": "Arena 上没有它的 low 档",
@@ -85,6 +164,7 @@
     "claude-code-claude-sonnet-5.6-max": "Arena 上还没有这个模型",
     "claude-code-claude-opus-5.6-max": "Arena 上还没有这个模型",
     "claude-subagent-claude-opus-max": "预演时没记具体版本，对不上号",
-    "claude-subagent-claude-opus-default": "预演时没记具体版本，对不上号"
+    "claude-subagent-claude-opus-default": "预演时没记具体版本，对不上号",
+    "codex-glm-5.4-max": "Arena 上没有 GLM 5.4 的 max 档"
   }
 }

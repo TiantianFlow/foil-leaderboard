@@ -93,7 +93,8 @@
     "codex-gpt-6.3-astra-max",
     "codex-minimax-m4-max",
     "codex-kimi-k3.2-flash-max",
-    "codex-grok-4.7-xhigh"
+    "codex-grok-4.7-xhigh",
+    "codex-glm-5.4-max"
   ],
   "notes": [],
   "tiers": {
