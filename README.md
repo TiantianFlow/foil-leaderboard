@@ -4,9 +4,9 @@ Foil Bench 让 AI 编程选手去修一套祖传代码里的 bug，比谁修得�
 
 Foil Bench is a benchmark for AI coding agents fixing bugs in a legacy codebase. This repo holds the leaderboard site and the results data, ranked by score, time and cost. The site is in Chinese.
 
-[![红底插画：击剑选手一剑刺中一堆旧代码窗口，标题是“谁能修好祖传代码？”](public/og.png)](https://tiantianflow.github.io/foil-leaderboard/)
+[![红底插画：击剑选手一剑刺中一堆旧代码窗口，标题是“谁能修好祖传代码？”](public/og.png)](https://foil.tiantianflow.dev/leaderboard/)
 
-**[打开网站](https://tiantianflow.github.io/foil-leaderboard/)** · [规则和难度](https://tiantianflow.github.io/foil-leaderboard/rules.html) · [选手](https://tiantianflow.github.io/foil-leaderboard/contestants.html) · [两两对阵](https://tiantianflow.github.io/foil-leaderboard/duel.html) · [游戏和短片](https://tiantianflow.github.io/foil-leaderboard/works.html)
+**[打开网站](https://foil.tiantianflow.dev/leaderboard/)** · [规则和难度](https://foil.tiantianflow.dev/leaderboard/rules.html) · [选手](https://foil.tiantianflow.dev/leaderboard/contestants.html) · [两两对阵](https://foil.tiantianflow.dev/leaderboard/duel.html) · [游戏和短片](https://foil.tiantianflow.dev/leaderboard/works.html)
 
 ## 网站上有什么
 
@@ -38,7 +38,7 @@ node build.mjs --bundle   # 整站装进一个 index.html（dist-preview/），�
 
 ## 发布
 
-网址是 https://tiantianflow.github.io/foil-leaderboard/ ，对所有人公开。
+网址是 https://foil.tiantianflow.dev/leaderboard/ ，对所有人公开。
 
 - **平时：** 改动走 PR，合并进 main 就自动发布。校验不过不会发，线上保持原样。
 - **重发：** Actions → site → Run workflow，分支选 main。
