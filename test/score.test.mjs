@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { load, validate, visible } from '../src/lib/data.mjs';
 import { coverage, lamps } from '../src/components.mjs';
 import { pages, shell } from '../src/pages.mjs';
-import { maxPoints, metrics, pointsFor, rank, record, summary, runsOf, progress, tierOf, totals } from '../src/lib/score.mjs';
+import { attempts, maxPoints, metrics, pointsFor, rank, record, summary, runsOf, progress, tierOf, totals } from '../src/lib/score.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const db = load(root);
@@ -103,6 +103,13 @@ test('本版考过就用本版，没考过才沿用上一版，不平均出跨�
   assert.ok(!runsOf(next, 'v2.5').some((r) => r.release === 'v9.0'));
 });
 
+test('一位选手重考，不挡别人沿用同一道没改过的题', () => {
+  const carried = attempts(db, { release: 'v2.6', task: 'Q06' });
+  assert.equal(carried.length, 11);
+  assert.equal(carried.filter((x) => x.pass).length, 2);
+  assert.equal(attempts(db, { release: 'v2.6', contestant: 'codex-glm-5.4-max', task: 'Q06' }).every((x) => x.run.release === 'v2.6'), true);
+});
+
 test('同一大版本里同一道题考过几遍，仍按题取平均', () => {
   const runs = [old(), old({ id: 'z', results: [{ task: 'Q01', revision: 1, rounds: ['fail'], seconds: 10, costUsd: 0.01 }] })];
   const s = summary(withNext('open', runs), 'v2.5', 'codex-gpt-6-luna-max');
@@ -176,6 +183,10 @@ test('主导航排行榜打开最新大版本的灯板', () => {
   const header = String(shell(visible(db), { url: (r) => r, asset: (r) => r }, { nav: 'home' }).header);
   assert.match(header, new RegExp(`href="banks/${visible(db).releases.at(-1).id}\\.html"[^>]*data-nav="boards"`));
   assert.equal(visible(db).releases.at(-1).id, 'v2.6');
+  assert.equal(db.site.defaultRelease, 'v2.6');
+  const home = String(pages(visible(db)).find((p) => p.route === 'index.html').render({ url: (r) => r, asset: (r) => r }));
+  assert.match(home, /href="banks\/v2\.6\.html"[^>]*>看排行榜/);
+  assert.match(home, /题库 v2\.6 全部成绩/);
   assert.equal(db.by.releases.get('v2.5').summary.includes('十一位选手'), true);
   assert.equal(db.by.releases.get('v2.5').summary.includes('十位选手'), false);
 });

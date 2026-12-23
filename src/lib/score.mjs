@@ -25,13 +25,13 @@ export function runsOf(db, releaseId) {
 
 export function attempts(db, { release, contestant, task }) {
   const all = runsOf(db, release).filter((r) => !contestant || r.contestant === contestant);
-  const own = new Set(all.filter((r) => r.release === release).flatMap((r) => r.results.map((x) => x.task)));
+  const own = new Set(all.filter((r) => r.release === release).flatMap((r) => r.results.map((x) => `${r.contestant}\0${x.task}`)));
   const out = [];
   for (const run of all) {
     for (const x of run.results) {
       if (task && x.task !== task) continue;
-      // 本版已经考过的题，不再沿用别版的同一题，避免一套题算两遍。
-      if (run.release !== release && own.has(x.task)) continue;
+      // 这位选手本版已经考过的题，不再沿用别版的同一题，避免一套题算两遍。别人重考不影响沿用。
+      if (run.release !== release && own.has(`${run.contestant}\0${x.task}`)) continue;
       const tier = tierOf(db, release, x.task);
       out.push({ ...x, run, contestant: run.contestant, tier, points: pointsFor(tier, x.rounds), pass: x.rounds.includes('pass') });
     }
