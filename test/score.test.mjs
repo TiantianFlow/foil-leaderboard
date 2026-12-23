@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { load, validate, visible } from '../src/lib/data.mjs';
 import { coverage, lamps } from '../src/components.mjs';
-import { pages } from '../src/pages.mjs';
+import { pages, shell } from '../src/pages.mjs';
 import { maxPoints, metrics, pointsFor, rank, record, summary, runsOf, progress, tierOf, totals } from '../src/lib/score.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -170,6 +170,14 @@ test('还没显示的大版本，它的新题和新选手也不露出来', () =>
   const next = fromFiles([], (r) => { r.tasks.Q99 = { kind: 'code', revision: 1 }; r.roster.push('newcomer'); });
   next.tasks.push({ id: 'Q99', tier: 'easy' }); next.contestants.push({ ...next.contestants[0], id: 'newcomer' });
   const v = visible(next); assert.ok(!v.by.tasks.has('Q99')); assert.ok(!v.by.contestants.has('newcomer')); assert.equal(v.contestants.length, db.contestants.length);
+});
+
+test('主导航排行榜打开最新大版本的灯板', () => {
+  const header = String(shell(visible(db), { url: (r) => r, asset: (r) => r }, { nav: 'home' }).header);
+  assert.match(header, new RegExp(`href="banks/${visible(db).releases.at(-1).id}\\.html"[^>]*data-nav="boards"`));
+  assert.equal(visible(db).releases.at(-1).id, 'v2.6');
+  assert.equal(db.by.releases.get('v2.5').summary.includes('十一位选手'), true);
+  assert.equal(db.by.releases.get('v2.5').summary.includes('十位选手'), false);
 });
 
 test('换了给分却没升版，或者默认大版本还没成绩，会被拦下', () => {
