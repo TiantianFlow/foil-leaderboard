@@ -1,0 +1,28 @@
+{
+  "id": "v2.6-2026-12-23-codex-grok-4.7-xhigh-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-grok-4.7-xhigh",
+  "date": "2026-12-23",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 11691.7,
+  "cost": {
+    "basis": "metered",
+    "usd": 23.655
+  },
+  "results": [
+    {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 1051.0, "costUsd": 2.5382},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "pass"], "seconds": 3783.5, "costUsd": 9.9823},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 377.3, "costUsd": 0.8782},
+    {"task": "Q10", "revision": 2, "rounds": ["regression", "pass"], "seconds": 2505.0, "costUsd": 2.9366},
+    {"task": "Q11", "revision": 2, "rounds": ["pass"], "seconds": 1190.4, "costUsd": 1.6757},
+    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 573.1, "costUsd": 1.336},
+    {"task": "Q13", "revision": 2, "rounds": ["pass"], "seconds": 796.0, "costUsd": 1.815},
+    {"task": "Q14", "revision": 2, "rounds": ["pass"], "seconds": 581.5, "costUsd": 0.9317},
+    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 833.9, "costUsd": 1.5613}
+  ]
+}
