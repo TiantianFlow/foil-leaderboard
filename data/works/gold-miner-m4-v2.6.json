@@ -1,0 +1,19 @@
+{
+  "id": "gold-miner-m4-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-minimax-m4-max",
+  "date": "2026-12-23",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "黄昏纸艺",
+  "quote": "把矿坑画成一幅黄昏的纸艺剖面图，暖色的落日天空对冷暗的地层，让金块、钻石和矿工头灯成为画面里最亮的光。"
+}
