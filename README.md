@@ -43,6 +43,7 @@ node build.mjs --bundle   # 整站装进一个 index.html（dist-preview/），�
 - **平时：** 改动走 PR，合并进 main 就自动发布。校验不过不会发，线上保持原样。
 - **重发：** Actions → site → Run workflow，分支选 main。
 - **换域名：** 同时改 `data/site.json` 的 `url`，分享到社媒的预览图靠它。
+- **观察数据：** 生成页由 `build.mjs` 带上 PostHog snippet。US Cloud 项目 id 是 `840501`，ingest host 是 `https://us.i.posthog.com`。项目 token 是给浏览器的公开写入 key，写在 `POSTHOG_PROJECT_TOKEN`。不要把个人 API key 或兑换码写进仓库。
 
 ## 参与
 
