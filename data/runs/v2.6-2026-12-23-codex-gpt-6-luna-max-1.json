@@ -1,0 +1,28 @@
+{
+  "id": "v2.6-2026-12-23-codex-gpt-6-luna-max-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-gpt-6-luna-max",
+  "date": "2026-12-23",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 20775.0,
+  "cost": {
+    "basis": "metered",
+    "usd": 1.4565
+  },
+  "results": [
+    {"task": "Q07", "revision": 2, "rounds": ["fail"], "seconds": 1148.4, "costUsd": 0.0696},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 4592.7, "costUsd": 0.3261},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 424.6, "costUsd": 0.0246},
+    {"task": "Q10", "revision": 2, "rounds": ["regression", "regression", "regression"], "seconds": 2009.7, "costUsd": 0.116},
+    {"task": "Q11", "revision": 2, "rounds": ["pass"], "seconds": 548.4, "costUsd": 0.0296},
+    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 705.5, "costUsd": 0.04},
+    {"task": "Q13", "revision": 2, "rounds": ["fail", "regression", "fail"], "seconds": 9457.5, "costUsd": 0.748},
+    {"task": "Q14", "revision": 2, "rounds": ["pass"], "seconds": 1143.8, "costUsd": 0.0601},
+    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 744.4, "costUsd": 0.0425}
+  ]
+}
