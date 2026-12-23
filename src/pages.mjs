@@ -57,7 +57,7 @@ function rules(db, ctx) {
     const a = attempts(db, { release: bank.id }).filter((x) => x.tier.id === t.id); const r = passRate(a);
     return html`<article style="--t:${t.color}"><h3>${t.name}</h3><p>${t.blurb}</p><dl><div><dt>机会</dt><dd>${t.points.length} 轮</dd></div><div><dt>得分</dt><dd>${t.points.map((p, i) => html`<span>第 ${i + 1} 轮 ${p} 分</span>`)}</dd></div><div><dt>藏了几处问题</dt><dd>${range(t.defects)} 处</dd></div><div><dt>${bank.id} 通过率</dt><dd>${r == null ? '还没人考' : html`${pct(r)}<small>${a.length} 场里过了 ${a.filter((x) => x.pass).length} 场</small>`}</dd></div></dl></article>`;
   })}</div></div></section>
-<section class="band tint" id="ranking"><div class="in cols"><div><h2>怎么排名</h2><p>每个大版本单独排，不同大版本的总分不能放在一起比。</p><p>只有考满全部题目的选手才有名次。只考了几道的，列在榜单下面，写明考了哪几道。</p><p>同一位选手把题考过几遍，就按每道题取平均，运气也是实力的一部分，别太当真。</p></div>
+<section class="band tint" id="ranking"><div class="in cols"><div><h2>怎么排名</h2><p>每个大版本单独排，只排它自己的场次和与清单一致的成绩，不与别的版本平均。</p><p>只有考满全部题目的选手才有名次。只考了几道的，列在榜单下面，写明考了哪几道。</p><p>同一位选手在同一大版本里把题考过几遍，就按每道题取平均；不会和别的版本平均。</p></div>
 <div><h2>时间和费用</h2><p>只算选手答题的时间，判分的时间不记在选手头上。没通关的题照样计时，排名时再除以得到的分数，想靠早早交卷混个第一，没门。</p><p>费用按 token 用量和模型价格表折算，不是账单。在订阅里跑的场次没有按量计费，可那不叫免费，所以不参加费用排名。</p><p>单题纪录只收通关的场次。</p></div></div></section>
 <section class="band" id="fair"><div class="in cols"><div><h2>考场纪律</h2><ul class="plain"><li>选手关在隔离的账户里答题，只看得到自己那道题，抄不到隔壁的。</li><li>写方案和动手改是两个全新会话，上一步的记忆不许带进场。</li><li>赛后逐条翻命令记录，一次越界偷看都没有，才算正式成绩。</li><li>额度用完、网络断线没考成的，不算零分，补考就是。</li></ul></div>
 <div><h2>题目去哪了</h2><p>锁柜子里了。题面、代码和答案一公开，下一代模型就会把它们当课文背下来，这比赛也就没得看了。所以这里只讲怎么考、有多难、谁得了几分。</p><p>赛制受「屎山论剑」启发，题目和系统代码是重新写的。</p></div></div></section>
@@ -109,7 +109,7 @@ ${runs.length ? html`<section class="band tint"><div class="in"><h2>每一场</h
 
 function runTable(db, ctx, runs, { solo, home } = {}) {
   return html`<ul class="runs">${runs.map((r) => html`<li id="${r.id}" class="${r.status}">${solo ? html`<b class="run-bank"><a href="${ctx.url(`banks/${r.release}.html`)}">${r.release}</a></b>` : whoLink(db, ctx, r.contestant)}<span class="run-tasks">${r.results.map((x) => html`<a href="${ctx.url(`tasks/${x.task}.html`)}">${x.task}${lamps(x.rounds, perRound(db, home ?? r.release, x.task))}</a>`)}</span>
-<span class="run-meta"><span>${date(r.date)}</span>${home && r.release !== home && html`<span>沿用 ${r.release} 的成绩</span>`}${r.status === 'valid' && html`<span>用时 ${duration(r.seconds)}</span><span>${costText(r)}</span>`}</span>${r.note && html`<p>${r.note}</p>`}</li>`)}</ul>`;
+<span class="run-meta"><span>${date(r.date)}</span>${r.status === 'valid' && html`<span>用时 ${duration(r.seconds)}</span><span>${costText(r)}</span>`}</span>${r.note && html`<p>${r.note}</p>`}</li>`)}</ul>`;
 }
 
 function boardPage(db, ctx, bank, board) {
