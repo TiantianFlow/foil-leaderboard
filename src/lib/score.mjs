@@ -7,8 +7,8 @@ const sum = (a) => a.reduce((x, y) => x + y, 0);
 const mean = (a) => sum(a) / a.length;
 const sumOrNull = (a) => (a.length && a.every((x) => x != null) ? sum(a) : null);
 
-// 一场成绩能不能算进某个大版本：存档的老版本只认自己的；断网的版本只收断网考的，或者查过没上网的。
-const fits = (release, home, run) => (release.id === home.id ? true : !release.archive && !home.archive && (release.network === 'open' || run.network === 'cut' || run.audit?.web === 'none'));
+// 一场成绩能不能算进某个大版本：每场只算它自己所属的大版本，不跨版平均，也不把另一版的同题结果带进来。
+const fits = (release, home, run) => release.id === home.id;
 
 // 一个大版本的全部有效场次。题的小版本和清单一致才算；只有几道题对得上，就只取那几道，用时和费用也按题重新加。
 export function runsOf(db, releaseId) {

@@ -84,21 +84,36 @@ function withNext(network, runs, extra = {}) {
 }
 const old = (over = {}) => ({ id: 'x', release: 'v2.5', contestant: 'codex-gpt-6-luna-max', date: '2026-12-22', status: 'valid', network: 'open', seconds: 300, cost: { basis: 'metered', usd: 0.3 }, results: [{ task: 'Q01', revision: 1, rounds: ['pass'], seconds: 100, costUsd: 0.1 }, { task: 'Q07', revision: 1, rounds: ['pass'], seconds: 200, costUsd: 0.2 }], ...over });
 
-test('没升版的题沿用老成绩，升了版的不带过来，用时和费用跟着题走', () => {
-  const next = withNext('open', [old()]); const s = summary(next, 'v9.0', 'codex-gpt-6-luna-max');
-  assert.deepEqual(s.covered, ['Q01']); near(s.seconds, 100); near(s.cost, 0.1);
-  assert.deepEqual(summary(next, 'v2.5', 'codex-gpt-6-luna-max').covered, ['Q01', 'Q07']); near(summary(next, 'v2.5', 'codex-gpt-6-luna-max').seconds, 300);
+test('两个大版本互不借用成绩，不平均出小数分', () => {
+  const runs = [old(), old({ id: 'y', release: 'v9.0', results: [{ task: 'Q01', revision: 1, rounds: ['fail'], seconds: 50, costUsd: 0.05 }, { task: 'Q07', revision: 2, rounds: ['fail', 'pass'], seconds: 60, costUsd: 0.06 }] })];
+  const next = withNext('open', runs);
+  const oldOnly = summary(next, 'v2.5', 'codex-gpt-6-luna-max');
+  assert.deepEqual(oldOnly.covered, ['Q01', 'Q07']);
+  assert.ok(runsOf(next, 'v2.5').every((r) => r.release === 'v2.5'));
+  assert.ok(runsOf(next, 'v9.0').every((r) => r.release === 'v9.0'));
+  const newer = summary(next, 'v9.0', 'codex-gpt-6-luna-max');
+  assert.deepEqual(newer.covered, ['Q01', 'Q07']);
+  assert.ok(Number.isInteger(newer.points));
 });
 
-test('没有单题用时，就不硬算沿用部分的用时', () => {
+test('同一大版本里同一道题考过几遍，仍按题取平均', () => {
+  const runs = [old(), old({ id: 'z', results: [{ task: 'Q01', revision: 1, rounds: ['fail'], seconds: 10, costUsd: 0.01 }] })];
+  const s = summary(withNext('open', runs), 'v2.5', 'codex-gpt-6-luna-max');
+  assert.equal(s.covered.length, 2);
+  near(s.points, 0.5 + pointsFor(tierOf(db, 'v2.5', 'Q07'), ['pass']));
+});
+
+test('没有单题用时，就不硬算这部分的用时', () => {
   const run = old(); delete run.results[0].seconds;
   assert.equal(summary(withNext('open', [run]), 'v9.0', 'codex-gpt-6-luna-max').seconds, null);
 });
 
-test('断网的版本不收联网考的成绩，除非查过没上网', () => {
+test('断网的版本只收自己版本里断网考的场次', () => {
   const covered = (over) => summary(withNext('cut', [old(over)]), 'v9.0', 'codex-gpt-6-luna-max').covered;
-  assert.deepEqual(covered(), []); assert.deepEqual(covered({ audit: { web: 'used' } }), []);
-  assert.deepEqual(covered({ audit: { web: 'none' } }), ['Q01']); assert.deepEqual(covered({ network: 'cut' }), ['Q01']);
+  assert.deepEqual(covered(), []);
+  assert.deepEqual(covered({ audit: { web: 'used' } }), []);
+  assert.deepEqual(covered({ audit: { web: 'none' } }), []);
+  assert.deepEqual(covered({ network: 'cut' }), []);
 });
 
 test('存档的 v2.4 不往后带，也不收后来的', () => {
@@ -137,9 +152,9 @@ test('等级跟着大版本走，老版本的分数不变', () => {
   for (const c of db.contestants) assert.equal(summary(next, 'v2.5', c.id).points, summary(db, 'v2.5', c.id).points);
 });
 
-test('大版本有了自己的成绩才显示，只有沿用的或作废的不算', () => {
+test('大版本有了自己的成绩才显示，只有别版或作废的不算', () => {
   const text = (d) => pages(visible(d)).map((p) => [p.route, p.title, p.description, String(p.render({ url: (r) => r, asset: (r) => r }))].join('\n')).join('\n');
-  const plain = text(db); assert.ok(runsOf(fromFiles(), 'v9.0').length > 0);
+  const plain = text(db); assert.equal(runsOf(fromFiles(), 'v9.0').length, 0);
   assert.equal(text(fromFiles()), plain); assert.equal(text(fromFiles([sat({ status: 'void' })])), plain);
   const shown = text(fromFiles([sat()])); for (const s of ['banks/v9.0.html', '题库 v9.0 正在考', 'v9.0 分四个等级', '五个等级']) assert.ok(shown.includes(s), s);
 });
