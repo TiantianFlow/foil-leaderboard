@@ -53,7 +53,11 @@ export function summary(db, releaseId, contestantId) {
     max: maxPoints(db, releaseId, covered),
     earned: sum(list.map((x) => x.points)),
     seconds: sumOrNull(runs.map((r) => r.seconds)),
-    cost: sumOrNull(runs.map((r) => (r.cost.basis === 'metered' ? r.cost.usd : null))),
+    // 按题取一套：本版考过的用本版，没考过的用上一版。场次总价不直接相加，避免同一题算两次。
+    cost: sumOrNull([...perTask.values()].map((x) => {
+      const vals = x.attempts.map((a) => a.costUsd ?? null);
+      return vals.every((v) => v != null) ? mean(vals) : null;
+    })),
     subscription: runs.some((r) => r.cost.basis === 'subscription'),
   };
 }
