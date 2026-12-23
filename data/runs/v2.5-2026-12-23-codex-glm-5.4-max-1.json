@@ -1,0 +1,32 @@
+{
+  "id": "v2.5-2026-12-23-codex-glm-5.4-max-1",
+  "release": "v2.5",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-glm-5.4-max",
+  "date": "2026-12-23",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 31054.6,
+  "cost": {
+    "basis": "metered",
+    "usd": 13.5164
+  },
+  "results": [
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 802.6, "costUsd": 0.5246},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 353.3, "costUsd": 0.3022},
+    {"task": "Q04", "revision": 1, "rounds": ["pass"], "seconds": 2483.3, "costUsd": 1.3596},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 747.9, "costUsd": 0.564},
+    {"task": "Q06", "revision": 1, "rounds": ["pass"], "seconds": 1228.5, "costUsd": 0.9613},
+    {"task": "Q07", "revision": 1, "rounds": ["pass"], "seconds": 1318.0, "costUsd": 1.0134},
+    {"task": "Q09", "revision": 1, "rounds": ["pass"], "seconds": 951.7, "costUsd": 0.784},
+    {"task": "Q10", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 5133.0, "costUsd": 1.4483},
+    {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 1344.2, "costUsd": 1.1586},
+    {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 1366.5, "costUsd": 1.1201},
+    {"task": "Q13", "revision": 1, "rounds": ["pass"], "seconds": 2525.4, "costUsd": 2.7702},
+    {"task": "Q14", "revision": 1, "rounds": ["regression", "fail", "fail"], "seconds": 5403.0, "costUsd": 0.28},
+    {"task": "Q15", "revision": 1, "rounds": ["regression", "regression", "fail"], "seconds": 7397.2, "costUsd": 1.2301}
+  ]
+}
