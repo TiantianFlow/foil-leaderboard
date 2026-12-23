@@ -1,0 +1,19 @@
+{
+  "id": "gold-miner-sol-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-gpt-6.2-sol-max",
+  "date": "2026-12-23",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "深蓝岩层",
+  "quote": "以深蓝岩层衬托暖金光，把原创矿工、绞盘和宝石画成带手工切面的 Canvas 形状，让沉重的大金块被钩住回收时成为画面的视觉中心。"
+}
