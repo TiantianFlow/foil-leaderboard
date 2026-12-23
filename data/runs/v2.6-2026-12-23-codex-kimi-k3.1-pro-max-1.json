@@ -1,0 +1,28 @@
+{
+  "id": "v2.6-2026-12-23-codex-kimi-k3.1-pro-max-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-kimi-k3.1-pro-max",
+  "date": "2026-12-23",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 8474.9,
+  "cost": {
+    "basis": "metered",
+    "usd": 7.6034
+  },
+  "results": [
+    {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 642.6, "costUsd": 0.5915},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2923.7, "costUsd": 2.5664},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 489.7, "costUsd": 0.4032},
+    {"task": "Q10", "revision": 2, "rounds": ["regression", "regression", "regression"], "seconds": 1293.5, "costUsd": 1.0677},
+    {"task": "Q11", "revision": 2, "rounds": ["pass"], "seconds": 545.8, "costUsd": 0.4723},
+    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 662.9, "costUsd": 0.5838},
+    {"task": "Q13", "revision": 2, "rounds": ["pass"], "seconds": 701.1, "costUsd": 0.7289},
+    {"task": "Q14", "revision": 2, "rounds": ["regression", "pass"], "seconds": 639.8, "costUsd": 0.6893},
+    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 575.8, "costUsd": 0.5003}
+  ]
+}

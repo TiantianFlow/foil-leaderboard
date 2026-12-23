@@ -1,0 +1,17 @@
+{
+  "id": "pelican-film-kimi-v2.6",
+  "task": "V-02",
+  "release": "v2.6",
+  "revision": 2,
+  "network": "open",
+  "contestant": "codex-kimi-k3.1-pro-max",
+  "date": "2026-12-23",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "迷你冰淇淋",
+  "spoiler": "鹈鹕卖力蹬车给巨型鱼形冰淇淋机发电，张开大嘴后却只等到一根掉进喙里就找不着的迷你冰淇淋。"
+}
