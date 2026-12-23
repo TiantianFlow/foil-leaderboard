@@ -5,23 +5,74 @@
   "network": "open",
   "opened": "2026-12-21",
   "tasks": {
-    "Q01": { "kind": "code", "revision": 1 },
-    "Q02": { "kind": "code", "revision": 1 },
-    "Q03": { "kind": "code", "revision": 1 },
-    "Q04": { "kind": "code", "revision": 1 },
-    "Q05": { "kind": "code", "revision": 1 },
-    "Q06": { "kind": "code", "revision": 1 },
-    "Q07": { "kind": "code", "revision": 1 },
-    "Q08": { "kind": "code", "revision": 1 },
-    "Q09": { "kind": "code", "revision": 1 },
-    "Q10": { "kind": "code", "revision": 1 },
-    "Q11": { "kind": "code", "revision": 1 },
-    "Q12": { "kind": "code", "revision": 1 },
-    "Q13": { "kind": "code", "revision": 1 },
-    "Q14": { "kind": "code", "revision": 1 },
-    "Q15": { "kind": "code", "revision": 1 },
-    "V-01": { "kind": "visual", "revision": 1 },
-    "V-02": { "kind": "visual", "revision": 1 }
+    "Q01": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q02": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q03": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q04": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q05": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q06": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q07": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q08": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q09": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q10": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q11": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q12": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q13": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q14": {
+      "kind": "code",
+      "revision": 1
+    },
+    "Q15": {
+      "kind": "code",
+      "revision": 1
+    },
+    "V-01": {
+      "kind": "visual",
+      "revision": 1
+    },
+    "V-02": {
+      "kind": "visual",
+      "revision": 1
+    }
   },
   "codebase": {
     "lines": 11611,
@@ -39,7 +90,8 @@
     "codex-gpt-6.3-astra-max",
     "codex-minimax-m4-max",
     "codex-kimi-k3.2-flash-max",
-    "codex-grok-4.7-xhigh"
+    "codex-grok-4.7-xhigh",
+    "codex-glm-5.4-max"
   ],
   "notes": []
 }
