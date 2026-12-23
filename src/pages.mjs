@@ -199,7 +199,7 @@ ${db.works.some((w) => w.stage === 'rehearsal') ? html`<p class="note">标着“
 function player(ctx, work, ch) {
   return ch.kind === 'game'
     ? html`<div class="frame"><button class="play" type="button" data-game="${ctx.asset(`works/${work.id}/${work.game}`)}" data-title="${work.title}"><img src="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" width="900" height="1200" alt="${work.title}的标题页"><span>点一下开始玩</span></button></div>`
-    : html`<div class="frame"><video controls muted loop playsinline preload="none" poster="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" src="${ctx.asset(`works/${work.id}/${work.film}`)}"></video></div>`;
+    : html`<div class="frame"><video controls muted loop playsinline autoplay preload="auto" poster="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" src="${ctx.asset(`works/${work.id}/${work.film}`)}"></video></div>`;
 }
 
 function workPage(db, ctx, work) {
