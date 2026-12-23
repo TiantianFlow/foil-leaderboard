@@ -9,14 +9,23 @@
   "date": "2026-12-22",
   "status": "valid",
   "harnessVersion": "0.177.4",
-  "seconds": 4638.8,
+  "seconds": 13659.4,
   "cost": {
-    "basis": "metered",
-    "usd": 3.1133
+    "basis": "subscription",
+    "equivalentUsd": 35.8078
   },
   "results": [
-    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 1857.9, "costUsd": 0.2535},
-    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 1209.0, "costUsd": 1.2982},
-    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 1571.9, "costUsd": 1.5616}
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 1857.9},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 1209.0},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 1571.9},
+    {"task": "Q04", "revision": 1, "rounds": ["pass"], "seconds": 501.1},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 396.7},
+    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 440.5},
+    {"task": "Q07", "revision": 1, "rounds": ["regression", "regression"], "seconds": 2402.3},
+    {"task": "Q08", "revision": 1, "rounds": ["pass"], "seconds": 673.3},
+    {"task": "Q09", "revision": 1, "rounds": ["pass"], "seconds": 447.9},
+    {"task": "Q10", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 2512.2},
+    {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 696.6},
+    {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 950.0}
   ]
 }
