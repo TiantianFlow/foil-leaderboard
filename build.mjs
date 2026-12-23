@@ -67,7 +67,7 @@ const doc = (db, ctx, page, body, extra = '') => {
   const canon = `${abs}${prefixOf(lang)}${page.route === 'index.html' ? '' : page.route}`;
   return `<!DOCTYPE html>\n${html`<html lang="${htmlLang(lang)}"><head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${page.description}">${bundle ? html`<meta name="claude:search" content="${t(lang, 'bundleSearch')}">` : ''}
 <meta property="og:title" content="${title}"><meta property="og:description" content="${page.description}"><meta property="og:type" content="website">${abs && page.route !== '404.html' ? html`<link rel="canonical" href="${canon}"><link rel="alternate" hreflang="zh-CN" href="${abs}${page.route === 'index.html' ? '' : page.route}"><link rel="alternate" hreflang="en" href="${abs}en/${page.route === 'index.html' ? '' : page.route}"><meta property="og:url" content="${canon}"><meta property="og:image" content="${abs}assets/og.png"><meta name="twitter:card" content="summary_large_image">` : ''}
-${page.route === '404.html' && !bundle ? raw(`<script>/* 404 会出现在任意深度的地址上，先把相对路径定到站点根目录。github.io 的项目站根目录是第一段路径 */{const m=location.pathname.match(/^\\/[^/]+\\//);const root=(m&&/(github\\.io|localhost|127\\.0\\.0\\.1)$/.test(location.hostname)?m[0]:'/');const en=/\\/en(\\/|$)/.test(location.pathname);document.write('<base href="'+root+(en?'en/':'')+'">')}</script>`) : ''}
+${page.route === '404.html' && !bundle ? raw(`<script>/* 404 会出现在任意深度的地址上，先把相对路径定到站点根目录。github.io 的项目站根目录是第一段路径 */{const m=location.pathname.match(/^\\/[^/]+\\//);const root=(m&&/(github\\.io|localhost|127\\.0\\.0\\.1)$/.test(location.hostname)?m[0]:'/');const en=/\\/en(\\/|$)/.test(location.pathname);const base=document.createElement('base');base.href=root+(en?'en/':'');document.head.appendChild(base);}</script>`) : ''}
 <link rel="icon" href="${up}assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${up}assets/fonts/fonts.css${v(fonts)}"><link rel="stylesheet" href="${up}assets/site.css${v(css)}">${raw(observeSnippet())}</head><body>${body}${raw(extra)}<script src="${up}assets/site.js${v(js)}" defer></script></body></html>`}\n`;
 };
 
@@ -93,9 +93,9 @@ if (bundle) {
     }
   }
   files.set('.nojekyll', '');
-  // GitHub Pages 只认站点根上的 404.html。英文地址落到这里时，改写成英文 404。
-  const embed = (html) => JSON.stringify(html).replace(/</g, '\\u003c');
-  files.set('404.html', `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>404</title><script>{const en=/\\/en(\\/|$)/.test(location.pathname);document.open();document.write(en?${embed(files.get('en/404.html'))}:${embed(files.get('404.html'))});document.close();}</script></head><body></body></html>\n`);
+  // GitHub Pages 只认站点根上的 404.html。英文地址落到这里时，换成英文 404 文档。
+  const embed = (page) => JSON.stringify(page).replace(/</g, '\\u003c');
+  files.set('404.html', `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>404</title><script>{const en=/\\/en(\\/|$)/.test(location.pathname);const next=new DOMParser().parseFromString(en?${embed(files.get('en/404.html'))}:${embed(files.get('404.html'))},'text/html');const m=location.pathname.match(/^\\/[^/]+\\//);const root=(m&&/(github\\.io|localhost|127\\.0\\.0\\.1)$/.test(location.hostname)?m[0]:'/');const base=next.createElement('base');base.href=root+(en?'en/':'');next.head.insertBefore(base,next.head.firstChild);document.replaceChild(document.adoptNode(next.documentElement),document.documentElement);for(const old of [...document.scripts]){const s=document.createElement('script');for(const a of old.attributes)s.setAttribute(a.name,a.value);s.textContent=old.textContent;old.replaceWith(s);}}</script></head><body></body></html>\n`);
 }
 files.set('assets/site.css', css); files.set('assets/site.js', js);
 if (broken.length) fail([...new Set(broken)]);

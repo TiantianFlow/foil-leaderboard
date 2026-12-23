@@ -40,6 +40,21 @@ test('中文首页有语言切换，英文首页在 /en/，导航留在当前语
   assert.match(en, /Moonshot|Zhipu|Contestants/);
 });
 
+test('Pages 根 404 换成对应语言的文档，游戏标题不拆成单字', () => {
+  execFileSync(process.execPath, ['build.mjs'], { cwd: root, stdio: 'pipe' });
+  const wrap = readFileSync(join(root, 'dist/404.html'), 'utf8');
+  assert.match(wrap, /DOMParser/);
+  assert.match(wrap, /Page not found · Foil Bench/);
+  assert.match(wrap, /没有这一页 · Foil Bench/);
+  assert.doesNotMatch(wrap, /document\.open\(/);
+  const i18n = readFileSync(join(root, 'public/game-i18n.js'), 'utf8');
+  assert.match(i18n, /'黄金矿工': 'Gold Miner'/);
+  assert.doesNotMatch(i18n, /'黄': 'G'/);
+  assert.doesNotMatch(i18n, /'金': 'G'/);
+  assert.doesNotMatch(i18n, /'矿': 'M'/);
+  assert.doesNotMatch(i18n, /'工': 'W'/);
+});
+
 test('根路径跳转页和游戏 iframe 页不带 PostHog snippet', () => {
   const redirect = readFileSync(join(root, '.github/pages-index.html'), 'utf8');
   assert.doesNotMatch(redirect, /posthog/i);

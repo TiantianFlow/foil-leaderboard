@@ -797,11 +797,17 @@ function drawTitle() {
   warmSpot(xr, row1, 262 + Math.sin(t * 1.5) * 4, 1, G, .12 + t * .12);
   turf('cool', G);
   const put = (sp, x, y, rot = 0) => { g.save(); g.translate(x, y); g.rotate(rot); stamp(g, sp); g.restore(); };
-  put(holeGlyph('黄', Z, false), xl, row1); put(holeGlyph('矿', Z, false), xl, row2); put(holeGlyph('工', Z, false), xr, row2); put(holeGlyph('金', Z, true), xr, row1 + 4);
-  halo(xr, row1, 130, '255,210,110', .5);
-  put(goldGlyph('黄', Z), xl, row1 - 3); put(goldGlyph('矿', Z), xl, row2 - 3); put(goldGlyph('工', Z), xr, row2 - 3);
+  if (document.documentElement.lang === 'en') {
+    g.save(); g.font = font(900, 64); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = 14; g.strokeStyle = '#3a1c06'; g.strokeText('黄金矿工', 270, 168);
+    g.fillStyle = '#ffe08a'; g.fillText('黄金矿工', 270, 168); g.restore();
+  } else {
+    put(holeGlyph('黄', Z, false), xl, row1); put(holeGlyph('矿', Z, false), xl, row2); put(holeGlyph('工', Z, false), xr, row2); put(holeGlyph('金', Z, true), xr, row1 + 4);
+    halo(xr, row1, 130, '255,210,110', .5);
+    put(goldGlyph('黄', Z), xl, row1 - 3); put(goldGlyph('矿', Z), xl, row2 - 3); put(goldGlyph('工', Z), xr, row2 - 3);
+  }
   const hx = gx + 1, hy = gy - 80; rope(g, PIVOT.x, PIVOT.y - 8, hx, hy, .5, t);
-  put(goldGlyph('金', Z), gx, gy, .1);
+  if (document.documentElement.lang !== 'en') put(goldGlyph('金', Z), gx, gy, .1);
   g.save(); g.translate(hx, hy); g.rotate(-a * .22); claw(g, 1, { r: 31, kind: 'big', span: 2.0 }, .0); g.restore();
   g.fillStyle = '#fffef0'; star(g, gx - 48, gy - 38, 17, .1); star(g, xl + 52, row2 - 48, 11, .2); star(g, xl - 56, row1 + 36, 9, .1); star(g, xr + 50, row2 + 34, 9, .3);
   surface(G, { lamp: true, fill: .4, wound: .9, pose: { lean: .2, head: -.08, eye: 'happy', mouth: 'smile', tail: 8 + Math.sin(t * 2) * 5, feet: -4 } });

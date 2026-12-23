@@ -33,6 +33,7 @@ p{margin:0 0 14px;max-width:40em}small{font-size:13px;color:var(--sub)}
 .hero p{font-size:clamp(17px,1.6vw,20px)}.hero p{max-width:26em;margin-top:14px}
 .hero-art{width:100%;min-width:760px;max-width:none;margin-top:clamp(-128px,-10.5vw,-20px);max-height:640px;overflow:visible}
 @media(max-width:760px){.hero-art{margin:-10px 0 0 -190px}}
+@media(min-width:761px){html[lang=en] .hero p{max-width:42em}html[lang=en] .hero-art{margin-top:12px}}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 .btn{display:inline-flex;align-items:center;min-height:46px;padding:8px 20px;border-radius:10px;background:var(--ink);color:var(--bg);text-decoration:none;border:2px solid transparent;font-size:16px;cursor:pointer}
 .btn.light{background:#fff;color:#1a1418}.btn.ghost{background:none;border-color:#ffffffb0;color:#fff}.btn:hover{opacity:.88}.hero :focus-visible{outline-color:#fff}

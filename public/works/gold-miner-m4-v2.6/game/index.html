@@ -1157,13 +1157,18 @@ function drawTitle(c, g) {
   c.font = '900 66px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   const tg = c.createLinearGradient(0, sy + 16, 0, sy + 78);
   tg.addColorStop(0, '#fff8c8'); tg.addColorStop(0.45, '#ffd23f'); tg.addColorStop(1, '#e58a16');
-  '黄金矿工'.split('').forEach((ch, i) => {
-    const cx = 270 + (i - 1.5) * 84, cy = sy + 47;
-    c.fillStyle = 'rgba(40,18,4,0.55)'; c.strokeStyle = 'rgba(40,18,4,0.55)'; c.lineWidth = 12; c.strokeText(ch, cx, cy + 5);
-    c.strokeStyle = '#3a1c06'; c.lineWidth = 12; c.strokeText(ch, cx, cy);
-    c.strokeStyle = '#8a4a10'; c.lineWidth = 5; c.strokeText(ch, cx, cy);
-    c.fillStyle = tg; c.fillText(ch, cx, cy);
-  });
+  const paintTitle = (label, cx, cy) => {
+    c.fillStyle = 'rgba(40,18,4,0.55)'; c.strokeStyle = 'rgba(40,18,4,0.55)'; c.lineWidth = 12; c.strokeText(label, cx, cy + 5);
+    c.strokeStyle = '#3a1c06'; c.lineWidth = 12; c.strokeText(label, cx, cy);
+    c.strokeStyle = '#8a4a10'; c.lineWidth = 5; c.strokeText(label, cx, cy);
+    c.fillStyle = tg; c.fillText(label, cx, cy);
+  };
+  if (document.documentElement.lang === 'en') {
+    c.font = '900 48px ' + FONT;
+    paintTitle('黄金矿工', 270, sy + 47);
+  } else {
+    '黄金矿工'.split('').forEach((ch, i) => paintTitle(ch, 270 + (i - 1.5) * 84, sy + 47));
+  }
   for (const [gx, gy, ph, sz] of [[sx + sw - 60, sy + 20, 0, 11], [sx + 52, sy + 70, 2.1, 8]]) {
     const s = Math.pow(Math.max(0, Math.sin(t * 2.4 + ph)), 2);
     star4(c, gx, gy, sz * (0.45 + 0.55 * s), 0.3); c.fillStyle = `rgba(255,252,224,${(0.5 + 0.5 * s).toFixed(3)})`; c.fill();

@@ -851,6 +851,14 @@ function rig(xPos, yPos, angle, length, load, clock, scale = 1, power = 1, grip 
   });
 }
 function logo(clock) {
+  if (document.documentElement.lang === 'en') {
+    text('黄金矿工', 270, 86, 72, '#ffde0e', '#421a23', 10, 'center', 900);
+    for (const [xPos, yPos, size] of [[50, 56, 14], [183, 24, 11], [283, 118, 9], [378, 54, 12], [478, 132, 14]]) {
+      glow(xPos, yPos, size * 2.2, '#ffed51', 0.48);
+      spark(xPos, yPos, size * (1 + 0.22 * sin(clock * 4 + xPos)), 'white', 0.23);
+    }
+    return;
+  }
   const letters = [
     ['黄', 103, 92, -0.145], ['金', 215, 76, -0.054],
     ['矿', 330, 76, 0.049], ['工', 437, 92, 0.14]
