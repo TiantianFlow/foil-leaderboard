@@ -1,0 +1,19 @@
+{
+  "id": "gold-miner-astra-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-gpt-6.3-astra-max",
+  "date": "2026-12-23",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "橘猫摇绞盘",
+  "quote": "我把淘金小镇画成一座上下剖开的彩色舞台，让戴矿灯的橘猫在晴空下咬牙摇绞盘，用深紫矿洞里迸出的金光和碎屑表现钢爪拉起大金块时的分量。"
+}

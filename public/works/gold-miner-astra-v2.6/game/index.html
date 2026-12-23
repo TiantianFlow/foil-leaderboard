@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>黄金矿工</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+  body {
+    display: grid;
+    place-items: center;
+    background: #191329;
+    font-family: "Noto Sans CJK SC", sans-serif;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+  }
+  canvas { display: block; width: min(100vw, 75vh); height: min(133.333333vw, 100vh); }
+</style>
+</head>
+<body>
+<canvas width="1080" height="1440" aria-label="黄金矿工，点击、触摸或按空格开始游戏和放钩"></canvas>
+<script>
+'use strict';
+const screenCanvas = document.querySelector('canvas');
+let ctx = screenCanvas.getContext('2d', {alpha: false});
+const width = 540, height = 720;
+const pi = Math.PI, turn = 2 * pi;
+const {sin, cos, min, max, abs} = Math;
+const ink = '#342034', ironInk = '#231e34', woodInk = '#432231';
+const fontName = '"Noto Sans CJK SC", sans-serif';
+const paths = new Map();
+const clamp = (value, low, high) => max(low, min(high, value));
+
+function seeded(seed) {
+  return () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+function transform(xPos, yPos, scale, angle, draw, scaleY = scale) {
+  ctx.save();
+  ctx.translate(xPos, yPos);
+  if (angle) ctx.rotate(angle);
+  ctx.scale(scale, scaleY);
+  draw();
+  ctx.restore();
+}
+
+function faded(alpha, draw) {
+  ctx.save();
+  ctx.globalAlpha *= clamp(alpha, 0, 1);
+  draw();
+  ctx.restore();
+}
+
+function pathOf(shape) {
+  if (typeof shape !== 'string') return shape;
+  if (!paths.has(shape)) paths.set(shape, new Path2D(shape));
+  return paths.get(shape);
+}
+
+function paint(shape, fill, outline, weight = 3) {
+  const path = pathOf(shape);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill(path);
+  }
+  if (outline) {
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = weight;
+    ctx.stroke(path);
+  }
+}
+
+function inside(shape, draw) {
+  ctx.save();
+  ctx.clip(pathOf(shape));
+  draw();
+  ctx.restore();
+}
+
+function line(shape, color, weight) {
+  paint(shape, null, color, weight);
+}
+
+function polygon(points, fill, outline, weight) {
+  const path = new Path2D();
+  path.moveTo(points[0], points[1]);
+  for (let index = 2; index < points.length; index += 2) path.lineTo(points[index], points[index + 1]);
+  path.closePath();
+  paint(path, fill, outline, weight);
+}
+
+function segment(xStart, yStart, xEnd, yEnd, color, weight) {
+  ctx.beginPath();
+  ctx.moveTo(xStart, yStart);
+  ctx.lineTo(xEnd, yEnd);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = weight;
+  ctx.stroke();
+}
+
+function box(xPos, yPos, wide, tall, fill, radius = 0, outline, weight) {
+  if (!radius && !outline) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(xPos, yPos, wide, tall);
+    return;
+  }
+  const path = new Path2D();
+  path.roundRect(xPos, yPos, wide, tall, radius);
+  paint(path, fill, outline, weight);
+}
+
+function oval(xPos, yPos, radiusX, radiusY, fill, outline, weight) {
+  const path = new Path2D();
+  path.ellipse(xPos, yPos, radiusX, radiusY, 0, 0, turn);
+  paint(path, fill, outline, weight);
+}
+
+function circle(xPos, yPos, radius, fill, outline, weight) {
+  oval(xPos, yPos, radius, radius, fill, outline, weight);
+}
+
+function stops(gradient, colors) {
+  colors.forEach((color, index) => {
+    if (Array.isArray(color)) gradient.addColorStop(...color);
+    else gradient.addColorStop(index / (colors.length - 1), color);
+  });
+  return gradient;
+}
+
+function linear(xStart, yStart, xEnd, yEnd, ...colors) {
+  return stops(ctx.createLinearGradient(xStart, yStart, xEnd, yEnd), colors);
+}
+const vertical = (top, bottom, ...colors) => linear(0, top, 0, bottom, ...colors);
+const radial = (xPos, yPos, radius, ...colors) => stops(ctx.createRadialGradient(xPos, yPos, 0, xPos, yPos, radius), colors);
+
+function glow(xPos, yPos, radius, color, strength = 1) {
+  faded(strength, () => box(xPos - radius, yPos - radius, radius * 2, radius * 2,
+    radial(xPos, yPos, radius, color, [0.46, color + '66'], color + '00')));
+}
+
+function spark(xPos, yPos, size, color = '#fffde1', angle = 0) {
+  transform(xPos, yPos, size / 10, angle, () => {
+    paint('M0 -12 Q1.3 -1.5 9 0 Q1.4 1.3 0 12 Q-1.4 1.4 -9 0 Q-1.4 -1.4 0 -12Z', color);
+  });
+}
+
+function rays(xPos, yPos, radius, count, color, angle = 0) {
+  transform(xPos, yPos, 1, angle, () => {
+    const light = radial(0, 0, radius, color, [0.45, color + '75'], color + '00');
+    for (let index = 0; index < count; index++) {
+      ctx.rotate(turn / count);
+      const spread = radius * (index % 2 ? 0.77 : 1.35) / count;
+      polygon([0, 0, -spread, -radius, spread, -radius], light);
+    }
+  });
+}
+
+function text(value, xPos, yPos, size, fill, stroke, weight = 0, align = 'center', bold = 700) {
+  ctx.font = `${bold} ${size}px ${fontName}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = align;
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = weight;
+    ctx.strokeText(value, xPos, yPos);
+  }
+  ctx.fillStyle = fill;
+  ctx.fillText(value, xPos, yPos);
+}
+
+function cloud(xPos, yPos, scale, night = false) {
+  transform(xPos, yPos, scale, 0, () => {
+    paint('M-110 1 Q-105 -10 -78 -10 Q-74 -31 -49 -27 C-43 -62 14 -63 21 -28 Q47 -38 53 -19 Q81 -28 83 -9 Q106 -8 117 1 Q52 10 -110 1Z',
+      vertical(-51, 6, night ? '#7165a4' : '#fffef1', night ? '#665496' : '#ffefcb'));
+    paint('M-100 1 Q-71 -6 -53 -3 Q-50 -15 -28 -12 Q-10 -29 13 -14 Q31 -18 39 -6 Q75 -9 96 2 Q8 12 -100 1Z',
+      night ? '#584c8d' : '#ffd3ac');
+    oval(-57, 13, 41, 2.8, night ? '#7666a2' : '#fff7d9');
+    oval(45, 15, 17, 2.2, night ? '#7666a2' : '#fff7d9');
+  });
+}
+
+function mesa(xPos, yPos, scale, tall, dark) {
+  transform(xPos, yPos, scale, 0, () => {
+    paint('M-86 3 L-70 -24 -56 -32 -48 -64 -42 -69 -40 -103 -30 -111 16 -110 25 -106 29 -73 36 -70 45 -41 61 -28 74 3Z',
+      vertical(-110, 0, dark ? '#74447b' : '#f89650', dark ? '#533969' : '#b34e43'));
+    paint('M-29 -108 L15 -109 23 -104 28 -74 35 -69 43 -42 69 2 23 0 10 -31 -14 -42 -17 -77Z', dark ? '#453269' : '#c7533b');
+    paint('M-42 -96 L-37 -107 -32 -112 16 -112 25 -107 3 -106 -3 -98 -25 -99 -28 -76 -37 -63Z', dark ? '#975782' : '#ffd078');
+    paint('M-42 -65 L-21 -69 -17 -61 -35 -57 -45 -34 -55 -29Z M-21 -88 L-5 -90 -3 -81 -22 -82Z', dark ? '#955686' : '#ffb65c');
+    paint('M-51 -49 L-15 -57 4 -54 9 -46 -47 -39Z M-70 -19 L12 -26 16 -17 -69 -9Z', dark ? '#392b5d88' : '#8c394344');
+    paint('M6 -104 L11 -81 9 -67 4 -70Z M-31 -53 L-27 -23 -36 -18Z M23 -68 L32 -54 36 -36 27 -44Z', dark ? '#3f2d58' : '#96364199');
+  }, tall);
+}
+
+function cactus(xPos, yPos, scale, dark) {
+  transform(xPos, yPos, scale, 0, () => {
+    const shape = 'M-7 3 L-8 -24 Q-27 -23 -26 -39 L-26 -51 Q-22 -59 -17 -51 L-17 -41 Q-18 -34 -8 -35 L-7 -68 C-7 -80 8 -80 8 -68 L8 -43 Q19 -43 18 -50 L18 -61 Q22 -69 27 -62 L28 -48 Q28 -32 8 -32 L9 3Z';
+    paint(shape, dark ? '#33254e' : '#28846a', dark ? '#271f44' : '#633b38', 2.2);
+    line('M-3 -68 L-3 -4 M-22 -50 L-22 -40 Q-22 -31 -13 -30 M22 -60 L22 -49', dark ? '#694263' : '#8cc25c', 3);
+    if (!dark) {
+      paint('M-4 -73 Q-18 -90 -1 -82 Q8 -93 7 -81 Q18 -81 4 -73Z', '#fe5b43', '#853534', 1.6);
+      circle(0, -80, 2.7, '#ffe057');
+    }
+  }, abs(scale));
+}
+
+function tower(xPos, yPos, scale, dark) {
+  transform(xPos, yPos, scale, 0, () => {
+    const frame = dark ? '#31234b' : '#934039';
+    const trim = dark ? '#774773' : '#ec8640';
+    line('M-173 -134 Q-88 -106 0 -121 Q79 -93 155 -91 M-173 -127 Q-88 -99 0 -114 Q79 -87 155 -84', frame, 2);
+    for (const offset of [-138, -68, 57]) {
+      transform(offset, offset === -138 ? -125 : offset < 0 ? -116 : -101, 1, 0.06, () => {
+        line('M-7 13 L0 1 7 13', frame, 2.2);
+        paint('M-12 13 H12 L9 25 H-9Z', frame);
+        box(-10, 14, 19, 2, trim);
+      });
+    }
+    circle(0, -116, 19, null, frame, 5);
+    line('M-17 -116 H17 M0 -136 V-98 M-13 -129 L14 -103 M14 -129 L-13 -102', frame, 3);
+    line('M-32 2 L-16 -101 M32 2 L16 -101 M-32 -4 L24 -54 -17 -98 M32 -4 L-24 -54 17 -98 M-28 -53 H28', frame, 7);
+    line('M-34 0 L-18 -99 M30 -3 L15 -96 M-30 -54 H24', trim, 2);
+    box(-28, -104, 56, 9, frame);
+    box(-28, -105, 56, 3, trim);
+    box(19, -32, 58, 35, frame);
+    paint('M12 -30 L40 -53 65 -51 85 -28Z', frame);
+    line('M13 -30 L40 -53 H66 L84 -29', trim, 3);
+    box(29, -24, 11, 12, dark ? '#ffbd51' : '#ffca75');
+    box(53, -23, 11, 10, dark ? '#ffab49' : '#ffca75');
+  });
+}
+
+function landscape(ground, mode) {
+  const small = mode === 'play', night = mode === 'fail', sunset = mode === 'win';
+  const sky = night ? ['#201845', '#414992', '#9b6da0', '#ff9965'] :
+    sunset ? ['#ff9350', '#ffd651', '#fff49e', '#fff0ae'] : ['#1f9eed', '#4dd7ff', '#99f2f2', '#fff1ad'];
+  box(0, 0, width, ground + 10, vertical(0, ground, ...sky));
+  if (night) {
+    const random = seeded(125);
+    for (let index = 0; index < 72; index++) {
+      spark(random() * 540, random() * 320, 1.5 + random() * 3, '#ffedb7');
+    }
+    glow(465, 70, 74, '#ffe2a9', 0.4);
+    paint('M464 38 A31 31 0 1 0 494 82 A36 36 0 0 1 464 38Z', '#fff3bb');
+  } else if (sunset) {
+    rays(270, 325, 535, 24, '#fffde9', 0.18);
+    glow(270, 310, 310, '#ffffdd');
+  } else if (!small) {
+    rays(270, 255, 414, 22, '#ffffff', 0.08);
+    glow(271, 235, 189, '#fffadb', 0.7);
+  }
+  const offset = ground - (small ? 0 : 5);
+  cloud(small ? 90 : 7, offset - (small ? 87 : 224), small ? 0.64 : 1.28, night);
+  cloud(small ? 422 : 530, offset - (small ? 90 : 251), small ? 0.67 : 1.19, night);
+  cloud(small ? 180 : 118, offset - (small ? 65 : 166), small ? 0.41 : 0.68, night);
+  cloud(small ? 497 : 422, offset - (small ? 67 : 163), small ? 0.44 : 0.62, night);
+  if (!small && !night) {
+    cloud(-40, 63, 0.86);
+    cloud(581, 89, 0.71);
+    for (const [birdX, birdY, scale] of [[140, 212, 1], [117, 224, 0.66], [405, 188, 0.97]]) {
+      transform(birdX, birdY, scale, -0.12, () => line('M-10 -4 Q-4 -5 0 1 Q4 -5 11 -3', '#6c6977', 2));
+    }
+  }
+  transform(0, ground, 1, 0, () => {
+    paint('M0 2 V-83 L41 -66 80 -75 128 -57 156 -65 210 -44 342 -59 401 -77 460 -64 540 -97 V4Z',
+      night ? '#87568a' : '#ffbd72');
+    paint('M0 2 V-25 L61 -44 85 -41 157 -60 277 -36 382 -50 452 -30 540 -54 V4Z', night ? '#623f75' : '#e77b4a');
+  }, small ? 0.68 : 1.4);
+  mesa(139, ground - 5, 0.6, small ? 0.46 : 1, night);
+  mesa(33, ground, 1.12, small ? 0.69 : 1.56, night);
+  mesa(351, ground, 0.72, small ? 0.41 : 0.94, night);
+  mesa(541, ground, 0.91, small ? 0.84 : 1.26, night);
+  tower(small ? 423 : 460, ground - 7, small ? 0.62 : 1.18, night);
+  transform(0, ground, 1, 0, () => {
+    paint('M0 -28 Q62 -9 114 -19 T235 -19 L361 -8 Q490 -9 540 -31 L540 19 H0Z', night ? '#452b58' : '#b8563e');
+    paint('M0 -16 L61 -10 83 -21 102 -22 117 -8 202 -5 300 -4 421 -9 450 -17 469 -14 540 -26 V8 H0Z', night ? '#392852' : '#e8833f');
+  });
+  cactus(small ? 38 : 57, ground - 4, small ? 0.7 : 1.14, night);
+  cactus(small ? 493 : 512, ground - 4, small ? -0.53 : -0.8, night);
+  cactus(small ? 99 : 130, ground - 6, small ? -0.32 : -0.56, night);
+}
+function ledge(ground, night) {
+  const random = seeded(724);
+  transform(0, ground, 1, 0, () => {
+    for (let xPos = -21; xPos < width;) {
+      const wide = 22 + random() * 60, deep = 27 + random() * 30;
+      polygon([xPos, 1, xPos + wide, 0, xPos + wide - 7, deep * 0.64, xPos + wide * 0.45, deep, xPos + 3, deep - 12],
+        vertical(5, deep, '#783834', '#4c2433'));
+      xPos += wide - 5;
+    }
+    for (let xPos = -17; xPos < width;) {
+      const wide = 45 + random() * 53, deep = 15 + random() * 18;
+      polygon([xPos, -2, xPos + wide, -4, xPos + wide - 4, deep - 7, xPos + wide * 0.77, deep + 2,
+        xPos + 8, deep - 3, xPos + 3, deep - 12], vertical(0, deep, night ? '#5d3457' : '#d46832', '#7a3533'), '#522336', 2);
+      polygon([xPos + 1, 0, xPos + 12, 4, xPos + 21, deep - 6, xPos + 8, deep - 3], '#f9914538');
+      xPos += wide - 1;
+    }
+    for (const tuft of [7, 72, 129, 170, 379, 416, 460, 525]) {
+      transform(tuft, -5, random() * 0.72 + 0.41, 0, () => {
+        paint('M-8 4 Q-13 -7 -21 -12 Q-14 -14 -7 -8 L-11 -25 Q-1 -20 0 -9 Q5 -19 14 -21 L8 -8 Q14 -14 25 -12 L11 3Z',
+          night ? '#482c52' : '#db7226', night ? '#31203e' : '#a8492b', 2);
+        paint('M-6 2 L-15 -10 -4 -4 -8 -17 0 -5 9 -15 3 -4 17 -10 9 3Z', night ? '#a14d64' : '#ffcf45');
+      });
+    }
+    paint('M-5 -7 L29 -6 74 -10 124 -6 186 -9 267 -6 344 -8 408 -6 457 -10 545 -8 V7 L479 10 416 6 385 12 332 8 280 10 212 6 157 11 73 6 35 12 -5 9Z',
+      vertical(-9, 10, night ? '#df7b70' : '#fff19e', night ? '#ab4e58' : '#ffbd46', night ? '#764255' : '#ea762a'), '#76322c', 2.5);
+    line('M0 -5 L68 -8 120 -4 M351 -5 L409 -4 454 -8 540 -6', night ? '#fba873' : '#fff6af', 3);
+    for (let index = 0; index < 65; index++) {
+      oval(random() * width, random() * 11 - 5, 0.9 + random() * 4, 0.5 + random() * 1.2, index % 2 ? '#922b2b60' : '#ffe68a88');
+    }
+  });
+}
+
+function lantern(xPos, yPos, scale) {
+  transform(xPos, yPos, scale, 0, () => {
+    line('M0 -120 V-17', '#281a2e', 4);
+    circle(0, -16, 6, null, '#251831', 3);
+    glow(0, 0, 80, '#ff6b25', 0.55);
+    glow(0, 0, 43, '#ff9f22', 0.58);
+    paint('M-12 -12 L12 -12 9 12 -9 12Z', vertical(-12, 11, '#fb781e', '#ffe573', '#fb591b'), '#341628', 3.5);
+    box(-14, -15, 28, 6, '#723136', 2, '#321729', 2);
+    box(-12, 10, 24, 5, '#8e4332', 2, '#321729', 2);
+    oval(0, 2, 4, 8, '#fff6a1');
+    glow(0, 1, 26, '#ffba29', 0.42);
+  });
+}
+
+function outcrop(xPos, yPos, scale, angle) {
+  transform(xPos, yPos, scale, angle, () => {
+    for (const [base, tilt, size] of [[-17, -0.63, 0.78], [13, 0.61, 0.72], [0, 0.09, 1], [-7, -0.27, 0.5]]) {
+      transform(base, 0, size, tilt, () => {
+        paint('M-10 4 L-13 -52 1 -77 12 -54 9 6Z', vertical(-77, 1, '#41d6e4', '#3060ab', '#32245f'), '#22193c', 2.5);
+        paint('M-13 -52 L1 -77 -3 -50 0 -8 -9 0Z', vertical(-77, 0, '#9bfffb', '#4161a1'));
+        paint('M-3 -50 L1 -77 12 -54Z', '#4ae5f4');
+        paint('M-3 -50 L12 -54 9 -6Z', '#33489890');
+        line('M-9 -53 L0 -69', '#c8ffff', 1.8);
+      });
+    }
+    glow(0, -51, 57, '#2069f7', 0.28);
+  });
+}
+
+function cavern(ground, mode) {
+  const small = mode === 'play';
+  const random = seeded(859);
+  box(0, ground, 540, height - ground, vertical(ground, 720, '#482034', '#6a3039', '#50253d', '#38203d', '#201939'));
+  if (small) {
+    glow(268, 400, 290, '#be643e', 0.23);
+    paint('M0 223 L54 226 78 261 77 285 101 292 121 359 160 363 170 391 181 403 180 471 202 485 220 578 365 630 463 354 540 282 V720 H0Z', '#39182f4d');
+    paint('M540 214 L481 235 445 276 428 374 409 381 392 450 354 478 337 505 310 543 300 635 H540Z', '#3419365c');
+    paint('M0 366 L38 378 81 465 103 474 153 550 200 585 222 647 286 667 344 629 381 569 424 555 468 459 499 455 540 366 V727 H0Z', '#30183077');
+    faded(0.14, () => {
+      const shaft = vertical(201, 599, '#ffb344', '#ffa94900');
+      polygon([174, 183, 241, 186, 92, 618, -20, 600], shaft);
+      polygon([252, 180, 266, 178, 210, 560, 151, 560], shaft);
+      polygon([345, 182, 367, 184, 520, 611, 445, 600], shaft);
+    });
+    transform(217, 569, 1, -0.12, () => {
+      for (let xPos = -250; xPos < 340; xPos += 84) {
+        segment(xPos, 0, xPos, 213, '#26183297', 12);
+        segment(xPos, 95, xPos + 84, 0, '#2516339d', 8);
+        segment(xPos + 84, 95, xPos, 0, '#2516339d', 8);
+        segment(xPos, 0, xPos, -22, '#2f183399', 3);
+      }
+      line('M-260 -19 H339 M-260 -10 H339', '#2a173396', 2);
+      box(-260, -3, 620, 12, '#241631b5');
+      box(-260, -4, 620, 3, '#7843576b');
+    });
+    for (const side of [-1, 1]) {
+      transform(side < 0 ? 540 : 0, 199, side, 0, () => {
+        paint('M0 -10 H147 L138 16 99 19 81 44 60 48 57 89 27 106 1 194Z', '#351d2fb0');
+        line('M0 120 L103 0 M18 202 L27 6 M0 32 L119 3', '#341932', 19);
+        line('M4 117 L100 4 M12 195 L19 26 M0 31 L117 4', '#6a3034', 8);
+        line('M16 110 L91 22 M20 55 L21 36 M10 32 L86 13', '#964432', 2.8);
+        paint('M0 133 L24 145 22 195 35 218 16 262 18 319 37 350 26 378 0 419Z', '#201932b0');
+        paint('M0 142 L20 149 20 185 11 174Z M0 200 L25 216 20 231 5 220Z M0 303 L20 320 28 351 9 333Z', '#61304a8a');
+      }, 1);
+    }
+    line('M-35 220 Q66 271 147 196 M421 186 Q493 264 557 224', '#2a192c', 4);
+    lantern(58, 255, 0.76);
+    lantern(492, 263, 0.71);
+  }
+  for (let index = 0; index < 220; index++) {
+    const xPos = random() * 540, yPos = ground + random() * (720 - ground);
+    const size = 1 + random() ** 3 * 11;
+    polygon([xPos, yPos - size, xPos + size, yPos - size * 0.3, xPos + size * 0.5, yPos + size * 0.4, xPos - size * 0.7, yPos + size * 0.3],
+      index % 4 ? '#190f241f' : '#fd9c5a18');
+  }
+  for (let index = 0; index < 65; index++) {
+    const xPos = random() * width, yPos = ground + random() * (720 - ground);
+    circle(xPos, yPos, 0.4 + random() * 1.4, index % 4 ? '#ffc0635e' : '#ffe398ad');
+  }
+  outcrop(17, 704, 1.29, 0.15);
+  outcrop(514, 717, 1.25, -0.13);
+  outcrop(469, 741, 0.67, -0.25);
+  for (let xPos = -30; xPos < 570;) {
+    const wide = 24 + random() * 52;
+    const yPos = 699 + random() * 22 - 32 * (abs(xPos - 270) / 270) ** 3;
+    polygon([xPos, 745, xPos - 11, yPos + 19, xPos + wide * 0.35, yPos, xPos + wide, yPos + 9, xPos + wide + 13, 745], '#16132c', '#150f26', 2);
+    polygon([xPos - 10, yPos + 19, xPos + wide * 0.35, yPos, xPos + wide, yPos + 9, xPos + wide * 0.48, yPos + 13], '#34234b');
+    xPos += wide - 5;
+  }
+  ledge(ground, mode === 'fail');
+}
+
+const nuggetBody = 'M-52 -8 L-38 -30 -17 -39 1 -44 28 -38 48 -19 54 5 42 29 18 40 -9 44 -34 36 -50 20Z';
+function gold(shinePhase) {
+  paint(nuggetBody, vertical(-43, 40, '#fff254', '#ffce05', '#f97d00'), '#48202a', 7);
+  paint('M-52 -8 L-38 -30 -17 -39 -27 -17 -44 0 -50 20Z', '#ffb007');
+  paint('M-38 -30 L-17 -39 1 -44 28 -38 15 -28 -9 -29 -27 -17Z', '#fff995');
+  paint('M-27 -17 L-9 -29 15 -28 32 -9 22 14 -7 24 -31 11Z', linear(-18, -25, 5, 27, '#fff963', '#ffdf03', '#ffaf02'));
+  paint('M-52 -8 L-27 -17 -31 11 -42 22 -50 20Z', '#ffda00');
+  paint('M28 -38 L48 -19 54 5 32 -9 15 -28Z', '#ffb400');
+  paint('M28 -38 L40 -19 33 -12 15 -28Z', '#ffeb31');
+  paint('M32 -9 L54 5 42 29 25 22Z', '#f58a09');
+  paint('M-50 20 L-31 11 -7 24 -9 44 -34 36Z', '#ff9708');
+  paint('M-50 20 L-35 24 -21 36 -9 44 -34 36Z', '#ef6811');
+  paint('M-9 44 L-7 24 22 14 42 29 18 40Z', '#f27705');
+  paint('M-5 38 L16 28 30 26 20 35Z M33 12 L50 1 43 18Z M-30 13 L-12 22 -19 27Z', '#ffc02b');
+  paint('M-38 -30 L-27 -17 -47 -9Z M-25 -16 L-9 -29 6 -28 -14 -18Z', '#fffeda');
+  paint('M2 -44 L16 -38 -3 -38 -15 -32Z M22 14 L33 -9 30 9Z M-31 11 L-22 -4 -23 9Z', '#fff143');
+  line('M-50 0 L-50 -8 -37 -29 -17 -38 1 -43 27 -37 39 -26', '#fff474', 2.4);
+  line('M-39 32 L-33 35 -9 42 18 38 41 28 51 9', '#ffac13', 2.4);
+  line('M-26 -17 L-10 -28 12 -27 M-47 -7 L-29 -16', '#fffecf', 2);
+  if (shinePhase < 0.21) {
+    const sweep = shinePhase * 810 - 85;
+    inside(nuggetBody, () => {
+      transform(sweep, 0, 1, 0.58, () => {
+        box(-9, -84, 18, 168, '#fffdeb59');
+        box(-18, -84, 5, 168, '#fffdeb47');
+      });
+    });
+  }
+}
+
+const lowRock = 'M-46 2 L-29 -26 -6 -32 4 -27 16 -30 37 -14 46 9 25 31 -19 34 -43 20Z';
+function splitStone() {
+  paint(lowRock, vertical(-32, 35, '#a9b5c2', '#757e96', '#46445e'), '#21192d', 6);
+  paint('M-46 2 L-29 -26 -6 -32 -15 -13 -29 -10Z', '#cbd0d8');
+  paint('M-29 -10 L-15 -13 -8 5 -17 17 -35 6Z', '#9099ae');
+  paint('M-6 -32 L4 -27 16 -30 37 -14 23 -5 -15 -13Z', '#9aa6b9');
+  paint('M23 -5 L37 -14 46 9 25 31 12 16Z', '#4b4c69');
+  paint('M-43 20 L-35 6 -17 17 12 16 25 31 -19 34Z', '#39374f');
+  paint('M-46 2 L-35 6 -43 20Z M-17 17 L12 16 -9 25Z M-15 -13 L23 -5 5 -1Z', '#676a84');
+  paint('M4 -27 L-6 -15 7 -11 -2 -3 -8 9 2 -10 -11 -13Z', '#3a3b57');
+  line('M-39 -6 L-28 -24 -11 -29 M11 -26 L16 -28 28 -18', '#dcdee2', 2.7);
+  line('M-17 32 L23 29 43 9', '#847c97', 2.3);
+  oval(23, 8, 2.4, 3, '#302c46');
+  oval(27, 3, 1.8, 1.8, '#35354b');
+}
+
+function stone() {
+  paint('M-45 -7 L-32 -27 -9 -39 18 -34 38 -16 45 10 33 30 5 38 -26 32 -43 19Z',
+    vertical(-37, 38, '#8591a9', '#5f6178', '#484359'), '#21192d', 6);
+  paint('M-45 -7 L-32 -27 -9 -39 18 -34 2 -22 -16 -18 -30 -1Z', '#b6bed0');
+  paint('M18 -34 L38 -16 45 10 21 8 11 -13 2 -22Z', '#737589');
+  paint('M-45 -7 L-30 -1 -14 17 -26 32 -43 19Z', '#757387');
+  paint('M-14 17 L21 8 45 10 33 30 5 38 -26 32Z', '#403e57');
+  paint('M-14 17 L5 11 21 8 14 26 5 38 -11 34Z', '#535168');
+  paint('M-25 -1 L-16 -18 2 -22 12 -13 4 -8 -2 6 -18 8Z', '#9096a8');
+  paint('M-32 -27 L-9 -39 11 -35 -8 -32 -22 -23Z M-43 -7 L-34 -23 -31 -18Z', '#e4e3e1');
+  paint('M9 -33 L2 -22 -8 -18 -3 -12 -6 -5 -7 -12 -15 -18 -3 -25Z M25 24 L21 11 15 8 14 4 22 8Z', '#434057');
+  line('M-30 28 L-41 18 -43 6 M6 36 L32 28 42 11', '#91849b', 2);
+  oval(-29, 8, 3, 2, '#545368');
+  oval(-25, 14, 1.6, 1.4, '#4d485f');
+}
+
+function gem() {
+  paint('M-40 -9 L-22 -30 H21 L40 -9 0 35Z', '#16dfff', '#211939', 9);
+  paint('M-40 -9 L-22 -30 H21 L40 -9 0 35Z', '#28eaff', '#93fffc', 3.5);
+  paint('M-40 -9 H40 L0 35Z', '#1684f3');
+  paint('M-40 -9 L-14 -9 0 35Z', '#47ecff');
+  paint('M40 -9 L14 -9 0 35Z', '#3553d1');
+  paint('M-14 -9 H14 L0 35Z', vertical(-9, 35, '#14e6ff', '#39a6ff'));
+  paint('M-40 -9 L-22 -30 -14 -9Z M-14 -9 L0 -30 14 -9Z', '#edffff');
+  paint('M0 -30 H21 L14 -9Z', '#91ffff');
+  paint('M14 -9 L21 -30 40 -9Z', '#37b7fe');
+  line('M-39 -9 H39 M-14 -9 L0 33 14 -9 M-23 -29 L0 -30 21 -29', '#b9ffff', 2);
+  paint('M-40 -9 H-14 L-22 -1Z M12 -6 L4 12 4 -6Z', 'white');
+}
+
+const minerals = {
+  big: {value: 500, radius: 51, speed: 84, size: 0.97, draw: gold, color: '#ffac11'},
+  small: {value: 120, radius: 24, speed: 208, size: 0.45, draw: gold, color: '#ffa81e'},
+  gem: {value: 650, radius: 18, speed: 280, size: 0.52, draw: gem, color: '#0edfff'},
+  rock: {value: 30, radius: 34, speed: 70, size: 0.75, draw: stone}
+};
+
+function mineral(kind, xPos, yPos, size, rotation, clock, shine = 1, split = false) {
+  const spec = minerals[kind], metal = kind === 'big' || kind === 'small';
+  transform(xPos, yPos, size, rotation, () => {
+    if (spec.color && shine) glow(0, 0, metal ? 83 : 79, spec.color, shine * (metal ? 0.52 : 0.68));
+    transform(0, 9, 1, 0, () => {
+      const shade = '#150c225e';
+      if (metal) paint(nuggetBody, shade, shade, 5);
+      else if (kind === 'gem') paint('M-40 -9 L-22 -30 H21 L40 -9 0 35Z', shade, shade, 8);
+      else if (split) paint(lowRock, shade, shade, 4);
+      else paint('M-45 -7 L-32 -27 -9 -39 18 -34 38 -16 45 10 33 30 5 38 -26 32 -43 19Z', shade, shade, 4);
+    });
+    if (split) splitStone();
+    else spec.draw((clock * 0.35 + xPos * 0.001) % 1);
+    if (spec.color) {
+      const flicker = 0.65 + 0.35 * sin(clock * 4 + xPos);
+      spark(metal ? -26 : -18, metal ? -21 : -17, (metal ? 14 : 17) * flicker, '#ffffff', 0.17);
+      spark(metal ? 35 : 23, metal ? 7 : -9, (1.5 - flicker) * 9, '#fffdd9');
+    }
+  });
+}
+const furInk = '#49232a';
+const cream = '#fff5d7';
+const redSilk = () => vertical(37, 68, '#ff6540', '#ee282a', '#a21333');
+
+function bolt(xPos, yPos, radius, brass = false) {
+  const light = brass ? '#fff57a' : '#e8f7fb', mid = brass ? '#ffbd1f' : '#92b7cd';
+  const dark = brass ? '#b45b1e' : '#45617f';
+  circle(xPos, yPos, radius, vertical(yPos - radius, yPos + radius, light, mid, dark), ironInk, max(1, radius * 0.33));
+  segment(xPos - radius * 0.45, yPos + radius * 0.28, xPos + radius * 0.47, yPos - radius * 0.3, dark, radius * 0.42);
+  circle(xPos - radius * 0.31, yPos - radius * 0.44, radius * 0.22, '#ffffff');
+}
+
+function helmet(dimmed) {
+  const cap = 'M-63 -34 C-61 -71 -39 -87 1 -87 Q56 -88 63 -35 L55 -25 H-46Z';
+  paint(cap, linear(-48, -76, -28, -26, '#fff568', '#ffcf20', '#ffa318', '#ef7412'), furInk, 4);
+  paint('M19 -83 Q58 -73 60 -38 L44 -35 Q44 -67 19 -83Z', '#e6700a');
+  paint('M-57 -49 Q-51 -72 -23 -80 Q-41 -68 -42 -58Z', '#fff6a6');
+  line('M-45 -61 Q-35 -74 -17 -78 M46 -53 L49 -44', '#fff46d', 3.5);
+  paint('M-14 -50 Q-15 -74 -11 -84 Q-9 -90 -3 -90 H9 Q15 -89 15 -83 L18 -49Z',
+    linear(-14, 0, 15, 0, '#ed8512', '#ffe449', '#ffc421'), '#9e4813', 2.2);
+  line('M-8 -61 L-6 -84 H8', '#fffaba', 3);
+  paint('M-63 -45 Q-11 -60 63 -45 L64 -31 Q-2 -43 -63 -31Z', vertical(-50, -29, '#974632', '#512b28', '#733321'), furInk, 2.8);
+  line('M-57 -43 Q-31 -49 -20 -48 M31 -48 L58 -43', '#c35e28', 2.2);
+  bolt(-49, -39, 3.9, true);
+  bolt(49, -39, 3.9, true);
+  paint('M-64 -32 Q-9 -46 60 -34 C69 -33 72 -25 65 -21 L55 -17 Q4 -25 -48 -17 Q-70 -12 -70 -24 Q-70 -29 -64 -32Z',
+    vertical(-38, -17, '#fff459', '#ffcc11', '#f7880c'), furInk, 3.7);
+  line('M-64 -27 Q-37 -35 -22 -34 M30 -34 Q45 -34 59 -30', '#fff487', 3.5);
+  circle(1, -49, 25, '#5c3030', furInk, 3.5);
+  circle(1, -51, 24, vertical(-74, -26, '#a5c9d0', '#436075', '#263349', '#607d93'), ink, 2);
+  circle(1, -51, 19.2, vertical(-69, -32, '#30263b', '#8d6443', '#ffd347'), ink, 1.6);
+  circle(1, -51, 16, dimmed ? vertical(-68, -34, '#64839f', '#b0dbe7') : radial(3, -53, 19, '#ffffff', '#fffacf', '#ffdf49', '#ffad19'), '#342638', 2);
+  line('M-20 -58 Q-16 -71 -4 -73 M16 -36 L13 -34', '#d0f1fa', 2.5);
+  line('M-11 -53 Q-10 -61 -3 -62', '#ffffff', 3.5);
+  if (!dimmed) {
+    glow(2, -52, 37, '#fff965', 0.45);
+    circle(1, -52, 9.7, '#fffef4');
+    spark(7, -60, 8.5, 'white');
+  }
+}
+
+function eye(expression, side, blink, look) {
+  transform(25 * side, 3, side, 0, () => {
+    if (expression === 'fail') {
+      line('M-10 -17 Q-4 -9 8 -11', furInk, 3.6);
+    } else if (expression === 'strain') {
+      line('M-11 -10 Q-2 -11 9 -18', furInk, 4.4);
+    } else {
+      line('M-5 -14 Q0 -20 8 -16', furInk, 3.2);
+    }
+    if (expression === 'win' || blink) {
+      line('M-10 5 Q-2 -12 10 4', '#38202a', 5.5);
+    } else if ((expression === 'title' && side === 1) || (expression === 'strain' && side < 0)) {
+      line('M9 -5 Q-1 -3 -10 4 Q0 4 9 9', '#38202a', 5.7);
+    } else {
+      const offset = expression === 'fail' ? 3 : expression === 'strain' ? 1 : 0;
+      transform(look * side, offset, side, 0, () => {
+        oval(0, 1, 10.6, 13.3, '#2d1b27');
+        oval(1, 5.6, 7.9, 6.8, vertical(1, 12, '#44202a', '#934730'));
+        oval(-0.3, -0.5, 7.9, 9, '#281823');
+        circle(-3.1, -4.4, 4.1, '#fffef4');
+        circle(4.2, 4.5, 2.55, '#fff4cb');
+      });
+    }
+    oval(15.5, 13.7, 9.5, 4.1, '#ff7860');
+    line('M11 15 L13 12 M17 15 L19 12', '#ffc187', 1.8);
+    if (expression === 'fail') {
+      paint('M-10 12 Q-6 7 0 9 Q8 6 11 12 Q15 17 11 20 Q8 22 5 17 Q-2 19 -7 17 Q-11 16 -10 12Z',
+        vertical(9, 20, '#bdffff', '#49d5ff'), '#503047', 1.6);
+      line('M-6 12 Q-2 10 1 12 M7 11 L9 12', '#fff', 2.6);
+      if (side === 1) {
+        paint('M11 23 Q20 32 13 35 Q5 36 11 23Z', '#52deff', '#573148', 1.6);
+        circle(12, 30, 1.6, 'white');
+      }
+    }
+  }, 1);
+}
+
+function kittyHead(expression, blink, look) {
+  for (const side of [-1, 1]) {
+    transform(0, 0, side, expression === 'fail' ? 0.2 * side : 0, () => {
+      paint('M39 -23 Q53 -48 72 -57 Q79 -61 80 -53 Q83 -16 66 1Z',
+        vertical(-56, -6, '#ffbc41', '#ef731f'), furInk, 4.3);
+      paint('M49 -20 Q57 -38 73 -49 Q73 -19 63 -7Z', '#ff9180', '#8e3a28', 2.8);
+      paint('M50 -17 L67 -27 64 -19 72 -19 60 -10Z', '#ffdb91');
+    }, 1);
+  }
+  const face = 'M-58 -31 Q-63 -18 -60 -4 L-69 4 -62 8 -67 14 Q-63 24 -48 29 C-37 42 -11 45 5 44 Q39 44 51 29 Q62 25 68 15 L62 9 70 5 61 -3 Q63 -24 54 -33 Q-2 -57 -58 -31Z';
+  paint(face, vertical(-23, 41, '#e87c1e', '#ffb132', '#ffad36', '#f88321'), furInk, 4);
+  inside(face, () => {
+    paint('M-68 -18 L-45 -8 Q-54 -5 -67 -7 M-70 2 L-46 1 -63 10 M68 -20 L45 -7 Q56 -6 64 -8 M67 0 L46 2 66 11', '#c54e1b');
+    paint('M-10 -25 L-3 -8 Q1 -3 4 -9 L11 -27 M-30 -26 L-16 -14 -14 -26 M12 -23 L17 -14 27 -24', '#cc541b');
+    paint('M-63 24 Q-53 18 -36 20 Q-24 21 -17 12 Q-7 4 1 10 Q13 4 22 17 Q27 22 38 20 Q55 18 63 25 L45 49 H-47Z', cream);
+    paint('M-62 24 Q-26 44 10 39 Q38 39 62 23 L47 49 H-39Z', '#ffce86');
+    paint('M-65 -34 H63 V-11 Q15 -24 -63 -10Z', '#9b34152b');
+  });
+  line(face, furInk, 4);
+  for (const side of [-1, 1]) {
+    transform(0, 0, side, 0, () => {
+      line('M51 14 L74 10 M51 20 L71 24', furInk, 2.6);
+      circle(27, 25, 1.55, '#cd7745');
+      circle(34, 23, 1.3, '#cd7745');
+    }, 1);
+    eye(expression, side, blink, look);
+  }
+  if (expression === 'strain') {
+    paint('M-17 28 Q-12 17 1 19 Q12 17 17 27 Q18 33 11 32 L-11 33 Q-20 34 -17 28Z', '#fffdf0', furInk, 3.1);
+    line('M-16 27 Q0 24 16 26 M-6 27 V32 M6 26 V31', '#9f6244', 1.4);
+  } else if (expression === 'fail') {
+    line('M-12 28 Q-7 20 0 24 Q7 20 12 28 M0 23 V16', furInk, 3.3);
+  } else {
+    const openMouth = expression === 'title' || expression === 'win' || expression === 'catch';
+    if (openMouth) {
+      paint('M-15 20 Q-1 12 14 19 Q12 38 0 38 Q-13 38 -15 20Z', '#672032', furInk, 2.8);
+      paint('M-10 31 Q-3 24 10 28 Q7 36 0 36 Q-6 36 -10 31Z', '#ff7180');
+      paint('M-13 19 L-7 19 -10 24Z', '#fff8d8');
+    }
+    paint('M-20 15 Q-14 25 0 15 Q14 25 20 15 L11 10 H-13Z', cream);
+    line('M-19 16 Q-13 25 0 16 Q13 25 19 16 M0 16 V14', furInk, 3.2);
+  }
+  paint('M-6 11 Q-7 8 0 8 Q7 8 6 11 Q2 17 0 16 Q-2 16 -6 11Z', '#82332d', furInk, 1.7);
+  oval(-1.1, 10.4, 2.7, 1.2, '#ff9e78');
+  helmet(expression === 'fail');
+}
+
+function kitty(xPos, yPos, scale, pose, clock, tilt = 0, look = 0) {
+  const happy = pose === 'win', sad = pose === 'fail';
+  const working = pose === 'strain', title = pose === 'title';
+  const blink = pose === 'aim' && clock % 3.5 > 3.34;
+  transform(xPos, yPos, scale, 0, () => {
+    transform(62, 37, 1, sin(clock * 3) * 0.075 + (sad ? 0.64 : 0), () => {
+      const tail = 'M-11 25 C39 28 55 4 45 -17 Q33 -33 47 -40 Q62 -49 71 -23 C88 19 52 56 0 52Z';
+      paint(tail, vertical(-38, 50, '#ffac23', '#ef7020'), furInk, 4);
+      inside(tail, () => {
+        paint('M28 -23 Q46 -11 75 -27 V-52 H23Z', '#ffedc8');
+        paint('M40 -14 Q54 -6 79 -14 L79 -5 Q65 6 39 -3Z M44 7 L78 18 73 28 39 17Z M27 20 L55 42 44 48 20 27Z', '#c2471e');
+      });
+      line(tail, furInk, 4);
+    });
+    paint('M-46 40 Q-23 28 32 38 Q68 48 65 103 H-66 Q-69 56 -46 40Z',
+      vertical(43, 96, '#ffb42c', '#e2631a'), furInk, 4);
+    paint('M-50 42 L-36 37 -20 58 22 59 40 40 53 44 42 69 46 98 H-47 L-41 69Z',
+      vertical(45, 91, '#63cbe1', '#1474a6', '#29547a'), ironInk, 3.5);
+    bolt(-30, 67, 4.8, true);
+    bolt(30, 67, 4.8, true);
+    transform(-35, 39, 1, sin(clock * 4) * 0.06 + (sad ? -0.29 : 0), () => {
+      paint('M-4 1 C-36 -25 -52 11 -86 -5 Q-80 7 -73 13 L-92 24 Q-73 33 -50 21 Q-23 8 -4 19Z',
+        vertical(-3, 26, '#ff7150', '#ef2623', '#b21632'), furInk, 3.7);
+      line('M-13 6 C-38 -3 -55 18 -75 11', '#ff833b', 3.7);
+      paint('M-4 3 L-51 24 -33 29 -31 42 -1 14Z', redSilk(), furInk, 3);
+    });
+    paint('M-51 30 Q-10 39 49 28 L48 43 Q29 56 -7 63 Q-46 56 -53 44Z', redSilk(), furInk, 3.8);
+    line('M-44 43 Q-23 55 2 54', '#ff9c50', 3);
+    const bounce = sin(clock * (working ? 12 : 3)) * (working ? 2.2 : 1.3);
+    transform(0, bounce + (sad ? 6 : 0), 1, tilt, () => kittyHead(pose, blink, look));
+    if (working) {
+      transform(81, -16 + 3 * sin(clock * 8), 1, -0.22, () => {
+        paint('M0 -14 C1 -11 14 2 9 9 C5 16 -6 15 -8 8 Q-11 3 0 -14Z', vertical(-12, 14, '#f6ffff', '#64ecff', '#35a4ea'), '#402033', 2.8);
+        oval(-3, 4, 2.3, 4, '#ffffff');
+      });
+    }
+    if (title || happy) {
+      for (const side of happy ? [-1, 1] : [-1]) {
+        transform(0, 0, side, 0, () => {
+          const angle = -0.1 + 0.09 * sin(clock * 5 + side);
+          transform(43, happy ? 45 : 60, 1, angle, () => {
+            paint('M-3 8 Q18 -2 32 -33 L54 -27 Q46 5 23 20 Q9 30 -3 18Z', '#ff9619', furInk, 3.6);
+            paint('M29 -27 L48 -13 47 -5 27 -17Z', '#c04c20');
+            transform(46, -31, 1, 0.47, () => {
+              paint('M-18 3 Q-26 -13 -16 -15 Q-11 -24 -4 -19 Q1 -28 9 -20 Q22 -21 21 -8 Q25 12 7 17 Q-10 20 -18 3Z',
+                vertical(-20, 16, '#fffef0', '#ffebc8', '#ffbc75'), furInk, 3.3);
+              paint('M-9 4 Q-4 -6 0 -4 Q5 -7 10 4 Q13 12 0 10 Q-13 13 -9 4Z', '#f98372', '#d66b4b', 1.3);
+              oval(-11, -6, 3.4, 4, '#ff917b');
+              oval(0, -12, 3.8, 4.6, '#ff917b');
+              oval(11, -9, 3.7, 4.3, '#ff917b');
+            });
+          });
+        }, 1);
+      }
+    }
+  });
+}
+
+function paw(xPos, yPos, scale, tilt) {
+  transform(xPos, yPos, scale, tilt, () => {
+    paint('M-17 4 Q-21 -5 -13 -10 Q-9 -17 -2 -14 Q8 -19 13 -11 Q22 -6 18 5 Q17 13 10 12 Q4 17 -2 13 Q-10 16 -14 10Z',
+      vertical(-13, 15, '#fffff1', '#fff0d6', '#ffbb75'), furInk, 3.2);
+    line('M-7 4 Q-8 10 -3 13 M6 4 Q5 10 9 12', '#995335', 2.2);
+  });
+}
+function winch(xPos, yPos, scale, crank, title = false) {
+  transform(xPos, yPos, scale, 0, () => {
+    const wheel = vertical(-23, 21, '#cfeddf', '#67839d', '#425269', '#27334b');
+    const timber = vertical(-19, 24, '#ffb74c', '#ba5b29', '#793332');
+    const handleX = 82 + cos(crank) * 14, handleY = sin(crank) * 16;
+    paint('M39 -2 Q53 -36 68 -35 Q89 -36 96 -2 L80 10Z', '#ffa51e', furInk, 3.8);
+    line('M68 -29 L76 -22 M74 -31 L81 -25', '#bc481f', 3.3);
+    oval(0, 26, 107, 6, '#60203171');
+    box(-83, 17, 166, 12, timber, 3, woodInk, 3.6);
+    line('M-78 20 H78', '#fead44', 2.5);
+    box(38, -7, 47, 14, wheel, 3, ironInk, 3.5);
+    bolt(83, 0, 8, true);
+    segment(83, 0, handleX, handleY, ironInk, 13);
+    segment(83, 0, handleX, handleY, '#8c9fb7', 7);
+    box(handleX - 6, handleY - 6, 35, 13, vertical(handleY - 7, handleY + 7, '#ffe477', '#ff9418', '#a73a22'), 5, woodInk, 3.2);
+    box(-46, -18, 92, 36, '#9c4621', 3, ink, 3);
+    const cord = vertical(-18, 18, '#fff49a', '#ffc348', '#db7620', '#99411f');
+    for (let index = -36; index < 38; index += 9) {
+      transform(index, 0, 1, 0, () => {
+        paint('M-4 -18 L4 -18 Q8 -3 5 18 L-4 18 Q-1 1 -4 -18Z', cord, '#763421', 1.6);
+        line('M1 -14 L2 -7', '#fff6a4', 2.5);
+        line('M-1 10 L6 6 M-2 -3 L5 -7', '#c16b216e', 1.6);
+      });
+    }
+    for (const side of [-1, 1]) {
+      transform(0, 0, side, 0, () => {
+        box(37, -23, 14, 46, wheel, 5, ironInk, 3.4);
+        line('M41 -17 V1', '#ccf3fa', 2.2);
+        box(50, -8, 13, 16, '#536885', 3, ironInk, 3);
+        paint('M51 22 L55 -12 Q58 -19 63 -19 Q69 -19 71 -12 L77 22Z', timber, woodInk, 3.2);
+        line('M55 17 L59 -11 Q61 -15 64 -15', '#ffbe4e', 2.4);
+        bolt(64, -3, 6);
+        bolt(64, 23, 3.8);
+      }, 1);
+    }
+    if (!title) paw(-63, -17, 0.96, -0.17);
+    paw(handleX + 13, handleY - 6, 0.97, 0.23);
+    box(-20, 11, 40, 18, wheel, 6, ironInk, 3);
+    box(-10, 14, 20, 11, '#1c1b2c', 5);
+    bolt(-14.5, 20, 3.3, true);
+    bolt(14.5, 20, 3.3, true);
+  });
+}
+
+function rope(length, widthScale, offset) {
+  const wide = widthScale * 5;
+  box(-wide, -4, wide * 2, length + 7, '#301a27', wide);
+  box(-wide * 0.58, -3, wide * 1.16, length + 5,
+    linear(-wide * 0.65, 0, wide * 0.65, 0, '#ffbc3b', '#fff3a0', '#cf6b23'));
+  ctx.beginPath();
+  for (let yPos = offset % (8 * widthScale); yPos < length; yPos += 8 * widthScale) {
+    ctx.moveTo(-wide * 0.65, yPos + wide * 0.48);
+    ctx.lineTo(wide * 0.65, yPos - wide * 0.48);
+  }
+  ctx.strokeStyle = '#8a3b22';
+  ctx.lineWidth = widthScale * 1.8;
+  ctx.stroke();
+}
+
+function hookJoint() {
+  const steel = linear(-14, 0, 14, 0, '#45657e', '#d4f6ff', '#879eb2', '#344562');
+  const brass = linear(-13, 0, 13, 0, '#d46017', '#ffee6b', '#ffb713', '#d46715');
+  box(-9, -25, 18, 26, steel, 4, ironInk, 3.3);
+  box(-12, -24, 24, 8, brass, 2.5, ironInk, 2.8);
+  box(-15, -12, 30, 9, brass, 3, ironInk, 3);
+  circle(0, 2, 13, steel, ironInk, 3.5);
+  bolt(0, 2, 7, true);
+}
+
+function claw(closed, extent, spread) {
+  const steel = vertical(-3, 64, '#f1ffff', '#8ab9cc', '#4b688a', '#d3edec');
+  for (const side of [-1, 1]) {
+    transform(0, 0, side * extent, -side * spread, () => {
+      if (closed) {
+        paint('M3 1 L31 -1 Q38 -2 42 4 L60 26 62 48 Q59 68 32 78 Q49 58 47 46 L46 32 31 14 5 15Z',
+          steel, ironInk, 4);
+        paint('M39 6 L58 27 60 48 54 55 53 33 32 7 9 8 6 4Z', '#e4f8f9');
+        paint('M33 11 L49 31 51 48 45 60 47 44 45 32 30 15 7 14 7 9Z', '#3a5375');
+        line('M58 48 Q55 61 41 70', '#98c5dd', 2.7);
+        circle(53, 31, 8.3, '#7793ae', ironInk, 2.8);
+        bolt(53, 31, 5, true);
+      } else {
+        paint('M4 -3 L20 2 Q26 3 28 11 L33 29 19 43 22 29 15 15 0 10Z', steel, ironInk, 3.8);
+        line('M9 1 L21 6 27 25', '#edfeff', 2.4);
+        bolt(22, 12, 4.7, true);
+      }
+    }, extent);
+  }
+  transform(0, 0, min(1, 0.69 + extent * 0.4), 0, hookJoint);
+}
+
+function haulLight(clock, scale, intensity) {
+  transform(0, 46 * scale, scale, 0, () => {
+    glow(0, 0, 143, '#ff9419', intensity * 0.82);
+    glow(0, 0, 103, '#ffdb24', intensity * 0.82);
+    faded(intensity * 0.74, () => rays(0, 0, 142, 19, '#ffe853', clock * 0.25));
+    const random = seeded(231);
+    for (let index = 0; index < 18; index++) {
+      const phase = (random() + clock * 1.33) % 1;
+      const xPos = (random() - 0.5) * 152;
+      const yPos = phase * 110 + 7 + random() * 30;
+      const length = 13 + random() * 50;
+      faded(intensity * sin(pi * phase), () => {
+        polygon([xPos, yPos, xPos + 1.9, yPos + 5, xPos + 0.4, yPos + length, xPos - 1.7, yPos + 3],
+          vertical(yPos, yPos + length, '#fffbc4', '#ffb31800'));
+      });
+    }
+    for (let index = 0; index < 19; index++) {
+      const phase = (random() + clock * 0.91) % 1;
+      const xPos = (random() - 0.5) * (100 + phase * 92);
+      const yPos = 21 + phase * 96;
+      faded(sin(phase * pi) * intensity, () => {
+        transform(xPos, yPos, random() * 0.79 + 0.45, index + clock * 2, () => {
+          paint('M-6 -4 L4 -6 6 1 -1 6 -6 3Z', index % 3 ? '#9d4b30' : '#ffb112', '#562838', 1.8);
+          paint('M-6 -4 L4 -6 -1 -1Z', index % 3 ? '#e4953e' : '#fff79d');
+        });
+      });
+    }
+  });
+}
+
+const gripSize = load => load.size * (load.kind === 'gem' ? 0.8 : load.kind === 'rock' ? 0.87 : 1);
+
+function rig(xPos, yPos, angle, length, load, clock, scale = 1, power = 1, grip = 1) {
+  transform(xPos, yPos, 1, -angle, () => {
+    rope(length, scale, length);
+    transform(0, length, scale, 0, () => {
+      const kind = load?.kind;
+      const extent = load ? gripSize(load) / scale : 1;
+      if (kind === 'big' && grip === 1) haulLight(clock, extent, power);
+      if (load && grip === 1) {
+        mineral(kind, 0, 45 * extent, load.size / scale, load.rotation * 0.46, clock, 1, load.split);
+      }
+      if (grip < 0.42) claw(false, 1, grip);
+      else claw(!!load, extent, 0.67 * (1 - grip));
+      if (kind === 'big' && grip === 1) {
+        const glints = [[-70, 22, 11], [70, 61, 14], [-40, 84, 10], [32, 24, 10], [-15, 31, 15], [52, -5, 6]];
+        for (const [xOffset, yOffset, size] of glints) {
+          const flicker = 1 + sin(xOffset + clock * 6) * 0.36;
+          const tint = size > 10 ? '#ffffef' : '#ffed5a';
+          glow(xOffset * extent, yOffset * extent, size * extent * 2, '#ffd918', 0.48);
+          spark(xOffset * extent, yOffset * extent, size * extent * flicker, tint, angle + 0.15);
+        }
+      }
+    });
+  });
+}
+function logo(clock) {
+  const letters = [
+    ['黄', 103, 92, -0.145], ['金', 215, 76, -0.054],
+    ['矿', 330, 76, 0.049], ['工', 437, 92, 0.14]
+  ];
+  const layers = [
+    [14, '#642127', 21], [10, '#ffec9c', 23], [1, '#fffbcd', 23],
+    [11, '#421a23', 18], [0, '#421a23', 18],
+    [7, '#a93712', 9], [3, '#f87208', 8], [0, '#a3390b', 7],
+    [-2, '#fffcc4', 5], [0, null, 3]
+  ];
+  for (const [depth, fill, stroke] of layers) {
+    for (const [letter, xPos, yPos, angle] of letters) {
+      transform(xPos, yPos + depth, 1, angle, () => {
+        const face = fill || vertical(-49, 50, '#fffde0', [0.12, '#fff874'], [0.42, '#ffec1f'], [0.49, '#ffde0e'], [0.5, '#ffc200'], '#ff9411');
+        const fine = letter === '黄' || letter === '矿';
+        text(letter, 0, 0, 108, face, face, fine && stroke <= 5 ? stroke - 2 : stroke);
+      }, 1.08);
+    }
+  }
+  for (const [xPos, yPos, size] of [[50, 56, 14], [183, 24, 11], [283, 118, 9], [378, 54, 12], [478, 132, 14]]) {
+    glow(xPos, yPos, size * 2.2, '#ffed51', 0.48);
+    spark(xPos, yPos, size * (1 + 0.22 * sin(clock * 4 + xPos)), 'white', 0.23);
+  }
+}
+
+function actionButton(yPos, retry, clock) {
+  transform(270, yPos + 1.7 * sin(clock * 3.3), 1, 0, () => {
+    box(-151, -39, 302, 88, '#190e21a3', 39);
+    box(-151, -40, 302, 84, vertical(-40, 44, '#fffaa0', '#ffb21b', '#ff8910'), 38, '#30162a', 5);
+    box(-145, -35, 290, 74, '#065644', 33, '#63311c', 2.5);
+    box(-145, -36, 290, 68, vertical(-36, 31, '#cbff5e', '#75ed32', '#20c648', '#14a543'), 33, '#18402f', 3.5);
+    line('M-138 -10 Q-132 -29 -112 -30 H108 Q126 -29 134 -17', '#ebffa4', 4);
+    line('M-131 8 Q-126 22 -109 23 H108 Q123 22 131 9', '#68f452', 2);
+    oval(-121, -22, 6.4, 3.2, '#ffffe7');
+    transform(-87, -2, 1, 0, () => {
+      if (retry) {
+        for (const [tone, size] of [['#103d30', 12], ['#fffde5', 6]]) {
+          line('M6 -13 A15 15 0 1 0 14 5', tone, size);
+        }
+        paint('M12 -20 L13 -4 -4 -7Z', '#fffde5', '#103d30', 3);
+        paint('M8 -16 L11 -7 0 -8Z', '#fffde5');
+      } else {
+        paint('M-12 -16 Q-12 -21 -6 -18 L15 -4 Q21 0 15 4 L-6 18 Q-12 21 -12 14Z', '#fffde5', '#14472e', 4);
+      }
+    });
+    const caption = retry ? '再玩一次' : '开始游戏';
+    text(caption, 24, 0, 37, '#075233', '#075233', 6.5);
+    text(caption, 24, -4, 37, '#ffffed', '#12432c', 5);
+    text(caption, 24, -4, 37, '#ffffe9', '#ffffe9', 1.1);
+    spark(130, -25, 8.8, '#ffffff', 0.27);
+  });
+}
+
+function plank(xPos, yPos, wide, tall) {
+  transform(xPos, yPos, 1, 0, () => {
+    box(0, 3, wide, tall, '#773226', 11, woodInk, 4);
+    box(0, 0, wide, tall - 2, vertical(0, tall, '#ffcd67', '#ea8533', '#b74b22'), 10, woodInk, 3);
+    box(5, 6, wide - 10, tall - 13, vertical(0, tall, '#63282a', '#883524', '#6b2829'), 7, '#a14926', 2.3);
+    segment(10, 3, wide - 9, 3, '#ffe29a', 2);
+    segment(10, tall - 6, wide - 9, tall - 6, '#f59a3d', 2);
+    const random = seeded(469);
+    for (let index = 0; index < 10; index++) {
+      const left = 12 + random() * (wide - 45), top = 9 + random() * (tall - 23);
+      oval(left, top, min(25, left - 8) * random(), random() * 1.8, '#431e2a47');
+    }
+  });
+}
+
+function coin(xPos, yPos, scale, rotation = 0) {
+  transform(xPos, yPos, scale, rotation, () => {
+    circle(0, 2, 15, '#ed7814', '#53222a', 3);
+    circle(0, -1, 15, vertical(-16, 15, '#fff776', '#ffbb0a'), '#72341c', 2.5);
+    circle(0, -1, 11, vertical(-13, 11, '#ffac11', '#ffdc0f'), '#d7750c', 1.7);
+    line('M-13 -3 Q-12 -12 -2 -14', '#fffcd9', 2.8);
+    paint('M0 -9 L6 -1 0 7 -6 -1Z', '#fff894', '#ec8a0b', 1.7);
+  });
+}
+
+function flag(xPos, yPos, scale) {
+  transform(xPos, yPos, scale, 0.07, () => {
+    line('M-9 14 V-14', '#431831', 7);
+    line('M-9 14 V-14', '#fff4c7', 3.7);
+    paint('M-8 -14 Q1 -18 15 -9 L9 -4 14 2 Q-2 -3 -8 3Z', '#ff4233', '#561b20', 2);
+    paint('M-5 -12 L-1 -13 -1 -3 -5 -2Z', '#ff9a47');
+    circle(-9, -15, 3, '#ffda51');
+  });
+}
+
+function watch(xPos, yPos, scale, fraction) {
+  transform(xPos, yPos, scale, -0.1, () => {
+    box(-5, -30, 10, 10, '#95acbb', 2, ink, 2.6);
+    box(-8, -32, 16, 7, '#ed6540', 2.7, ink, 2.4);
+    line('M14 -18 L19 -23', ink, 8);
+    line('M14 -24 L22 -18', '#e45131', 5);
+    circle(0, 0, 24, vertical(-24, 24, '#fff18a', '#fca82e', '#cb5720'), ink, 3.4);
+    circle(0, 0, 19, vertical(-19, 20, '#ffd886', '#fffef5'), '#813725', 2.4);
+    const slice = new Path2D();
+    slice.moveTo(0, 0);
+    slice.arc(0, 0, 16, -pi / 2, turn * (1 - fraction) - pi / 2);
+    paint(slice, '#f1503855');
+    for (let index = 0; index < 12; index++) {
+      ctx.rotate(pi / 6);
+      segment(0, -16, 0, index % 3 === 2 ? -12 : -14, '#742c27', 1.8);
+    }
+    line('M0 0 L-7 -7', '#412633', 3.4);
+    segment(0, 0, -13 * sin(turn * fraction), -13 * cos(turn * fraction), '#e63523', 3.3);
+    circle(0, 0, 3.1, '#c72d18');
+  });
+}
+
+const goal = 1800, duration = 60;
+const surface = 174, pivotX = 270, pivotY = 166, restLength = 64;
+
+function hud(state) {
+  for (const xPos of [36, 143, 415, 503]) {
+    segment(xPos, 0, xPos, 19, '#66321f', 9);
+    segment(xPos - 1, 0, xPos - 1, 19, '#ffc65e', 4);
+    segment(xPos - 3, 7, xPos + 3, 3, '#ad5224', 2.4);
+  }
+  plank(11, 13, 164, 78);
+  segment(24, 53, 162, 53, '#4c1d25', 2.4);
+  segment(24, 55, 162, 55, '#be5124', 1.4);
+  coin(34, 35, 0.82);
+  flag(34, 70, 0.74);
+  text('金额', 70, 34, 18, '#fff5cc', '#4d1f1f', 2);
+  text('目标', 70, 68, 18, '#fff5cc', '#4d1f1f', 2);
+  text(state.money, 159, 34, 25, '#ffed4f', '#471520', 3, 'right');
+  text(goal, 159, 68, 22, '#fff9e4', '#481620', 2.5, 'right');
+  plank(394, 15, 134, 56);
+  watch(404, 44, 1.08, state.left / duration);
+  const urgent = state.left <= 10;
+  text(Math.ceil(state.left), 461, 41, 31, urgent ? '#ff6e49' : '#fff7d5', '#4a1a28', 3.2);
+  text('秒', 501, 45, 18, '#ffe9a5', '#4a1a28', 2.5);
+}
+
+function titlePage(clock) {
+  const bob = sin(2.5 * clock);
+  logo(clock);
+  kitty(252, 293, 1.47, 'title', clock, -0.092 + bob * 0.018);
+  winch(270, 388, 1.54, -1.05 + bob * 0.12, true);
+  rig(270, 418, -0.095 + bob * 0.082, 46, {kind: 'big', size: 1.31, rotation: 0.18}, clock, 1.27, 0.68);
+  for (const [kind, xPos, yPos, size, angle] of [
+    ['small', 63, 494, 0.64, -0.49], ['gem', 142, 557, 0.63, -0.27],
+    ['gem', 455, 499, 0.82, 0.37], ['small', 380, 557, 0.45, 0.36],
+    ['rock', 17, 569, 0.87, 0.15], ['rock', 524, 594, 0.98, -0.25]
+  ]) mineral(kind, xPos, yPos + 3 * sin(2 * clock + xPos), size, angle, clock);
+  for (const [xPos, yPos, size] of [[95, 347, 12], [413, 224, 13], [454, 258, 7], [119, 468, 9], [72, 559, 7], [400, 487, 9], [463, 571, 10]]) {
+    spark(xPos, yPos, size * (1 + sin(clock * 4 + yPos) * 0.24), '#fff890', 0.16);
+  }
+  actionButton(628, false, clock);
+  text('点击屏幕或按空格放钩', 270, 694, 18, '#fff3d1', '#231429', 4);
+  line('M134 695 H164 M376 695 H406', '#ecae63', 2);
+  spark(126, 695, 5, '#ffd361');
+  spark(414, 695, 5, '#ffd361');
+}
+const mineLayout = [
+  ['small', 67, 324, -0.34, 1.02],
+  ['rock', 162, 275, -0.19, 0.88],
+  ['small', 261, 330, 0.13, 1.03],
+  ['gem', 377, 284, 0.18, 1.1],
+  ['rock', 475, 344, -0.22, 1.05, true],
+  ['big', 127, 422, -0.16, 0.97],
+  ['rock', 258, 458, 0.31, 1.04],
+  ['big', 430, 541, 0.14, 1.04],
+  ['small', 487, 456, 0.55, 1.04],
+  ['gem', 65, 539, -0.24, 1.15],
+  ['small', 178, 544, -0.32, 1.06],
+  ['small', 307, 550, 0.36, 0.98],
+  ['rock', 102, 629, 0.24, 0.94, true],
+  ['big', 224, 640, 0.26, 1.02],
+  ['rock', 365, 641, -0.13, 1.03],
+  ['gem', 458, 620, 0.34, 1.15],
+  ['small', 433, 239, 0.3, 0.86],
+  ['gem', 208, 368, 0.18, 0.95]
+];
+const swingSine = 0.918, latchDuration = 0.16;
+
+function newRound(mode) {
+  return {
+    mode, clock: 0, left: duration, money: 0, phase: 0, angle: 0,
+    length: restLength, action: 'aim', load: null, pullTime: 0, crank: -0.8,
+    effects: [],
+    items: mineLayout.map(([kind, xPos, yPos, rotation, scale, split]) => ({
+      kind, xPos, yPos, rotation, split, size: minerals[kind].size * scale,
+      radius: minerals[kind].radius * scale
+    }))
+  };
+}
+
+const shot = new URLSearchParams(location.search).get('shot');
+const frozen = ['title', 'grab', 'win', 'fail'].includes(shot);
+let game = newRound('title');
+if (frozen) {
+  game = newRound(shot === 'grab' ? 'play' : shot);
+  game.clock = 1.37;
+  if (shot === 'grab') {
+    game.left = 39;
+    game.money = 770;
+    game.items.splice(16, 2);
+    game.load = game.items.splice(7, 1)[0];
+    game.action = 'return';
+    game.angle = Math.atan2(game.load.xPos - pivotX, game.load.yPos - pivotY);
+    game.length = 242;
+    game.crank = -0.55;
+    game.pullTime = 1.5;
+  }
+  if (shot === 'win') game.money = 1920;
+  if (shot === 'fail') game.money = 890;
+}
+
+function finish(mode) {
+  game.mode = mode;
+  game.clock = 0;
+}
+
+function launch() {
+  if (game.mode !== 'play') {
+    game = newRound('play');
+    return;
+  }
+  if (game.action === 'aim') game.action = 'cast';
+}
+
+function retract() {
+  game.action = 'return';
+  game.pullTime = 0;
+}
+
+function latch(index) {
+  const item = game.items.splice(index, 1)[0];
+  game.action = 'latch';
+  game.load = item;
+  game.pullTime = 0;
+  game.contact = {
+    start: game.length, angle: game.angle,
+    end: Math.hypot(item.xPos - pivotX, item.yPos - pivotY) - 45 * gripSize(item),
+    aim: Math.atan2(item.xPos - pivotX, item.yPos - pivotY)
+  };
+}
+
+function deposit() {
+  if (game.load) {
+    const value = minerals[game.load.kind].value;
+    game.money += value;
+    game.effects.push({value, time: game.clock});
+    const phase = Math.asin(clamp(sin(game.angle) / swingSine, -1, 1));
+    game.phase = cos(game.phase) < 0 ? pi - phase : phase;
+    game.load = null;
+    if (game.money >= goal) finish('win');
+  }
+  game.action = 'aim';
+  game.length = min(game.length, restLength);
+}
+
+function step(seconds) {
+  game.clock += seconds;
+  if (game.mode !== 'play') return;
+  game.left = max(0, duration - game.clock);
+  if (game.left <= 0) {
+    finish('fail');
+    return;
+  }
+  if (game.action === 'aim') {
+    game.length = min(restLength, game.length + seconds * 340);
+    game.phase += seconds * 1.23;
+    game.angle = Math.asin(swingSine * sin(game.phase));
+  } else if (game.action === 'cast') {
+    game.length += seconds * 490;
+    game.crank -= seconds * 10;
+    const deltaX = sin(game.angle), deltaY = cos(game.angle);
+    const tipX = pivotX + deltaX * (game.length + 29);
+    const tipY = pivotY + deltaY * (game.length + 29);
+    for (let index = 0; index < game.items.length; index++) {
+      const item = game.items[index];
+      if ((tipX - item.xPos) ** 2 + (tipY - item.yPos) ** 2 < (item.radius + 8) ** 2) {
+        latch(index);
+        return;
+      }
+    }
+    if (tipX < 21 || tipX > 519 || tipY > 694) retract();
+  } else if (game.action === 'latch') {
+    game.pullTime += seconds;
+    const progress = min(1, game.pullTime / latchDuration);
+    const ease = 1 - (1 - progress) ** 2;
+    const contact = game.contact;
+    game.length = contact.start + (contact.end - contact.start) * ease;
+    game.angle = contact.angle + (contact.aim - contact.angle) * ease;
+    if (progress === 1) retract();
+  } else {
+    game.pullTime += seconds;
+    const speed = game.load ? minerals[game.load.kind].speed * min(1, game.pullTime * 4) : 462;
+    game.length -= seconds * speed;
+    game.crank += seconds * (game.load ? 5.4 : 10.5);
+    if (game.length <= (game.load ? 24 : restLength)) deposit();
+  }
+}
+
+function playPage(state) {
+  const clock = state.clock;
+  for (let index = 0; index < 17; index++) {
+    const flicker = 0.5 + 0.5 * sin(clock * 2 + index);
+    const xPos = 23 + (index * 193) % 494 + 7 * sin(clock + index);
+    const yPos = 679 - (clock * 12 + index * 137) % 457;
+    faded(flicker * 0.64, () => circle(xPos, yPos, 0.8 + flicker, '#ffc760'));
+  }
+  for (const item of state.items) {
+    mineral(item.kind, item.xPos, item.yPos, item.size, item.rotation, clock, 1, item.split);
+  }
+  const heavy = state.load?.kind === 'big' || state.load?.kind === 'rock';
+  const pose = heavy ? 'strain' : state.load ? 'catch' : 'aim';
+  const tilt = heavy ? -0.115 + 0.034 * sin(clock * 11) : 0.074 * state.angle;
+  kitty(255, 90, 0.87, pose, clock, tilt, 2.5 * sin(state.angle));
+  if (heavy) {
+    transform(356, 68, 1 + 0.09 * sin(clock * 11), 0, () => {
+      paint('M-7 4 L-7 -14 1 -11Z M0 8 L11 -8 17 0Z M6 14 L22 8 24 16Z', '#fffa96', '#8a3632', 1.8);
+    });
+  }
+  winch(pivotX, surface - 27, 0.96, state.crank);
+  const grip = state.action === 'latch' ? state.pullTime / latchDuration : 1;
+  const pullSize = clamp((state.length - 18) / 46, 0.12, 1);
+  const lift = state.load?.kind === 'big' && grip === 1 ? min(1, state.pullTime * 4) * 0.13 : 0;
+  const load = state.load && {...state.load, size: state.load.size * pullSize * (1 + lift)};
+  if (grip < 1) {
+    const rotation = load.rotation * (1 - grip * 0.54) - state.angle * grip;
+    mineral(load.kind, load.xPos, load.yPos, load.size, rotation, clock, 1, load.split);
+  }
+  const vibration = heavy && grip === 1 ? sin(clock * 31) * 0.004 : 0;
+  rig(pivotX, pivotY, state.angle + vibration, state.length, load, clock, min(1, 0.5 + pullSize), 1, grip);
+  if (load && state.action === 'return' && state.pullTime < 0.28) {
+    const progress = state.pullTime / 0.28;
+    const radius = (minerals[load.kind].radius + 55 * progress);
+    for (let index = 0; index < 10; index++) {
+      const angle = index * turn / 10;
+      spark(load.xPos + sin(angle) * radius, load.yPos + cos(angle) * radius, (1 - progress) * 12, '#fffad6', angle);
+    }
+  }
+  for (const effect of state.effects) {
+    const age = clock - effect.time;
+    if (age > 1.15) continue;
+    faded(min(1, (1.15 - age) * 3.5), () => {
+      for (let index = 0; index < 12; index++) {
+        const spread = index * turn / 12;
+        spark(270 + sin(spread) * age * 135, 177 + cos(spread) * age * 87, 8 * (1 - age / 1.2), '#fff470', index);
+      }
+      const yPos = 162 - 52 * age;
+      coin(366, yPos, 0.92);
+      text('+' + effect.value, 425, yPos - 3, 29, '#fff65e', '#59202c', 5);
+    });
+  }
+  hud(state);
+}
+
+function prizeStar(xPos, yPos, scale, angle) {
+  transform(xPos, yPos, scale, angle, () => {
+    const shape = 'M-5 -48 Q0 -57 5 -48 L18 -22 47 -18 Q57 -17 50 -9 L29 12 33 41 Q35 51 25 46 L0 33 -25 46 Q-35 51 -33 41 L-29 12 -50 -9 Q-57 -17 -47 -18 L-18 -22Z';
+    glow(0, 0, 96, '#ffed42', 0.75);
+    transform(0, 6, 1, 0, () => paint(shape, '#cd4109', '#6c2025', 8));
+    paint(shape, vertical(-46, 43, '#fffdb7', '#ffe20d', '#ff8c00'), '#742325', 5);
+    paint('M0 3 L0 -45 15 -18 46 -13 23 7 30 40Z', '#ffcf0b');
+    paint('M0 3 L-29 40 -23 10 -47 -13Z', '#ffd819');
+    paint('M-29 40 L0 3 30 40 0 26Z', '#ff9600');
+    paint('M0 3 L15 -18 46 -13Z M0 3 L-16 -18 -1 -44Z', '#fff681');
+    line('M-42 -13 L-15 -17 -2 -42 M7 -31 L15 -18 43 -13', '#fffcca', 4.2);
+    line('M-28 39 L0 26 28 39', '#ffca17', 3);
+    spark(-18, -16, 14, 'white', 0.09);
+  });
+}
+
+function ribbon(success) {
+  transform(270, 155, 1, 0, () => {
+    const edge = success ? '#641e27' : '#211a47';
+    const bright = success ? '#ff7248' : '#79b3fb';
+    const mid = success ? '#ec2928' : '#5161c5';
+    const dark = success ? '#ad1131' : '#362783';
+    const trim = success ? '#ffda54' : '#aadffb';
+    for (const side of [-1, 1]) {
+      transform(0, 0, side, 0, () => {
+        paint('M144 8 L249 1 231 43 255 80 155 72 142 42Z', vertical(2, 74, mid, dark), edge, 4);
+        line('M182 11 L240 7 224 43 245 73 201 70', trim, 3);
+        paint('M153 73 L194 51 167 17 140 38Z', edge, edge, 3);
+      }, 1);
+    }
+    const front = 'M-194 -29 Q-6 -89 194 -29 L194 51 Q-5 -3 -194 51Z';
+    paint(front, vertical(-60, 43, bright, mid, dark), edge, 6);
+    inside(front, () => {
+      paint('M-204 12 Q-4 -46 206 8 L210 -68 H-203Z', '#ffffff12');
+      paint('M-195 -39 L-149 -44 -156 5 -135 60 H-195Z M195 -39 L149 -44 156 5 135 60 H195Z', '#350f382e');
+    });
+    line('M-190 42 L-189 -24 Q-2 -83 189 -24 L189 42 Q0 -10 -190 42Z', trim, 3.1);
+    line('M-137 -41 Q0 -74 128 -43', '#fff7cc', 2.4);
+    const label = success ? '挑战成功' : '挑战失败';
+    for (let index = 0; index < 4; index++) {
+      const xPos = (index - 1.5) * 67;
+      transform(xPos, -20 + xPos ** 2 * 0.00079, 1, xPos * 0.00154, () => {
+        text(label[index], 0, 4, 55, edge, edge, 6.5);
+        text(label[index], 0, 0, 55, '#fff7e0', edge, 6);
+        const face = vertical(-26, 27, '#ffffff', success ? '#ffffc1' : '#f8fcff', success ? '#ffda4c' : '#a2e9ff');
+        text(label[index], 0, 0, 55, face, face, 1.7);
+      });
+    }
+    spark(-163, 2, 12, trim);
+    spark(163, 2, 12, trim);
+  });
+}
+
+function celebration(clock) {
+  const random = seeded(545);
+  const colors = ['#ff3934', '#009cde', '#ff7f18', '#fffa8a', '#cb4b9c', '#4aba78'];
+  for (let index = 0; index < 74; index++) {
+    const xPos = random() * width, yPos = (random() * 530 + clock * (42 + random() * 55)) % 530 - 40;
+    transform(xPos + 18 * sin(index + clock * 2), yPos, 0.8 + random() * 0.6, index + clock * 1.8, () => {
+      const tone = colors[index % colors.length];
+      if (index % 3 === 1) line('M-3 -7 Q3 -3 0 1 Q-3 4 2 8', tone, 3.8);
+      else box(-2.4, -5.3, 5, 10.6, tone, 1);
+    });
+  }
+  for (const [xPos, yPos, size, tilt] of [[76, 70, 1.12, -0.4], [467, 68, 1.31, 0.5], [63, 274, 1.36, -0.28], [482, 330, 1.1, 0.22]]) {
+    coin(xPos, yPos + 6 * sin(clock * 3 + tilt * 5), size, tilt + sin(clock * 4) * 0.2);
+  }
+}
+
+function resultPage(state) {
+  const success = state.mode === 'win', clock = state.clock;
+  const bob = sin(clock * 3.2);
+  if (success) {
+    celebration(clock);
+    prizeStar(172, 77 + bob * 3, 0.69, -0.29);
+    prizeStar(368, 77 + bob * 3, 0.69, 0.29);
+  } else {
+    transform(270, 72 + bob * 2, 1.85, -0.17, () => {
+      glow(0, 0, 63, '#86dcff', 0.41);
+      watch(0, 0, 1, 0);
+      line('M-42 -7 L-34 -4 M-44 5 L-35 4 M-38 17 L-33 12 M34 -9 L40 -16 M36 0 L45 -2 M35 9 L44 12', '#ffeca6', 2.5);
+    });
+    for (const [xPos, yPos, size] of [[65, 72, 7], [148, 43, 11], [409, 85, 8], [165, 239, 11], [382, 216, 8]]) {
+      spark(xPos, yPos, size + 2 * sin(clock * 4 + xPos), '#ffefbe', 0.22);
+    }
+  }
+  ribbon(success);
+  if (success) {
+    prizeStar(270, 55 - bob * 2, 0.86, 0.02 * bob);
+    kitty(270, 346 + 5 * bob, 1.58, 'win', clock, 0.06 * bob);
+    for (const [kind, xPos, yPos, size, tilt] of [
+      ['big', 63, 447, 0.89, -0.37], ['gem', 120, 421, 0.88, -0.29], ['big', 153, 450, 0.94, 0.24],
+      ['big', 244, 468, 0.99, -0.17], ['gem', 313, 448, 0.91, 0.17], ['big', 402, 441, 0.98, 0.16],
+      ['small', 480, 436, 0.7, -0.23], ['gem', 442, 465, 0.69, -0.38]
+    ]) mineral(kind, xPos, yPos, size, tilt, clock, 0.1);
+    for (const [xPos, yPos, size] of [[105, 312, 15], [395, 267, 12], [452, 364, 15], [159, 222, 7], [354, 418, 16], [74, 393, 9]]) {
+      spark(xPos, yPos, size + 3 * sin(clock * 4 + xPos), '#fff997', 0.13);
+    }
+  } else {
+    kitty(270, 346 + 2 * bob, 1.55, 'fail', clock, -0.072);
+    for (const [xPos, yPos, size, tilt] of [[60, 453, 0.7, -0.3], [157, 454, 0.98, 0.22], [459, 445, 0.94, 0.42],
+      [388, 458, 1.14, -0.4], [273, 464, 1.44, 0.11]]) mineral('rock', xPos, yPos, size, tilt, clock, 1, xPos === 157 || xPos === 388);
+    mineral('small', 94, 442, 0.36, -0.44, clock);
+    paw(195, 437 + 1.4 * bob, 1.6, 0.14);
+    paw(344, 434 + 1.4 * bob, 1.6, -0.2);
+    transform(105, 285 + 3 * bob, 1, -0.16, () => {
+      line('M-19 6 C-42 -7 5 -40 18 -23 C34 -1 -17 18 -24 1 C-30 -17 13 -29 21 -11 C26 7 -2 19 -13 7 Q-25 -8 12 -8 Q23 -1 3 6', '#36244c', 4);
+    });
+  }
+  plank(58, 465, 424, 107);
+  for (const xPos of [75, 465]) {
+    bolt(xPos, 482, 5, true);
+    bolt(xPos, 554, 5, true);
+  }
+  segment(269, 482, 269, 554, '#461a20', 2.5);
+  segment(272, 482, 272, 554, '#ad4d24', 1.6);
+  coin(126, 496, 0.87);
+  flag(328, 496, 0.85);
+  text('本次金额', 187, 494, 20, '#fff1c5', '#4c141e', 2.5);
+  text('目标金额', 389, 494, 20, '#fff1c5', '#4c141e', 2.5);
+  text(state.money, 170, 533, 39, '#ffed47', '#4d1720', 4.3);
+  text(goal, 370, 533, 37, '#fff6e3', '#4d1720', 4);
+  actionButton(637, true, clock);
+}
+
+let backdropMode;
+const backdrop = document.createElement('canvas');
+
+function fit() {
+  const pixels = min(innerWidth / 3, innerHeight / 4) * devicePixelRatio;
+  const unit = min(540, Math.round(pixels < 240 ? 2 * pixels : pixels));
+  screenCanvas.width = backdrop.width = unit * 3;
+  screenCanvas.height = backdrop.height = unit * 4;
+  setupCanvas();
+  backdropMode = null;
+  render();
+}
+
+function setupCanvas() {
+  ctx.setTransform(screenCanvas.width / width, 0, 0, screenCanvas.height / height, 0, 0);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+}
+
+function render() {
+  if (game.mode !== backdropMode) {
+    backdropMode = game.mode;
+    const ground = game.mode === 'title' ? 428 : game.mode === 'play' ? surface : 470;
+    const front = ctx;
+    ctx = backdrop.getContext('2d', {alpha: false});
+    setupCanvas();
+    landscape(ground, game.mode);
+    cavern(ground, game.mode);
+    ctx = front;
+  }
+  ctx.drawImage(backdrop, 0, 0, width, height);
+  if (game.mode === 'title') titlePage(game.clock);
+  else if (game.mode === 'play') playPage(game);
+  else resultPage(game);
+}
+
+let previousTime = performance.now();
+function advance(now) {
+  let remaining = max(0, (now - previousTime) / 1000);
+  previousTime = max(previousTime, now);
+  while (remaining > 0) {
+    const interval = game.mode === 'play' ? min(remaining, 1 / 120) : remaining;
+    step(interval);
+    remaining -= interval;
+  }
+}
+
+function frame(now) {
+  if (!document.hidden) {
+    advance(now);
+    render();
+  }
+  requestAnimationFrame(frame);
+}
+
+function activate(event) {
+  if (event.type === 'keydown' && ((event.code !== 'Space' && event.key !== ' ') || event.repeat)) return;
+  if (event.type === 'pointerdown' && (!event.isPrimary || event.button !== 0)) return;
+  event.preventDefault();
+  advance(performance.now());
+  launch();
+  render();
+}
+
+fit();
+window.addEventListener('resize', fit);
+if (!frozen) {
+  window.addEventListener('pointerdown', activate);
+  window.addEventListener('keydown', activate);
+  document.addEventListener('visibilitychange', () => { previousTime = performance.now(); });
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

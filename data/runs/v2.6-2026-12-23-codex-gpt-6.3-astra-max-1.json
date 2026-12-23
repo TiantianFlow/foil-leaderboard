@@ -1,0 +1,28 @@
+{
+  "id": "v2.6-2026-12-23-codex-gpt-6.3-astra-max-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-gpt-6.3-astra-max",
+  "date": "2026-12-23",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 12807.8,
+  "cost": {
+    "basis": "metered",
+    "usd": 46.0895
+  },
+  "results": [
+    {"task": "Q07", "revision": 2, "rounds": ["regression"], "seconds": 1223.1, "costUsd": 4.4125},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 4464.1, "costUsd": 16.7469},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 363.8, "costUsd": 1.6488},
+    {"task": "Q10", "revision": 2, "rounds": ["pass"], "seconds": 824.9, "costUsd": 2.9115},
+    {"task": "Q11", "revision": 2, "rounds": ["pass"], "seconds": 1532.0, "costUsd": 5.3528},
+    {"task": "Q12", "revision": 2, "rounds": ["regression", "regression", "regression"], "seconds": 2479.6, "costUsd": 8.1509},
+    {"task": "Q13", "revision": 2, "rounds": ["pass"], "seconds": 401.8, "costUsd": 1.6995},
+    {"task": "Q14", "revision": 2, "rounds": ["regression", "pass"], "seconds": 1189.5, "costUsd": 3.7447},
+    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 329.0, "costUsd": 1.4219}
+  ]
+}
