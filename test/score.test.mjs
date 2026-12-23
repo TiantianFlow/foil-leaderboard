@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { load, validate, visible } from '../src/lib/data.mjs';
 import { coverage, lamps } from '../src/components.mjs';
-import { pages } from '../src/pages.mjs';
-import { maxPoints, metrics, pointsFor, rank, record, summary, runsOf, progress, tierOf, totals } from '../src/lib/score.mjs';
+import { pages, shell } from '../src/pages.mjs';
+import { attempts, maxPoints, metrics, pointsFor, rank, record, summary, runsOf, progress, tierOf, totals } from '../src/lib/score.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const db = load(root);
@@ -31,8 +31,9 @@ test('v2.4 全卷得分和当时的成绩单一致', () => {
 });
 
 test('整套题的用时和费用：考几场取平均，只考一部分就只加考过的', () => {
-  const two = totals(summary(db, 'v2.4', 'codex-minimax-m4-default')); near(two.seconds, (3531 + 5771) / 2); near(two.cost, (2.875012 + 4.649655) / 2); assert.equal(two.sittings, 2);
+  const two = totals(summary(db, 'v2.4', 'codex-minimax-m4-default')); near(two.seconds, (3531 + 5771) / 2); near(two.cost, (2.875012 + 4.649655) / 4); assert.equal(two.sittings, 2);
   const parts = totals(summary(db, 'v2.4', 'codex-gpt-6.3-astra-max')); near(parts.seconds, 1519.2 + 385);
+  // 订阅场次没有单题费用时不硬算总费用
   assert.equal(totals(summary(db, 'v2.4', 'claude-code-claude-opus-5.5-medium')).cost, null);
 });
 
@@ -56,8 +57,9 @@ test('没考满的选手不进全卷榜，同分并列', () => {
   assert.ok(rest.some((x) => x.id === 'codex-gpt-6.3-astra-max'));
 });
 
-test('订阅场次不算免费', () => {
-  assert.equal(metrics.costPerPoint(summary(db, 'v2.4', 'claude-code-claude-opus-5.5-medium')), null);
+test('订阅场次有折算价时，整套费用按每题折算价合计', () => {
+  const c = summary(db, 'v2.6', 'codex-kimi-k3.2-flash-max');
+  assert.ok(Math.abs(c.cost - 2.6903) < 1e-9);
 });
 
 test('作废场次不计入', () => assert.equal(summary(db, 'v2.4', 'claude-code-claude-opus-5.5-max').attempts.length, 0));
@@ -101,6 +103,13 @@ test('本版考过就用本版，没考过才沿用上一版，不平均出跨�
   const s2 = summary(next2, 'v9.0', 'codex-gpt-6-luna-max');
   assert.deepEqual(s2.covered, ['Q01']); // Q07 在 v9.0 是 rev2，v2.5 里是 rev1，不沿用
   assert.ok(!runsOf(next, 'v2.5').some((r) => r.release === 'v9.0'));
+});
+
+test('一位选手重考，不挡别人沿用同一道没改过的题', () => {
+  const carried = attempts(db, { release: 'v2.6', task: 'Q06' });
+  assert.equal(carried.length, 11);
+  assert.equal(carried.filter((x) => x.pass).length, 2);
+  assert.equal(attempts(db, { release: 'v2.6', contestant: 'codex-glm-5.4-max', task: 'Q06' }).every((x) => x.run.release === 'v2.6'), true);
 });
 
 test('同一大版本里同一道题考过几遍，仍按题取平均', () => {
@@ -170,6 +179,18 @@ test('还没显示的大版本，它的新题和新选手也不露出来', () =>
   const next = fromFiles([], (r) => { r.tasks.Q99 = { kind: 'code', revision: 1 }; r.roster.push('newcomer'); });
   next.tasks.push({ id: 'Q99', tier: 'easy' }); next.contestants.push({ ...next.contestants[0], id: 'newcomer' });
   const v = visible(next); assert.ok(!v.by.tasks.has('Q99')); assert.ok(!v.by.contestants.has('newcomer')); assert.equal(v.contestants.length, db.contestants.length);
+});
+
+test('主导航排行榜打开最新大版本的灯板', () => {
+  const header = String(shell(visible(db), { url: (r) => r, asset: (r) => r }, { nav: 'home' }).header);
+  assert.match(header, new RegExp(`href="banks/${visible(db).releases.at(-1).id}\\.html"[^>]*data-nav="boards"`));
+  assert.equal(visible(db).releases.at(-1).id, 'v2.6');
+  assert.equal(db.site.defaultRelease, 'v2.6');
+  const home = String(pages(visible(db)).find((p) => p.route === 'index.html').render({ url: (r) => r, asset: (r) => r }));
+  assert.match(home, /href="banks\/v2\.6\.html"[^>]*>看排行榜/);
+  assert.match(home, /题库 v2\.6 全部成绩/);
+  assert.equal(db.by.releases.get('v2.5').summary.includes('十一位选手'), true);
+  assert.equal(db.by.releases.get('v2.5').summary.includes('十位选手'), false);
 });
 
 test('换了给分却没升版，或者默认大版本还没成绩，会被拦下', () => {
