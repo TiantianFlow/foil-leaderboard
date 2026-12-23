@@ -124,5 +124,17 @@
     "harness": "claude-subagent",
     "model": "claude-opus",
     "effort": "default"
+  },
+  {
+    "id": "codex-minimax-m4-max",
+    "harness": "codex",
+    "model": "minimax-m4",
+    "effort": "max"
+  },
+  {
+    "id": "codex-grok-4.7-xhigh",
+    "harness": "codex",
+    "model": "grok-4.7",
+    "effort": "xhigh"
   }
 ]

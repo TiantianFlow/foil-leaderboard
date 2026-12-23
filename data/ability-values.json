@@ -1,5 +1,5 @@
 {
-  "fetched": "2026-12-22",
+  "fetched": "2026-12-23",
   "metrics": {
     "finish": {
       "published": "2026-12-21",
@@ -11,6 +11,7 @@
         "GPT-6 Luna (Max)": 1106.86,
         "GPT-6.2 Sol (Max)": 1291.56,
         "GPT-6.3 Astra (Max)": 1519.8,
+        "Grok 4.7 (xHigh)": 1148.57,
         "Kimi K3.1 Pro (Max)": 1201.33,
         "Kimi K3.2 Flash (Max)": 1298.37,
         "MiniMax-M4": 1264.88,
@@ -27,6 +28,7 @@
         "GPT-6 Luna (Max)": 0.0132074,
         "GPT-6.2 Sol (Max)": 0.0779485,
         "GPT-6.3 Astra (Max)": 0.163313,
+        "Grok 4.7 (xHigh)": -0.0297348,
         "Kimi K3.1 Pro (Max)": 0.0378999,
         "Kimi K3.2 Flash (Max)": 0.125859,
         "MiniMax-M4": 0.0776776,
@@ -43,6 +45,7 @@
         "GPT-6 Luna (Max)": 1078.87,
         "GPT-6.2 Sol (Max)": 1187.61,
         "GPT-6.3 Astra (Max)": 1230.87,
+        "Grok 4.7 (xHigh)": 1057.18,
         "Kimi K3.1 Pro (Max)": 1126.5,
         "Kimi K3.2 Flash (Max)": 1038.78,
         "MiniMax-M4": 1084.96,
@@ -59,6 +62,7 @@
         "GPT-6 Luna (Max)": 0.0992093,
         "GPT-6.2 Sol (Max)": 1.05743,
         "GPT-6.3 Astra (Max)": 3.97506,
+        "Grok 4.7 (xHigh)": 3.45155,
         "Kimi K3.1 Pro (Max)": 1.48673,
         "Kimi K3.2 Flash (Max)": 0.333981,
         "MiniMax-M4": 0.661546,
@@ -75,6 +79,7 @@
         "GPT-6 Luna (Max)": 46719,
         "GPT-6.2 Sol (Max)": 40195,
         "GPT-6.3 Astra (Max)": 35526,
+        "Grok 4.7 (xHigh)": 87459.5,
         "Kimi K3.1 Pro (Max)": 40926,
         "Kimi K3.2 Flash (Max)": 154271,
         "MiniMax-M4": 75314,
