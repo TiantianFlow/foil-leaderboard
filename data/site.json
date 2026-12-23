@@ -5,7 +5,7 @@
   "url": "https://foil.tiantianflow.dev/leaderboard/",
   "lang": "zh-CN",
   "repo": "https://github.com/TiantianFlow/foil-leaderboard",
-  "defaultRelease": "v2.5",
+  "defaultRelease": "v2.6",
   "defaultBoard": "score",
   "featuredDuel": [
     "codex-deepseek-v4.1-flash-max",
