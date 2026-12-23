@@ -1,0 +1,28 @@
+{
+  "id": "v2.6-2026-12-23-codex-deepseek-v4.1-flash-max-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-deepseek-v4.1-flash-max",
+  "date": "2026-12-23",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 6484.7,
+  "cost": {
+    "basis": "metered",
+    "usd": 5.1273
+  },
+  "results": [
+    {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 197.0, "costUsd": 0.2419},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 899.9, "costUsd": 0.8635},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 153.3, "costUsd": 0.1092},
+    {"task": "Q10", "revision": 2, "rounds": ["fail", "regression", "regression"], "seconds": 1108.2, "costUsd": 0.8995},
+    {"task": "Q11", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2282.1, "costUsd": 1.7297},
+    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 361.4, "costUsd": 0.2712},
+    {"task": "Q13", "revision": 2, "rounds": ["pass"], "seconds": 303.0, "costUsd": 0.1832},
+    {"task": "Q14", "revision": 2, "rounds": ["regression", "fail", "fail"], "seconds": 913.1, "costUsd": 0.6741},
+    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 266.7, "costUsd": 0.155}
+  ]
+}
