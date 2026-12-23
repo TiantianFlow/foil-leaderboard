@@ -41,14 +41,15 @@ const css = readFileSync(join(root, 'src/site.css'), 'utf8'); const js = readFil
 const v = (text) => (bundle ? '' : `?v=${createHash('sha256').update(text).digest('hex').slice(0, 10)}`); const fonts = readFileSync(join(root, 'public/fonts/fonts.css'), 'utf8');
 const out = join(root, bundle ? 'dist-preview' : 'dist');
 const files = new Map();
-// PostHog 项目 token 是给浏览器的公开值。兑换完成前留空：页面仍带 snippet，但不 init、不发事件。
-// 不要把个人 API key 或兑换码写进这里。地区要 GeoIP，所以不用 cookieless_mode: "always"。
-const POSTHOG_PROJECT_TOKEN = '';
+// PostHog 项目 token 是给浏览器用的公开写入 key，可以放在静态页里。项目 id 给看板用，snippet 初始化不需要它。
+// 不要把个人 API key 或兑换码写进这里。US Cloud。地区要 GeoIP，所以不用 cookieless_mode: "always"。
+const POSTHOG_PROJECT_TOKEN = 'phc_BBjaw854gxkikZL67DmykrxmuVNMrnJy6gS3S8Cz4NCu';
+const POSTHOG_PROJECT_ID = '840501';
 const POSTHOG_API_HOST = 'https://us.i.posthog.com';
 const POSTHOG_LOADER = `!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);`;
 const observeSnippet = () => {
   const token = JSON.stringify(POSTHOG_PROJECT_TOKEN); const apiHost = JSON.stringify(POSTHOG_API_HOST);
-  return `<script>/* PostHog snippet: visitors, funnel, dwell, region. Missing token is a no-op. */${POSTHOG_LOADER}(function(){var token=${token};var apiHost=${apiHost};if(!token||token.indexOf("phc_")!==0)return;var host=location.hostname;if(host==="localhost"||host===["127","0","0","1"].join("."))return;posthog.init(token,{api_host:apiHost,defaults:"2026-08-30",capture_pageleave:true,disable_session_recording:true});})();</script>`;
+  return `<script>/* PostHog snippet: visitors, funnel, dwell, region. */${POSTHOG_LOADER}(function(){var token=${token};var apiHost=${apiHost};if(!token||token.indexOf("phc_")!==0)return;var host=location.hostname;if(host==="localhost"||host===["127","0","0","1"].join("."))return;posthog.init(token,{api_host:apiHost,defaults:"2026-08-30",capture_pageleave:true,disable_session_recording:true});})();</script>`;
 };
 const doc = (ctx, page, body, extra = '') => {
   const title = page.title ? `${page.title} · ${db.site.name}` : `${db.site.name}：${db.site.tagline}`; const abs = db.site.url && !bundle ? db.site.url.replace(/\/?$/, '/') : '';
