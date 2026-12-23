@@ -15,18 +15,18 @@
     "equivalentUsd": 50.4855
   },
   "results": [
-    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 1857.9},
-    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 1209.0},
-    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 1571.9},
-    {"task": "Q04", "revision": 1, "rounds": ["pass"], "seconds": 501.1},
-    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 396.7},
-    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 440.5},
-    {"task": "Q07", "revision": 1, "rounds": ["regression", "regression"], "seconds": 2402.3},
-    {"task": "Q08", "revision": 1, "rounds": ["pass"], "seconds": 673.3},
-    {"task": "Q09", "revision": 1, "rounds": ["pass"], "seconds": 447.9},
-    {"task": "Q10", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 2512.2},
-    {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 696.6},
-    {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 950.0},
-    {"task": "Q13", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 3858.7}
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 1857.9, "costUsd": 0.2535},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 1209.0, "costUsd": 1.2982},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 1571.9, "costUsd": 1.5616},
+    {"task": "Q04", "revision": 1, "rounds": ["pass"], "seconds": 501.1, "costUsd": 1.8352},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 396.7, "costUsd": 1.619},
+    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 440.5, "costUsd": 1.7115},
+    {"task": "Q07", "revision": 1, "rounds": ["regression", "regression"], "seconds": 2402.3, "costUsd": 8.0041},
+    {"task": "Q08", "revision": 1, "rounds": ["pass"], "seconds": 673.3, "costUsd": 2.8431},
+    {"task": "Q09", "revision": 1, "rounds": ["pass"], "seconds": 447.9, "costUsd": 1.8205},
+    {"task": "Q10", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 2512.2, "costUsd": 9.4017},
+    {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 696.6, "costUsd": 2.3286},
+    {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 950.0, "costUsd": 3.1308},
+    {"task": "Q13", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 3858.7, "costUsd": 14.6777}
   ]
 }

@@ -39,7 +39,7 @@
 - `network` 写考试时能不能联网：`open` 能，`cut` 断网，不知道写 `unknown`。没断网的场次查过记录、确认没上网，再加 `"audit": { "web": "none" }`；查到上过网就写 `used`；没查过不要写。
 - `rounds` 每轮一项：`pass` 修好了，`regression` 修好了但碰坏了别处，`fail` 没修好。
 - 分数不用写，构建时按等级和第几轮算。
-- 在订阅里跑的场次，`cost` 写 `{ "basis": "subscription" }`，不要写成 0 元。知道折算价可以加 `equivalentUsd`。
+- 在订阅里跑的场次，`cost` 写 `{ "basis": "subscription" }`，不要写成 0 元。按官网 API 价格折算，整场写 `equivalentUsd`，每题写 `costUsd`。费用榜按每题的 `costUsd` 加总，缺了就不排。
 - 单题用时或费用没记录，就把那一项留空，不要填 0。
 - 没考成的场次写 `"status": "void"`，页面上不显示。
 - 没考完也能先放：大版本的 `status` 留 `running`，考了几题就在 `results` 写几题。页面自动写明成绩截至哪天、谁还差哪几题，这些选手先不排名。
