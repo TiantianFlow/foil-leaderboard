@@ -1,0 +1,19 @@
+{
+  "id": "gold-miner-muse-ember-1.1-max-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-muse-ember-1.1-max",
+  "date": "2026-12-23",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "黄昏矿场",
+  "quote": "用一片黄昏沙漠余晖下的木台作舞台，戴黄色安全帽、长着棕色胡子的原创矿工守着 A 字架绞盘，橙衬衫配背带工装，抓到大金块时他会向后仰、用力咬牙、头盔灯发光、汗珠滑落，绳子绷紧、钩子压住金光闪闪的块体往回拉，拖出一条扬尘轨迹，钻石与金块都用几何刻面和星芒表现闪烁。"
+}

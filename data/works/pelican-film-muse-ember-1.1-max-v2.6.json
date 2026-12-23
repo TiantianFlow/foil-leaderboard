@@ -1,0 +1,17 @@
+{
+  "id": "pelican-film-muse-ember-1.1-max-v2.6",
+  "task": "V-02",
+  "release": "v2.6",
+  "revision": 2,
+  "network": "open",
+  "contestant": "codex-muse-ember-1.1-max",
+  "date": "2026-12-23",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "满载而归",
+  "spoiler": "鹈鹕骑车送鱼去海豹家，路过鱼摊时喉囊像吸尘器一样连吞三条鱼，最后整袋哗啦倒在海豹面前。"
+}
