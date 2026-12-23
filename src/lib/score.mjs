@@ -1,7 +1,8 @@
 // 所有名次都从 data/runs 现算，数据里不存总分。
-export const tierOf = (db, taskId) => db.by.tiers.get(db.by.tasks.get(taskId).tier);
+// 等级跟着大版本走：同一道题在不同大版本里可以是不同等级。
+export const tierOf = (db, releaseId, taskId) => db.by.releases.get(releaseId).tiers.get(taskId);
 export const pointsFor = (tier, rounds) => { const i = rounds.indexOf('pass'); return i < 0 ? 0 : tier.points[i]; };
-export const maxPoints = (db, tasks) => tasks.reduce((a, t) => a + Math.max(...tierOf(db, t).points), 0);
+export const maxPoints = (db, releaseId, tasks = db.by.releases.get(releaseId).tasks) => tasks.reduce((a, t) => a + Math.max(...tierOf(db, releaseId, t).points), 0);
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const mean = (a) => sum(a) / a.length;
 const sumOrNull = (a) => (a.length && a.every((x) => x != null) ? sum(a) : null);
@@ -27,7 +28,7 @@ export function attempts(db, { release, contestant, task }) {
     if (contestant && run.contestant !== contestant) continue;
     for (const x of run.results) {
       if (task && x.task !== task) continue;
-      const tier = tierOf(db, x.task);
+      const tier = tierOf(db, release, x.task);
       out.push({ ...x, run, contestant: run.contestant, tier, points: pointsFor(tier, x.rounds), pass: x.rounds.includes('pass') });
     }
   }
@@ -45,7 +46,7 @@ export function summary(db, releaseId, contestantId) {
     release, contestant: contestantId, runs, attempts: list, perTask, covered,
     full: covered.length === release.tasks.length,
     points: sum([...perTask.values()].map((x) => x.points)),
-    max: maxPoints(db, covered),
+    max: maxPoints(db, releaseId, covered),
     earned: sum(list.map((x) => x.points)),
     seconds: sumOrNull(runs.map((r) => r.seconds)),
     cost: sumOrNull(runs.map((r) => (r.cost.basis === 'metered' ? r.cost.usd : null))),
