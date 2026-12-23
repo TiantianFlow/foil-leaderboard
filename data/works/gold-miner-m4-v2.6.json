@@ -15,5 +15,7 @@
   ],
   "game": "game/index.html",
   "title": "黄昏纸艺",
-  "quote": "把矿坑画成一幅黄昏的纸艺剖面图，暖色的落日天空对冷暗的地层，让金块、钻石和矿工头灯成为画面里最亮的光。"
+  "quote": "把矿坑画成一幅黄昏的纸艺剖面图，暖色的落日天空对冷暗的地层，让金块、钻石和矿工头灯成为画面里最亮的光。",
+  "titleEn": "Dusk paper craft",
+  "quoteEn": "The pit is a dusk paper-craft cutaway: a warm sunset sky against cold dark strata, with nuggets, diamonds, and the miner’s headlamp as the brightest lights."
 }

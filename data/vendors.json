@@ -1,34 +1,42 @@
 [
   {
     "id": "OpenAI",
-    "color": "#1d6b57"
+    "color": "#1d6b57",
+    "nameEn": "OpenAI"
   },
   {
     "id": "Anthropic",
-    "color": "#c4633f"
+    "color": "#c4633f",
+    "nameEn": "Anthropic"
   },
   {
     "id": "月之暗面",
-    "color": "#3a4a9f"
+    "color": "#3a4a9f",
+    "nameEn": "Moonshot"
   },
   {
     "id": "智谱",
-    "color": "#2f62d9"
+    "color": "#2f62d9",
+    "nameEn": "Zhipu"
   },
   {
     "id": "MiniMax",
-    "color": "#c2316b"
+    "color": "#c2316b",
+    "nameEn": "MiniMax"
   },
   {
     "id": "DeepSeek",
-    "color": "#4660e0"
+    "color": "#4660e0",
+    "nameEn": "DeepSeek"
   },
   {
     "id": "Meta",
-    "color": "#1f7ae0"
+    "color": "#1f7ae0",
+    "nameEn": "Meta"
   },
   {
     "id": "xAI",
-    "color": "#4a4a4a"
+    "color": "#4a4a4a",
+    "nameEn": "xAI"
   }
 ]

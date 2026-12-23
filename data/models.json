@@ -73,7 +73,8 @@
     "id": "claude-opus",
     "name": "Claude Opus",
     "vendor": "Anthropic",
-    "note": "预演时没有记录具体版本号"
+    "note": "预演时没有记录具体版本号",
+    "noteEn": "The rehearsal did not record a specific version number."
   },
   {
     "id": "grok-4.7",

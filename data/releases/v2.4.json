@@ -6,11 +6,21 @@
   "network": "open",
   "opened": "2026-12-20",
   "tasks": {
-    "Q01": { "kind": "code" },
-    "Q04": { "kind": "code" },
-    "Q07": { "kind": "code" },
-    "Q10": { "kind": "code" },
-    "Q13": { "kind": "code" }
+    "Q01": {
+      "kind": "code"
+    },
+    "Q04": {
+      "kind": "code"
+    },
+    "Q07": {
+      "kind": "code"
+    },
+    "Q10": {
+      "kind": "code"
+    },
+    "Q13": {
+      "kind": "code"
+    }
   },
   "codebase": {
     "lines": 11510,
@@ -18,5 +28,8 @@
     "regressionTests": 114
   },
   "summary": "五个等级各出一道题，满分 10 分。三位选手考完了全卷，其他人来单挑。",
-  "notes": []
+  "notes": [],
+  "nameEn": "Exam v2.4",
+  "summaryEn": "One task from each of five tiers, 10 points possible. Three contestants finished the full paper; others sat single tasks.",
+  "notesEn": []
 }

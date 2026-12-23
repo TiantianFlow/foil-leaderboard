@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { load, validate, visible } from '../src/lib/data.mjs';
+import { load, localize, validate, visible } from '../src/lib/data.mjs';
+import { setLang } from '../src/lib/html.mjs';
 import { coverage, lamps } from '../src/components.mjs';
 import { pages, shell } from '../src/pages.mjs';
 import { attempts, maxPoints, metrics, pointsFor, rank, record, summary, runsOf, progress, tierOf, totals } from '../src/lib/score.mjs';
@@ -14,6 +15,33 @@ const db = load(root);
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≠ ${b}`);
 
 test('现有数据通过校验', () => assert.deepEqual(validate(db, root), []));
+
+test('缺英文的数据过不了校验', () => {
+  const copy = structuredClone({ ...db, by: undefined });
+  copy.by = Object.fromEntries(Object.entries(copy).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, new Map(v.map((x) => [x.id, x]))]));
+  copy.site = { ...copy.site, taglineEn: '' };
+  copy.works = copy.works.map((w, i) => (i ? w : { ...w, titleEn: '' }));
+  const errors = validate(copy, root);
+  assert.ok(errors.some((e) => e.includes('taglineEn')));
+  assert.ok(errors.some((e) => e.includes('titleEn')));
+});
+
+test('英文页沿用同一套分数和名次', () => {
+  setLang('en');
+  const en = localize(visible(db), 'en');
+  const zh = visible(db);
+  assert.equal(en.lang, 'en');
+  assert.equal(en.by.vendors.get('月之暗面').name, 'Moonshot');
+  assert.equal(en.by.vendors.get('智谱').name, 'Zhipu');
+  assert.equal(zh.by.vendors.get('月之暗面').id, '月之暗面');
+  for (const bank of zh.releases) {
+    for (const board of zh.boards) {
+      const a = rank(zh, bank.id, board); const b = rank(en, bank.id, board);
+      assert.deepEqual(a.ranked.map((x) => [x.id, x.rank, x.value]), b.ranked.map((x) => [x.id, x.rank, x.value]));
+    }
+  }
+  setLang('zh');
+});
 
 test('按第几轮修好给分', () => {
   const t = { points: [3, 2, 1] };
@@ -152,7 +180,7 @@ test('榜单写清考了几题，考过几遍才写取平均', () => {
 // 从文件读起，造一个等级分得不一样的 v9.0：原来的普通题并进困难，全部升到第 2 版，其余不动。
 function fromFiles(runs = [], edit = () => {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'site-')); cpSync(join(root, 'data'), join(tmp, 'data'), { recursive: true });
-  const next = JSON.parse(readFileSync(join(tmp, 'data/releases/v2.5.json'), 'utf8')); Object.assign(next, { release: 'v9.0', name: '题库 v9.0', status: 'running', tiers: { hard: { defects: [2, 9] } } });
+  const next = JSON.parse(readFileSync(join(tmp, 'data/releases/v2.5.json'), 'utf8')); Object.assign(next, { release: 'v9.0', name: '题库 v9.0', nameEn: 'Exam v9.0', status: 'running', tiers: { hard: { defects: [2, 9] } } });
   for (const [id, x] of Object.entries(next.tasks)) if (tierOf(db, 'v2.5', id)?.id === 'normal') Object.assign(x, { revision: 2, tier: 'hard' });
   edit(next); writeFileSync(join(tmp, 'data/releases/v9.0.json'), JSON.stringify(next));
   for (const r of runs) writeFileSync(join(tmp, `data/runs/${r.id}.json`), JSON.stringify(r));

@@ -2,17 +2,21 @@
   {
     "id": "codex",
     "name": "Codex",
-    "vendor": "OpenAI"
+    "vendor": "OpenAI",
+    "nameEn": "Codex"
   },
   {
     "id": "claude-code",
     "name": "Claude Code",
-    "vendor": "Anthropic"
+    "vendor": "Anthropic",
+    "nameEn": "Claude Code"
   },
   {
     "id": "claude-subagent",
     "name": "Claude 子代理",
     "vendor": "Anthropic",
-    "note": "只用于预演，没有独立考场"
+    "note": "只用于预演，没有独立考场",
+    "nameEn": "Claude subagent",
+    "noteEn": "Used only for rehearsals; there is no separate exam room."
   }
 ]

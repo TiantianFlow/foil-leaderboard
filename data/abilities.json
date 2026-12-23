@@ -21,13 +21,18 @@
         "subset": "agent_task_outcome",
         "category": "code",
         "column": "index_score",
-        "format": "index"
+        "format": "index",
+        "labelEn": "Task Outcome index, coding tasks only"
       },
       "scale": {
         "type": "linear",
         "zero": 800,
         "full": 1600
-      }
+      },
+      "nameEn": "Finishes the job",
+      "aboutEn": "Takes the work and gets it done to the user’s satisfaction.",
+      "examEn": "Score",
+      "whyEn": "Whether the bug is fixed matters most, so this share is the largest."
     },
     {
       "id": "listen",
@@ -41,13 +46,18 @@
         "subset": "agent_steerability",
         "category": "overall",
         "column": "score",
-        "format": "signed"
+        "format": "signed",
+        "labelEn": "Steerability score, all tasks"
       },
       "scale": {
         "type": "linear",
         "zero": -0.25,
         "full": 0.25
-      }
+      },
+      "nameEn": "Gets it first time",
+      "aboutEn": "Understands after one telling, without being chased to correct it.",
+      "examEn": "Rounds to a fix",
+      "whyEn": "This matches scoring by the round that fixed the task."
     },
     {
       "id": "hands",
@@ -61,13 +71,18 @@
         "subset": "agent_tool_efficiency",
         "category": "code",
         "column": "index_score",
-        "format": "index"
+        "format": "index",
+        "labelEn": "Tool Use index, coding tasks only"
       },
       "scale": {
         "type": "linear",
         "zero": 900,
         "full": 1300
-      }
+      },
+      "nameEn": "Sure hands",
+      "aboutEn": "Reads files, edits files, and runs commands with fewer mistakes, and does not keep flipping the same page.",
+      "examEn": "The patching process",
+      "whyEn": "We do not score this on its own, but fixing legacy code depends on it."
     },
     {
       "id": "thrift",
@@ -81,13 +96,18 @@
         "subset": "agent",
         "category": "overall",
         "column": "cost_per_task_p50",
-        "format": "usd"
+        "format": "usd",
+        "labelEn": "Median cost per task (USD)"
       },
       "scale": {
         "type": "log",
         "zero": 20,
         "full": 0.02
-      }
+      },
+      "nameEn": "Watches the cost",
+      "aboutEn": "Spends less money to finish a job.",
+      "examEn": "Clear cost",
+      "whyEn": "Saving money is a plus, but it cannot outweigh a good fix."
     },
     {
       "id": "brief",
@@ -101,13 +121,18 @@
         "subset": "agent",
         "category": "overall",
         "column": "output_tokens_per_task_p50",
-        "format": "count"
+        "format": "count",
+        "labelEn": "Median output tokens per task"
       },
       "scale": {
         "type": "log",
         "zero": 400000,
         "full": 4000
-      }
+      },
+      "nameEn": "Keeps it short",
+      "aboutEn": "Writes fewer words to finish a job.",
+      "examEn": "Clear time, only as a stand-in",
+      "whyEn": "Arena does not publish time. Shorter output is usually faster, so this stands in."
     }
   ],
   "match": {
@@ -131,18 +156,21 @@
     },
     "codex-minimax-m4-default": {
       "arena": "MiniMax-M4",
-      "note": "Arena 没写它的思考强度，按默认档对上"
+      "note": "Arena 没写它的思考强度，按默认档对上",
+      "noteEn": "Arena did not list its effort; matched as the default tier."
     },
     "codex-minimax-m4-max": {
       "arena": "MiniMax-M4",
-      "note": "Arena 没写它的思考强度，按默认档对上"
+      "note": "Arena 没写它的思考强度，按默认档对上",
+      "noteEn": "Arena did not list its effort; matched as the default tier."
     },
     "codex-grok-4.7-xhigh": {
       "arena": "Grok 4.7 (xHigh)"
     },
     "codex-deepseek-v4.1-flash-max": {
       "arena": "DeepSeek-V4.1-Flash-20261214 (Max)",
-      "note": "Arena 按发布日期分了几版，我们考的和这里用的都是 12 月 14 日版"
+      "note": "Arena 按发布日期分了几版，我们考的和这里用的都是 12 月 14 日版",
+      "noteEn": "Arena split versions by release date. Both the sitting and this reading use the 14 December build."
     },
     "codex-claude-opus-5.5-high": {
       "arena": "Claude Opus 5.5 (High)"
@@ -166,5 +194,19 @@
     "claude-subagent-claude-opus-max": "预演时没记具体版本，对不上号",
     "claude-subagent-claude-opus-default": "预演时没记具体版本，对不上号",
     "codex-glm-5.4-max": "Arena 上没有 GLM 5.4 的 max 档"
+  },
+  "nameEn": "Combat power",
+  "missingEn": {
+    "codex-gpt-6.3-astra-low": "Arena has no low-effort reading for it",
+    "claude-code-claude-opus-5.5-medium": "Arena has no medium-effort reading for it",
+    "codex-claude-haiku-5.5-max": "Arena has no max-effort reading for it",
+    "codex-glm-5.4-default": "Arena has no default-effort reading for it",
+    "codex-deepseek-v4.1-flash-default": "Arena has no default-effort reading for it",
+    "codex-claude-sonnet-5.6-max": "Arena does not list this model yet",
+    "claude-code-claude-sonnet-5.6-max": "Arena does not list this model yet",
+    "claude-code-claude-opus-5.6-max": "Arena does not list this model yet",
+    "claude-subagent-claude-opus-max": "The rehearsal did not record a specific version, so it cannot be matched",
+    "claude-subagent-claude-opus-default": "The rehearsal did not record a specific version, so it cannot be matched",
+    "codex-glm-5.4-max": "Arena has no max-effort reading for GLM 5.4"
   }
 }

@@ -7,21 +7,27 @@
     "shots": [
       {
         "id": "title",
-        "name": "标题页"
+        "name": "标题页",
+        "nameEn": "Title screen"
       },
       {
         "id": "grab",
-        "name": "抓大金块"
+        "name": "抓大金块",
+        "nameEn": "Grabbing a big nugget"
       },
       {
         "id": "win",
-        "name": "过关"
+        "name": "过关",
+        "nameEn": "Clear"
       },
       {
         "id": "fail",
-        "name": "失败"
+        "name": "失败",
+        "nameEn": "Fail"
       }
-    ]
+    ],
+    "nameEn": "Gold miner",
+    "briefEn": "Write a playable gold miner in code: the hook swings, grabs, and pulls slower when heavier. Reach the target amount within 60 seconds."
   },
   {
     "id": "V-02",
@@ -31,12 +37,16 @@
     "shots": [
       {
         "id": "frame45",
-        "name": "第 1.5 秒"
+        "name": "第 1.5 秒",
+        "nameEn": "At 1.5 seconds"
       },
       {
         "id": "poster",
-        "name": "自选封面"
+        "name": "自选封面",
+        "nameEn": "Chosen poster"
       }
-    ]
+    ],
+    "nameEn": "Pelican film",
+    "briefEn": "A 10-second silent animation. The first 3 seconds must show a pelican pedalling a bicycle. After that, the model chooses the story and the joke."
   }
 ]

@@ -1,6 +1,7 @@
 // 读取 data/ 并校验。任何引用对不上、分数算不通的地方都会让构建失败。
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { missingStrings, needEn, needEnList } from './i18n.mjs';
 
 const OUTCOMES = ['pass', 'regression', 'fail'];
 const read = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch (e) { throw new Error(`${p} 不是合法 JSON：${e.message}`); } };
@@ -155,5 +156,74 @@ export function validate(db, root) {
   if (!db.runs.some((r) => r.release === db.site.defaultRelease && r.status === 'valid' && r.results.length)) bad('site.json defaultRelease', `${db.site.defaultRelease} 还没有自己的成绩，不能当默认大版本`);
   ref('site.json defaultBoard', 'boards', db.site.defaultBoard);
   (db.site.featuredDuel ?? []).forEach((c) => ref('site.json featuredDuel', 'contestants', c));
+  errors.push(...missingStrings());
+  errors.push(...needEn('site.json', db.site, ['tagline', 'description']));
+  for (const b of db.boards) {
+    errors.push(...needEn(`boards ${b.id}`, b, ['name', 'title', 'explain', 'unit']));
+    if (b.records) errors.push(...needEn(`boards ${b.id} records`, b.records, ['title']));
+  }
+  for (const t of db.tiers) errors.push(...needEn(`tiers ${t.id}`, t, ['name', 'blurb']));
+  for (const e of db.efforts) errors.push(...needEn(`efforts ${e.id}`, e, ['name', 'note']));
+  for (const h of db.harnesses) errors.push(...needEn(`harnesses ${h.id}`, h, ['name', 'note']));
+  for (const v of db.vendors) if (!v.nameEn) bad(`vendors ${v.id}`, '缺 nameEn');
+  for (const m of db.models) errors.push(...needEn(`models ${m.id}`, m, ['note']));
+  for (const k of db.kinds) errors.push(...needEn(`kinds ${k.id}`, k, ['name']));
+  for (const c of db.challenges) {
+    errors.push(...needEn(`challenges ${c.id}`, c, ['name', 'brief']));
+    for (const s of c.shots ?? []) errors.push(...needEn(`challenges ${c.id} ${s.id}`, s, ['name']));
+  }
+  for (const b of db.releases) {
+    const w = `releases/${b._file}`;
+    errors.push(...needEn(w, b, ['name', 'summary']));
+    errors.push(...needEnList(w, b.notes, b.notesEn, 'notes'));
+    for (const [id, own] of Object.entries(b.own ?? {})) if (own.blurb) errors.push(...needEn(`${w} tiers ${id}`, own, ['blurb']));
+  }
+  for (const x of db.works) errors.push(...needEn(`works/${x._file}`, x, ['title', 'quote', 'spoiler']));
+  for (const r of db.runs) errors.push(...needEn(`runs/${r._file}`, r, ['note']));
+  errors.push(...needEn('abilities.json', db.abilities, ['name']));
+  for (const x of db.abilities.items) {
+    errors.push(...needEn(`abilities.json ${x.id}`, x, ['name', 'about', 'exam', 'why']));
+    errors.push(...needEn(`abilities.json ${x.id} metric`, x.metric, ['label']));
+  }
+  for (const [id, x] of Object.entries(db.abilities.match)) errors.push(...needEn(`abilities.json match ${id}`, x, ['note']));
+  for (const [id, reason] of Object.entries(db.abilities.missing)) if (!db.abilities.missingEn?.[id]) bad('abilities.json', `${id} 缺 missingEn`);
   return errors;
+}
+
+const take = (obj, fields, lang) => {
+  if (!obj || lang !== 'en') return obj;
+  const out = { ...obj };
+  for (const f of fields) if (obj[`${f}En`] != null && obj[`${f}En`] !== '') out[f] = obj[`${f}En`];
+  return out;
+};
+
+// 英文页用同一套字段名读已经备好的英文。中文页原样返回。
+export function localize(db, lang) {
+  if (lang !== 'en') return { ...db, lang: 'zh' };
+  const tiers = db.tiers.map((t) => take(t, ['name', 'blurb'], lang));
+  const efforts = db.efforts.map((t) => take(t, ['name', 'note'], lang));
+  const harnesses = db.harnesses.map((t) => take(t, ['name', 'note'], lang));
+  const vendors = db.vendors.map((t) => ({ ...t, name: t.nameEn }));
+  const models = db.models.map((t) => take(t, ['note'], lang));
+  const kinds = db.kinds.map((t) => take(t, ['name'], lang));
+  const challenges = db.challenges.map((c) => ({ ...take(c, ['name', 'brief'], lang), shots: c.shots.map((s) => take(s, ['name'], lang)) }));
+  const boards = db.boards.map((b) => ({ ...take(b, ['name', 'title', 'explain', 'unit'], lang), records: b.records ? take(b.records, ['title'], lang) : b.records }));
+  const releases = db.releases.map((r) => {
+    const next = take(r, ['name', 'summary'], lang);
+    next.notes = r.notesEn ?? r.notes;
+    next.levels = r.levels.map((t) => take(t, ['name', 'blurb'], lang));
+    next.tiers = new Map([...r.tiers].map(([id, t]) => [id, take(t, ['name', 'blurb'], lang)]));
+    return next;
+  });
+  const works = db.works.map((w) => take(w, ['title', 'quote', 'spoiler'], lang));
+  const runs = db.runs.map((r) => take(r, ['note'], lang));
+  const abilities = take(db.abilities, ['name'], lang);
+  abilities.items = db.abilities.items.map((x) => ({ ...take(x, ['name', 'about', 'exam', 'why'], lang), metric: take(x.metric, ['label'], lang) }));
+  abilities.match = Object.fromEntries(Object.entries(db.abilities.match).map(([id, x]) => [id, take(x, ['note'], lang)]));
+  abilities.missing = { ...db.abilities.missing, ...db.abilities.missingEn };
+  const site = take(db.site, ['tagline', 'description'], lang);
+  const out = { ...db, lang: 'en', site, tiers, efforts, harnesses, vendors, models, kinds, challenges, boards, releases, works, runs, abilities, contestants: db.contestants, tasks: db.tasks };
+  out.by = {};
+  for (const k of Object.keys(out)) if (Array.isArray(out[k])) out.by[k] = new Map(out[k].map((x) => [x.id, x]));
+  return out;
 }
