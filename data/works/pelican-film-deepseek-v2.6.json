@@ -1,0 +1,17 @@
+{
+  "id": "pelican-film-deepseek-v2.6",
+  "task": "V-02",
+  "release": "v2.6",
+  "revision": 2,
+  "network": "open",
+  "contestant": "codex-deepseek-v4.1-flash-max",
+  "date": "2026-12-23",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "河豚备胎",
+  "spoiler": "鹈鹕把河豚当乘客驮在喉囊里，爆胎后河豚鼓成一圈，正好成了带刺的备用轮胎。"
+}
