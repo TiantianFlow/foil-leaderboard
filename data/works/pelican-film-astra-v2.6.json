@@ -1,0 +1,17 @@
+{
+  "id": "pelican-film-astra-v2.6",
+  "task": "V-02",
+  "release": "v2.6",
+  "revision": 2,
+  "network": "open",
+  "contestant": "codex-gpt-6.3-astra-max",
+  "date": "2026-12-23",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "蜗牛等车",
+  "spoiler": "鹈鹕拼命骑车把蜗牛送到花边，蜗牛走两步就举起小旗叫下一辆车。"
+}
