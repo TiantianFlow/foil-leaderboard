@@ -9,10 +9,10 @@
   "date": "2026-12-24",
   "status": "valid",
   "harnessVersion": "0.177.4",
-  "seconds": 16588.3,
+  "seconds": 25059.5,
   "cost": {
     "basis": "metered",
-    "usd": 2.6209
+    "usd": 4.0415
   },
   "results": [
     {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 681.2, "costUsd": 0.069088},
@@ -22,10 +22,13 @@
     {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 476.0, "costUsd": 0.048317},
     {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 681.4, "costUsd": 0.069964},
     {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 1081.8, "costUsd": 0.117219},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 3484.0, "costUsd": 0.876394},
     {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 668.9, "costUsd": 0.067095},
+    {"task": "Q10", "revision": 2, "rounds": ["regression", "regression", "regression"], "seconds": 2884.2, "costUsd": 0.335686},
     {"task": "Q11", "revision": 2, "rounds": ["fail", "pass"], "seconds": 2214.8, "costUsd": 0.21368},
-    {"task": "Q12", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2120.5, "costUsd": 0.230114},
+    {"task": "Q12", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2120.5, "costUsd": 0.230113},
     {"task": "Q13", "revision": 2, "rounds": ["fail", "pass"], "seconds": 3078.0, "costUsd": 1.130723},
+    {"task": "Q14", "revision": 2, "rounds": ["regression", "pass"], "seconds": 2103.0, "costUsd": 0.208561},
     {"task": "Q15", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 3325.0, "costUsd": 0.335975}
   ]
 }
