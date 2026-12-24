@@ -6,13 +6,13 @@
     "web": "none"
   },
   "contestant": "codex-claude-sonnet-5.6-max",
-  "date": "2026-12-22",
+  "date": "2026-12-24",
   "status": "valid",
   "harnessVersion": "0.177.4",
-  "seconds": 17518.1,
+  "seconds": 19027.9,
   "cost": {
     "basis": "subscription",
-    "equivalentUsd": 50.4855
+    "equivalentUsd": 55.7972
   },
   "results": [
     {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 1857.9, "costUsd": 0.2535},
@@ -27,6 +27,8 @@
     {"task": "Q10", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 2512.2, "costUsd": 9.4017},
     {"task": "Q11", "revision": 1, "rounds": ["pass"], "seconds": 696.6, "costUsd": 2.3286},
     {"task": "Q12", "revision": 1, "rounds": ["pass"], "seconds": 950.0, "costUsd": 3.1308},
-    {"task": "Q13", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 3858.7, "costUsd": 14.6777}
+    {"task": "Q13", "revision": 1, "rounds": ["regression", "regression", "regression"], "seconds": 3858.7, "costUsd": 14.6777},
+    {"task": "Q14", "revision": 1, "rounds": ["pass"], "seconds": 796.1, "costUsd": 2.8303},
+    {"task": "Q15", "revision": 1, "rounds": ["pass"], "seconds": 713.7, "costUsd": 2.4814}
   ]
 }

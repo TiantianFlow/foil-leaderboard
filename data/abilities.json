@@ -165,6 +165,8 @@
     "claude-code-claude-opus-5.6-max": "Arena 上还没有这个模型",
     "claude-subagent-claude-opus-max": "预演时没记具体版本，对不上号",
     "claude-subagent-claude-opus-default": "预演时没记具体版本，对不上号",
-    "codex-glm-5.4-max": "Arena 上没有 GLM 5.4 的 max 档"
+    "codex-glm-5.4-max": "Arena 上没有 GLM 5.4 的 max 档",
+    "codex-kimi-k2.8-preview-max": "Arena 上还没有这个模型",
+    "codex-glm-5.3-flash-max": "Arena 上没有 GLM 5.3 Flash 的 max 档"
   }
 }
