@@ -74,7 +74,7 @@
     const box = $('[data-compare]', root); if (!box) return;
     const db = JSON.parse($('script', box).textContent); const ui = db.ui; const sel = { a: $('#cmp-a', box), b: $('#cmp-b', box) }; const views = $('[data-views]', box); const p = params(); let ch; let view;
     const item = (id) => db.items.find((i) => i.id === id); const opts = (c) => [...c.shots.map((s) => [s.id, s.name]), c.kind === 'game' ? ['play', ui.play] : ['film', ui.playFilm]];
-    const fill = () => {
+    const draw = () => {
       for (const k of ['a', 'b']) {
         const it = item(sel[k].value); const slot = $(`[data-slot=${k}]`, box); const cap = $(`[data-cap=${k}]`, box); if (!it) continue; const first = it.shots[ch.shots[0].id] ?? Object.values(it.shots)[0];
         if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: ui.playNow })); b.dataset.game = it.game; b.dataset.title = it.title; slot.replaceChildren(b); }
@@ -91,9 +91,9 @@
       for (const k of ['a', 'b']) sel[k].replaceChildren(...list.map((i) => el('option', { value: i.id, textContent: `${i.title}${ui.lang === 'en' ? ' (' : '（'}${i.by}${list.some((o) => o.revision !== list[0].revision) ? fill(ui.optionRev, { n: i.revision }) : ''}${ui.lang === 'en' ? ')' : '）'}` })));
       sel.a.value = a && list.some((i) => i.id === a) ? a : list[0].id; sel.b.value = b && list.some((i) => i.id === b) ? b : (list.find((i) => i.id !== sel.a.value && i.revision === item(sel.a.value).revision) ?? list.find((i) => i.id !== sel.a.value) ?? list[0]).id;
       const o = opts(ch); view = o.some(([x]) => x === v) ? v : ch.kind === 'game' ? o[1][0] : o[0][0];
-      views.replaceChildren(...o.map(([x, t]) => { const btn = el('button', { type: 'button', textContent: t }); btn.dataset.v = x; btn.onclick = () => { view = x; fill(); }; return btn; })); fill();
+      views.replaceChildren(...o.map(([x, t]) => { const btn = el('button', { type: 'button', textContent: t }); btn.dataset.v = x; btn.onclick = () => { view = x; draw(); }; return btn; })); draw();
     };
-    sel.a.onchange = fill; sel.b.onchange = fill; $$('[data-ch]', box).forEach((b) => { b.onclick = () => open(b.dataset.ch); });
+    sel.a.onchange = draw; sel.b.onchange = draw; $$('[data-ch]', box).forEach((b) => { b.onclick = () => open(b.dataset.ch); });
     open(item(p.get('a'))?.challenge ?? db.challenges[0].id, p.get('a'), p.get('b'), p.get('view'));
   }
 

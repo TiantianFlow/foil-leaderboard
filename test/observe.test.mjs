@@ -40,6 +40,16 @@ test('中文首页有语言切换，英文首页在 /en/，导航留在当前语
   assert.match(en, /Moonshot|Zhipu|Contestants/);
 });
 
+test('对比页切换画面时，模板 fill 不被局部函数遮住', () => {
+  const js = readFileSync(join(root, 'src/site.js'), 'utf8');
+  const compare = js.slice(js.indexOf('function compare'), js.indexOf('const init'));
+  assert.match(compare, /fill\(ui\.optionRev/);
+  assert.match(compare, /fill\(ui\.mixedRev/);
+  assert.doesNotMatch(compare, /const fill = /);
+  assert.match(compare, /sel\.a\.onchange = draw/);
+  assert.match(compare, /sel\.b\.onchange = draw/);
+});
+
 test('Pages 根 404 换成对应语言的文档，游戏标题不拆成单字', () => {
   execFileSync(process.execPath, ['build.mjs'], { cwd: root, stdio: 'pipe' });
   const wrap = readFileSync(join(root, 'dist/404.html'), 'utf8');
