@@ -193,7 +193,9 @@
     "claude-code-claude-opus-5.6-max": "Arena 上还没有这个模型",
     "claude-subagent-claude-opus-max": "预演时没记具体版本，对不上号",
     "claude-subagent-claude-opus-default": "预演时没记具体版本，对不上号",
-    "codex-glm-5.4-max": "Arena 上没有 GLM 5.4 的 max 档"
+    "codex-glm-5.4-max": "Arena 上没有 GLM 5.4 的 max 档",
+    "codex-kimi-k2.8-preview-max": "Arena 上还没有这个模型",
+    "codex-glm-5.3-flash-max": "Arena 上没有 GLM 5.3 Flash 的 max 档"
   },
   "nameEn": "Combat power",
   "missingEn": {
@@ -207,6 +209,8 @@
     "claude-code-claude-opus-5.6-max": "Arena does not list this model yet",
     "claude-subagent-claude-opus-max": "The rehearsal did not record a specific version, so it cannot be matched",
     "claude-subagent-claude-opus-default": "The rehearsal did not record a specific version, so it cannot be matched",
-    "codex-glm-5.4-max": "Arena has no max-effort reading for GLM 5.4"
+    "codex-glm-5.4-max": "Arena has no max-effort reading for GLM 5.4",
+    "codex-kimi-k2.8-preview-max": "Arena does not list this model yet",
+    "codex-glm-5.3-flash-max": "Arena has no max-effort reading for GLM 5.3 Flash"
   }
 }

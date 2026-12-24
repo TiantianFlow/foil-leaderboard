@@ -1,0 +1,28 @@
+{
+  "id": "v2.6-2026-12-24-codex-glm-5.3-flash-max-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-glm-5.3-flash-max",
+  "date": "2026-12-24",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 8590.2,
+  "cost": {
+    "basis": "metered",
+    "usd": 1.6395
+  },
+  "results": [
+    {"task": "Q07", "revision": 2, "rounds": ["fail"], "seconds": 414.4, "costUsd": 0.0738},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1561.8, "costUsd": 0.3026},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 133.7, "costUsd": 0.0263},
+    {"task": "Q10", "revision": 2, "rounds": ["fail", "fail", "regression"], "seconds": 1576.0, "costUsd": 0.3052},
+    {"task": "Q11", "revision": 2, "rounds": ["pass"], "seconds": 126.0, "costUsd": 0.0208},
+    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 330.4, "costUsd": 0.0442},
+    {"task": "Q13", "revision": 2, "rounds": ["fail", "fail", "regression"], "seconds": 1531.8, "costUsd": 0.37},
+    {"task": "Q14", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1687.2, "costUsd": 0.2787},
+    {"task": "Q15", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1228.9, "costUsd": 0.2179}
+  ]
+}

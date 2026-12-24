@@ -142,5 +142,17 @@
     "harness": "codex",
     "model": "glm-5.4",
     "effort": "max"
+  },
+  {
+    "id": "codex-kimi-k2.8-preview-max",
+    "harness": "codex",
+    "model": "kimi-k2.8-preview",
+    "effort": "max"
+  },
+  {
+    "id": "codex-glm-5.3-flash-max",
+    "harness": "codex",
+    "model": "glm-5.3-flash",
+    "effort": "max"
   }
 ]

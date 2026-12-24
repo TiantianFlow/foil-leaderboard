@@ -50,8 +50,18 @@
     "vendor": "月之暗面"
   },
   {
+    "id": "kimi-k2.8-preview",
+    "name": "Kimi K2.8 Preview",
+    "vendor": "月之暗面"
+  },
+  {
     "id": "glm-5.4",
     "name": "GLM 5.4",
+    "vendor": "智谱"
+  },
+  {
+    "id": "glm-5.3-flash",
+    "name": "GLM-5.3 Flash",
     "vendor": "智谱"
   },
   {
