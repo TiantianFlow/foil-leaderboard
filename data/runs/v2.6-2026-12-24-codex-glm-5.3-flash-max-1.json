@@ -9,18 +9,24 @@
   "date": "2026-12-24",
   "status": "valid",
   "harnessVersion": "0.177.4",
-  "seconds": 8590.2,
+  "seconds": 9738.4,
   "cost": {
     "basis": "metered",
-    "usd": 1.6395
+    "usd": 1.9517
   },
   "results": [
-    {"task": "Q07", "revision": 2, "rounds": ["fail"], "seconds": 414.4, "costUsd": 0.0738},
-    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1561.8, "costUsd": 0.3026},
-    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 133.7, "costUsd": 0.0263},
-    {"task": "Q10", "revision": 2, "rounds": ["fail", "fail", "regression"], "seconds": 1576.0, "costUsd": 0.3052},
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 120.0, "costUsd": 0.0157},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 63.8, "costUsd": 0.0124},
+    {"task": "Q03", "revision": 1, "rounds": ["fail"], "seconds": 67.7, "costUsd": 0.0106},
+    {"task": "Q04", "revision": 1, "rounds": ["regression"], "seconds": 312.6, "costUsd": 0.0424},
+    {"task": "Q05", "revision": 1, "rounds": ["fail"], "seconds": 106.5, "costUsd": 0.0202},
+    {"task": "Q06", "revision": 1, "rounds": ["pass"], "seconds": 179.2, "costUsd": 0.0249},
+    {"task": "Q07", "revision": 2, "rounds": ["fail"], "seconds": 331.1, "costUsd": 0.0632},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1816.4, "costUsd": 0.4572},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 109.1, "costUsd": 0.0206},
+    {"task": "Q10", "revision": 2, "rounds": ["fail", "regression", "regression"], "seconds": 1814.5, "costUsd": 0.356},
     {"task": "Q11", "revision": 2, "rounds": ["pass"], "seconds": 126.0, "costUsd": 0.0208},
-    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 330.4, "costUsd": 0.0442},
+    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 243.6, "costUsd": 0.0411},
     {"task": "Q13", "revision": 2, "rounds": ["fail", "fail", "regression"], "seconds": 1531.8, "costUsd": 0.37},
     {"task": "Q14", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1687.2, "costUsd": 0.2787},
     {"task": "Q15", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1228.9, "costUsd": 0.2179}
