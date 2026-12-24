@@ -4,8 +4,19 @@
   <meta charset="utf-8">
   <title>Foil Bench 排行榜</title>
   <link rel="canonical" href="https://foil.tiantianflow.dev/leaderboard/">
-  <script>location.replace('./leaderboard/' + location.search + location.hash)</script>
+  <link rel="alternate" hreflang="zh-CN" href="https://foil.tiantianflow.dev/leaderboard/">
+  <link rel="alternate" hreflang="en" href="https://foil.tiantianflow.dev/leaderboard/en/">
+  <script>
+    const q = new URLSearchParams(location.search);
+    const en = q.get('lang') === 'en' || location.hash === '#en' || location.hash.startsWith('#en-');
+    q.delete('lang');
+    const search = String(q) ? `?${q}` : '';
+    location.replace('./leaderboard/' + (en ? 'en/' : '') + search + location.hash);
+  </script>
   <noscript><meta http-equiv="refresh" content="0;url=./leaderboard/"></noscript>
 </head>
-<body><a href="./leaderboard/">打开 Foil Bench 排行榜</a></body>
+<body>
+  <p><a href="./leaderboard/">打开 Foil Bench 排行榜</a></p>
+  <p><a href="./leaderboard/en/" lang="en">Open the Foil Bench leaderboard</a></p>
+</body>
 </html>

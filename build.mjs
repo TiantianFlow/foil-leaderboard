@@ -5,8 +5,9 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { createHash } from 'node:crypto';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { load, validate, visible } from './src/lib/data.mjs';
-import { html, raw } from './src/lib/html.mjs';
+import { load, localize, validate, visible } from './src/lib/data.mjs';
+import { html, raw, setLang } from './src/lib/html.mjs';
+import { htmlLang, LANGS, prefixOf, t } from './src/lib/i18n.mjs';
 import { pages, shell } from './src/pages.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -16,21 +17,28 @@ const fail = (list) => { console.error(`构建停止，有 ${list.length} 个问
 const data = load(root);
 const errors = validate(data, root);
 if (errors.length) fail(errors);
-const db = visible(data);
+const baseDb = visible(data);
 
-const all = pages(db); const routes = new Set(all.map((p) => p.route)); const broken = [];
 const slug = (route) => (route === 'index.html' ? 'home' : route.replace(/\.html$/, '').replace(/[^a-zA-Z0-9]+/g, '-'));
-function context(from) {
-  const up = '../'.repeat(from.split('/').length - 1);
+const broken = [];
+function context(from, lang, routes) {
+  const file = `${prefixOf(lang)}${from}`;
+  const up = '../'.repeat(file.split('/').length - 1);
   return {
     url(route, query, hash) {
-      if (!routes.has(route)) broken.push(`${from} 链到不存在的页面 ${route}`);
-      if (bundle) return `#${slug(route)}`;
+      if (!routes.has(route)) broken.push(`${file} 链到不存在的页面 ${route}`);
+      if (bundle) return `#${lang === 'en' ? 'en-' : ''}${slug(route)}`;
       const rel = posix.relative(posix.dirname(from), route) || route;
       return rel + (query ? `?${new URLSearchParams(query)}` : '') + (hash ? `#${hash}` : '');
     },
+    langUrl(next) {
+      const dest = `${prefixOf(next)}${from === 'index.html' ? 'index.html' : from}`;
+      if (bundle) return `#${next === 'en' ? 'en-' : ''}${slug(from)}`;
+      const rel = posix.relative(posix.dirname(file), dest) || dest;
+      return rel;
+    },
     asset(path) {
-      if (!existsSync(join(root, 'public', path))) broken.push(`${from} 用到不存在的文件 public/${path}`);
+      if (!existsSync(join(root, 'public', path))) broken.push(`${file} 用到不存在的文件 public/${path}`);
       return `${bundle ? '' : up}assets/${path}`;
     },
   };
@@ -51,25 +59,43 @@ const observeSnippet = () => {
   const token = JSON.stringify(POSTHOG_PROJECT_TOKEN); const apiHost = JSON.stringify(POSTHOG_API_HOST);
   return `<script>/* PostHog snippet: visitors, funnel, dwell, region. */${POSTHOG_LOADER}(function(){var token=${token};var apiHost=${apiHost};if(!token||token.indexOf("phc_")!==0)return;var host=location.hostname;if(host==="localhost"||host===["127","0","0","1"].join("."))return;posthog.init(token,{api_host:apiHost,defaults:"2026-08-30",capture_pageleave:true,disable_session_recording:true});})();</script>`;
 };
-const doc = (ctx, page, body, extra = '') => {
-  const title = page.title ? `${page.title} · ${db.site.name}` : `${db.site.name}：${db.site.tagline}`; const abs = db.site.url && !bundle ? db.site.url.replace(/\/?$/, '/') : '';
-  const up = bundle ? '' : '../'.repeat(page.route.split('/').length - 1);
-  return `<!DOCTYPE html>\n${html`<html lang="${db.site.lang}"><head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${page.description}">${bundle ? html`<meta name="claude:search" content="Foil Bench 排行榜网站的预览。AI 编程模型修老代码的考试成绩：题库机制、总分、通关时间、通关费用榜单，选手身份卡，两两对阵，以及可以玩的黄金矿工小游戏和鹈鹕短片。击剑主题，红白黑配色。">` : ''}
-<meta property="og:title" content="${title}"><meta property="og:description" content="${page.description}"><meta property="og:type" content="website">${abs && page.route !== '404.html' ? html`<link rel="canonical" href="${abs}${page.route === 'index.html' ? '' : page.route}"><meta property="og:url" content="${abs}${page.route}"><meta property="og:image" content="${abs}assets/og.png"><meta name="twitter:card" content="summary_large_image">` : ''}
-${page.route === '404.html' && !bundle ? raw(`<script>/* 404 会出现在任意深度的地址上，先把相对路径定到站点根目录。github.io 的项目站根目录是第一段路径 */{const m=location.pathname.match(/^\\/[^/]+\\//);document.write('<base href="'+(m&&/(github\\.io|localhost|127\\.0\\.0\\.1)$/.test(location.hostname)?m[0]:'/')+'">')}</script>`) : ''}
+const doc = (db, ctx, page, body, extra = '') => {
+  const lang = db.lang === 'en' ? 'en' : 'zh';
+  const title = page.title ? `${page.title} · ${db.site.name}` : `${db.site.name}${lang === 'en' ? ': ' : '：'}${db.site.tagline}`; const abs = db.site.url && !bundle ? db.site.url.replace(/\/?$/, '/') : '';
+  const file = `${prefixOf(lang)}${page.route}`;
+  const up = bundle ? '' : '../'.repeat(file.split('/').length - 1);
+  const canon = `${abs}${prefixOf(lang)}${page.route === 'index.html' ? '' : page.route}`;
+  return `<!DOCTYPE html>\n${html`<html lang="${htmlLang(lang)}"><head><meta charset="utf-8"><title>${title}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${page.description}">${bundle ? html`<meta name="claude:search" content="${t(lang, 'bundleSearch')}">` : ''}
+<meta property="og:title" content="${title}"><meta property="og:description" content="${page.description}"><meta property="og:type" content="website">${abs && page.route !== '404.html' ? html`<link rel="canonical" href="${canon}"><link rel="alternate" hreflang="zh-CN" href="${abs}${page.route === 'index.html' ? '' : page.route}"><link rel="alternate" hreflang="en" href="${abs}en/${page.route === 'index.html' ? '' : page.route}"><meta property="og:url" content="${canon}"><meta property="og:image" content="${abs}assets/og.png"><meta name="twitter:card" content="summary_large_image">` : ''}
+${page.route === '404.html' && !bundle ? raw(`<script>/* 404 会出现在任意深度的地址上，先把相对路径定到站点根目录。github.io 的项目站根目录是第一段路径 */{const m=location.pathname.match(/^\\/[^/]+\\//);const root=(m&&/(github\\.io|localhost|127\\.0\\.0\\.1)$/.test(location.hostname)?m[0]:'/');const en=/\\/en(\\/|$)/.test(location.pathname);const base=document.createElement('base');base.href=root+(en?'en/':'');document.head.appendChild(base);}</script>`) : ''}
 <link rel="icon" href="${up}assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${up}assets/fonts/fonts.css${v(fonts)}"><link rel="stylesheet" href="${up}assets/site.css${v(css)}">${raw(observeSnippet())}</head><body>${body}${raw(extra)}<script src="${up}assets/site.js${v(js)}" defer></script></body></html>`}\n`;
 };
 
+let pageCount = 0;
 if (bundle) {
-  const ctx = context('index.html'); const s = shell(db, ctx, null); const home = all[0];
-  const tpl = all.map((p) => html`<template data-page="${slug(p.route)}" data-title="${p.title}" data-nav="${p.nav ?? ''}">${p.render(context('index.html'))}</template>`);
-  files.set('index.html', doc(ctx, home, html`<div class="preview-note">预览版，只有你能看到</div>${s.header}<main id="main">${home.render(ctx)}</main>${s.footer}${tpl}`));
+  const parts = [];
+  for (const { id: lang } of LANGS) {
+    setLang(lang); const db = localize(baseDb, lang); const all = pages(db); const routes = new Set(all.map((p) => p.route));
+    const ctx = context('index.html', lang, routes); const home = all[0];
+    parts.push({ lang, db, ctx, all, home, routes });
+    pageCount += all.length;
+  }
+  const zh = parts[0]; const en = parts[1]; const s = shell(zh.db, zh.ctx, null); const se = shell(en.db, en.ctx, null);
+  const tpl = parts.flatMap(({ lang, all, routes }) => all.map((p) => html`<template data-page="${lang === 'en' ? 'en-' : ''}${slug(p.route)}" data-title="${p.title}" data-nav="${p.nav ?? ''}" data-lang="${lang}">${p.render(context(p.route, lang, routes))}</template>`));
+  files.set('index.html', doc(zh.db, zh.ctx, zh.home, html`<div class="preview-note" data-preview="zh">${t('zh', 'previewNote')}</div><div class="preview-note" data-preview="en" hidden>${t('en', 'previewNote')}</div><div data-shell="zh">${s.header}</div><div data-shell="en" hidden>${se.header}</div><main id="main">${zh.home.render(zh.ctx)}</main><div data-foot="zh">${s.footer}</div><div data-foot="en" hidden>${se.footer}</div>${tpl}`));
 } else {
-  for (const p of all) {
-    const ctx = context(p.route); const s = shell(db, ctx, p);
-    files.set(p.route, doc(ctx, p, html`<a class="skip" href="#main">跳到正文</a>${s.header}<main id="main">${p.render(ctx)}</main>${s.footer}`));
+  for (const { id: lang } of LANGS) {
+    setLang(lang); const db = localize(baseDb, lang); const all = pages(db); const routes = new Set(all.map((p) => p.route));
+    pageCount += all.length;
+    for (const p of all) {
+      const ctx = context(p.route, lang, routes); const s = shell(db, ctx, p);
+      files.set(`${prefixOf(lang)}${p.route}`, doc(db, ctx, p, html`<a class="skip" href="#main">${t(lang, 'skip')}</a>${s.header}<main id="main">${p.render(ctx)}</main>${s.footer}`));
+    }
   }
   files.set('.nojekyll', '');
+  // GitHub Pages 只认站点根上的 404.html。英文地址落到这里时，换成英文 404 文档。
+  const embed = (page) => JSON.stringify(page).replace(/</g, '\\u003c');
+  files.set('404.html', `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>404</title><script>{const en=/\\/en(\\/|$)/.test(location.pathname);const next=new DOMParser().parseFromString(en?${embed(files.get('en/404.html'))}:${embed(files.get('404.html'))},'text/html');const m=location.pathname.match(/^\\/[^/]+\\//);const root=(m&&/(github\\.io|localhost|127\\.0\\.0\\.1)$/.test(location.hostname)?m[0]:'/');const base=next.createElement('base');base.href=root+(en?'en/':'');next.head.insertBefore(base,next.head.firstChild);document.replaceChild(document.adoptNode(next.documentElement),document.documentElement);for(const old of [...document.scripts]){const s=document.createElement('script');for(const a of old.attributes)s.setAttribute(a.name,a.value);s.textContent=old.textContent;old.replaceWith(s);}}</script></head><body></body></html>\n`);
 }
 files.set('assets/site.css', css); files.set('assets/site.js', js);
 if (broken.length) fail([...new Set(broken)]);
@@ -90,5 +116,5 @@ if (!check) {
   cpSync(join(root, 'public'), join(out, 'assets'), { recursive: true });
   for (const [name, text] of files) { const p = join(out, name); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); }
 }
-console.log(`${check ? '检查通过' : `写到 ${out}`}：${all.length} 页，${db.contestants.length} 位选手，${db.runs.length} 场，${db.works.length} 件作品`);
-for (const r of db.hidden) console.log(`${r.id} 还没有自己考出来的成绩，页面上先不显示`);
+console.log(`${check ? '检查通过' : `写到 ${out}`}：${pageCount} 页，${baseDb.contestants.length} 位选手，${baseDb.runs.length} 场，${baseDb.works.length} 件作品`);
+for (const r of baseDb.hidden) console.log(`${r.id} 还没有自己考出来的成绩，页面上先不显示`);

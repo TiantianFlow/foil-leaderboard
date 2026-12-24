@@ -1,10 +1,12 @@
 [
   {
     "id": "game",
-    "name": "游戏"
+    "name": "游戏",
+    "nameEn": "Game"
   },
   {
     "id": "film",
-    "name": "短片"
+    "name": "短片",
+    "nameEn": "Film"
   }
 ]

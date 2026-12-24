@@ -1,5 +1,6 @@
 // 全部插画都在这里用 SVG 画：首页大图、选手面罩、站标。
 import { html, raw } from './lib/html.mjs';
+import { t } from './lib/i18n.mjs';
 
 const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 const hash = (s) => [...s].reduce((a, c) => (a * 31 + c.codePointAt(0)) >>> 0, 7);
@@ -31,9 +32,9 @@ function mountain() {
   return out.join('');
 }
 
-export function hero() {
+export function hero(lang = 'zh') {
   const limb = (d, w, c = '#fff') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  return raw(`<svg class="hero-art" viewBox="0 0 1240 540" role="img" aria-label="一位击剑手弓步出剑，剑尖刺中一座由旧代码窗口堆成的山">
+  return raw(`<svg class="hero-art" viewBox="0 0 1240 540" role="img" aria-label="${t(lang, 'heroAria')}">
 <defs><linearGradient id="lame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f4f6"/><stop offset=".45" stop-color="#b9bac2"/><stop offset=".6" stop-color="#e9e9ee"/><stop offset="1" stop-color="#8f9099"/></linearGradient>
 <radialGradient id="hit"><stop offset="0" stop-color="#e9fff3"/><stop offset=".3" stop-color="#35e58c"/><stop offset="1" stop-color="#35e58c" stop-opacity="0"/></radialGradient>
 <pattern id="mesh" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H8M0 0V8" stroke="#6b626a" stroke-width="1.6"/></pattern></defs>

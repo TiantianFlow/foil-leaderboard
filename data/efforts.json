@@ -2,32 +2,39 @@
   {
     "id": "low",
     "name": "low",
-    "level": 1
+    "level": 1,
+    "nameEn": "low"
   },
   {
     "id": "medium",
     "name": "medium",
-    "level": 2
+    "level": 2,
+    "nameEn": "medium"
   },
   {
     "id": "high",
     "name": "high",
-    "level": 3
+    "level": 3,
+    "nameEn": "high"
   },
   {
     "id": "xhigh",
     "name": "xhigh",
-    "level": 4
+    "level": 4,
+    "nameEn": "xhigh"
   },
   {
     "id": "max",
     "name": "max",
-    "level": 5
+    "level": 5,
+    "nameEn": "max"
   },
   {
     "id": "default",
     "name": "默认",
     "level": null,
-    "note": "开考时没有指定思考强度，用的是模型自带的默认值"
+    "note": "开考时没有指定思考强度，用的是模型自带的默认值",
+    "nameEn": "Default",
+    "noteEn": "No effort was set at the start; the model used its own default."
   }
 ]

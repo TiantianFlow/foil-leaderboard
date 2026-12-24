@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
+  <script src="../../../game-i18n.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>黄金矿工</title>
@@ -949,10 +950,11 @@ function drawTitle(g,T){
     sky(q,.18,{sun:{x:108,y:108},horizon:Y,r:34});cloud(q,206,66,1.05);cloud(q,492,84,1.1);cam(q,X,Y,z,true,land)})),0,0,W,H);
   const gy=263-3*pull,tilt=.045+.012*pull;
   g.save();g.beginPath();g.rect(0,Y+3,W,H);g.clip();rays(g,X,gy+96,225,c*.12+.1,1);g.restore();
-  word(g,'黄',88,258,F,'gold');word(g,'矿',88,453,F,'stone');word(g,'工',X-F/2,453,F,'cloth');
+  if(document.documentElement.lang==='en'){g.save();g.font=`900 64px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=10;g.strokeStyle=C.dark;g.strokeText('黄金矿工',270,360);g.fillStyle='#f0c14a';g.fillText('黄金矿工',270,360);g.restore()}
+  else{word(g,'黄',88,258,F,'gold');word(g,'矿',88,453,F,'stone');word(g,'工',X-F/2,453,F,'cloth')}
   cam(g,X,Y,z,true,q=>yard(q,{cart:false,mug:true,turn:-pull*.25,crank:a%TAU,feed:pull*3,sag:1.5,
     granny:crankPose(a%TAU,.8+.12*pull,{mood:'strain',gold:1,red:1,sweat:.95}),cat:{x:192,y:207,head:.10,look:[.7,.8],tail:.5+.3*Math.sin(c*2),mood:'watch'}}));
-  g.save();g.translate(X,gy);g.rotate(tilt);word(g,'金',-F/2,0,F,'gold');g.restore();
+  if(document.documentElement.lang!=='en'){g.save();g.translate(X,gy);g.rotate(tilt);word(g,'金',-F/2,0,F,'gold');g.restore()}
   // 钩子咬住"金"字的屋脊
   rope(g,X,Y+z*17,X,gy-13,pull*4);
   g.save();g.translate(X,gy-13);g.scale(1.5,1.5);hook(g,.35);g.restore();

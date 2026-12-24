@@ -11,5 +11,6 @@
     "basis": "subscription"
   },
   "note": "开考时撞上使用额度上限，没有答题，不计成绩。",
-  "results": []
+  "results": [],
+  "noteEn": "Hit the usage cap at the start, did not answer, and the sitting does not count."
 }

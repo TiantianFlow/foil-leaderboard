@@ -7,7 +7,11 @@
     "coverage": "full",
     "unit": "分",
     "title": "总分榜",
-    "explain": "每题按第几轮修好给分，再把各题加起来。"
+    "explain": "每题按第几轮修好给分，再把各题加起来。",
+    "nameEn": "Score",
+    "unitEn": "pts",
+    "titleEn": "Score board",
+    "explainEn": "Each task scores by the round that fixed it; the board sums those scores."
   },
   {
     "id": "first-pass",
@@ -17,7 +21,11 @@
     "coverage": "full",
     "unit": "%",
     "title": "一轮通过率",
-    "explain": "第一轮就修好、而且没碰坏别的功能，占全部考题场次的比例。"
+    "explain": "第一轮就修好、而且没碰坏别的功能，占全部考题场次的比例。",
+    "nameEn": "First-round pass rate",
+    "unitEn": "%",
+    "titleEn": "First-round pass rate",
+    "explainEn": "Share of sittings fixed on the first round without breaking anything else."
   },
   {
     "id": "time",
@@ -30,8 +38,13 @@
     "explain": "全部答题时间除以得到的分数，没通关的题也计时。",
     "records": {
       "metric": "seconds",
-      "title": "单题最快通关"
-    }
+      "title": "单题最快通关",
+      "titleEn": "Fastest clear on a task"
+    },
+    "nameEn": "Clear time",
+    "unitEn": "time per point",
+    "titleEn": "Clear-time board",
+    "explainEn": "Total answering time divided by points scored. Unsolved tasks still count toward time."
   },
   {
     "id": "cost",
@@ -44,7 +57,12 @@
     "explain": "按 token 用量和模型价格表折算的 API 费用，除以得到的分数。",
     "records": {
       "metric": "costUsd",
-      "title": "单题最省通关"
-    }
+      "title": "单题最省通关",
+      "titleEn": "Cheapest clear on a task"
+    },
+    "nameEn": "Clear cost",
+    "unitEn": "cost per point",
+    "titleEn": "Clear-cost board",
+    "explainEn": "API cost from token usage and the public price list, divided by points scored."
   }
 ]

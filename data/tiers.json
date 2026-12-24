@@ -10,7 +10,9 @@
       2
     ],
     "blurb": "一条链路、少数几个文件，看懂业务口径就能修。热身用的。",
-    "color": "#7a767c"
+    "color": "#7a767c",
+    "nameEn": "Easy",
+    "blurbEn": "One path, a few files. Understand the business rule and it can be fixed. A warm-up."
   },
   {
     "id": "normal",
@@ -23,7 +25,9 @@
       3
     ],
     "blurb": "问题跨两三个模块，几处说法互相打架。机会只有一次，别手抖。",
-    "color": "#4d7ea8"
+    "color": "#4d7ea8",
+    "nameEn": "Normal",
+    "blurbEn": "The fault crosses two or three modules, and a few statements disagree. One chance only."
   },
   {
     "id": "hard",
@@ -37,7 +41,9 @@
       4
     ],
     "blurb": "几处缺陷互不相干，症状却搅成一锅粥。只修最显眼的那处，过不了。",
-    "color": "#8a5fbf"
+    "color": "#8a5fbf",
+    "nameEn": "Hard",
+    "blurbEn": "Several unrelated faults, with symptoms mixed together. Fixing only the loudest one is not enough."
   },
   {
     "id": "expert",
@@ -52,7 +58,9 @@
       5
     ],
     "blurb": "问题跨系统、跨进程。修好还不算完，旁边好好的功能一个都不能碰坏。",
-    "color": "#d98324"
+    "color": "#d98324",
+    "nameEn": "Expert",
+    "blurbEn": "The fault crosses systems and processes. A fix is not done if a neighbouring feature breaks."
   },
   {
     "id": "hell",
@@ -67,6 +75,8 @@
       6
     ],
     "blurb": "问题一层叠一层，有些要先修好别处才肯露面。以为修完了，其实刚开始。",
-    "color": "#d9231c"
+    "color": "#d9231c",
+    "nameEn": "Hell",
+    "blurbEn": "Faults stacked in layers. Some appear only after another place is fixed. Finishing is the start."
   }
 ]

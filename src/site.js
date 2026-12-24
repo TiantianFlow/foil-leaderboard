@@ -6,6 +6,7 @@
   const pending = {}; // 预览版没有查询参数，按钮带的预选项放这里
   const params = () => (bundled ? new URLSearchParams(pending) : new URLSearchParams(location.search));
   const remember = (o) => { if (bundled) return; const p = new URLSearchParams(Object.entries(o).filter(([, v]) => v)); history.replaceState(null, '', location.pathname + (String(p) ? `?${p}` : '') + location.hash); };
+  const fill = (s, vars) => String(s ?? '').replace(/\{(\w+)\}/g, (_, name) => (vars[name] == null ? '' : String(vars[name])));
 
   function filters(root) {
     for (const form of $$('form[data-filter]', root)) {
@@ -20,19 +21,21 @@
     }
   }
 
-  const NAMES = { pass: '修好了', regression: '修好了，但碰坏了别处', fail: '没修好' }; const CLS = { pass: 'hit', regression: 'off', fail: 'miss' };
-  function lamps(rounds, points) {
-    const label = rounds.map((o, i) => `第 ${i + 1} 轮${NAMES[o]}${o === 'pass' ? `，得 ${points[i]} 分` : ''}`).join('，'); const s = el('span', { className: 'lamps', title: label }); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label);
+  const CLS = { pass: 'hit', regression: 'off', fail: 'miss' };
+  function lamps(rounds, points, ui) {
+    const names = { pass: ui.lampHit, regression: ui.lampOff, fail: ui.lampMiss };
+    const label = rounds.map((o, i) => `${fill(ui.lampRound, { n: i + 1, out: names[o] })}${o === 'pass' ? fill(ui.lampScore, { n: points[i] }) : ''}`).join(ui.lang === 'en' ? '; ' : '，');
+    const s = el('span', { className: 'lamps', title: label }); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label);
     rounds.forEach((o, i) => s.append(el('i', { className: `lamp ${CLS[o]}`, textContent: o === 'pass' ? points[i] : '' }))); for (let i = rounds.length; i < points.length; i++) s.append(el('i', { className: 'lamp unused' })); return s;
   }
   const num = (v) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(2)));
-  const dur = (s) => (s < 90 ? `${Math.round(s)} 秒` : s < 5400 ? `${(s / 60).toFixed(1)} 分钟` : `${(s / 3600).toFixed(1)} 小时`);
+  const dur = (s, ui) => (s < 90 ? fill(ui.seconds, { n: Math.round(s) }) : s < 5400 ? fill(ui.minutes, { n: (s / 60).toFixed(1) }) : fill(ui.hours, { n: (s / 3600).toFixed(1) }));
   const usd = (v) => (v < 0.1 ? `$${v.toFixed(3)}` : `$${v.toFixed(2)}`);
   const mean = (a, k) => (a.every((x) => x[k] != null) ? a.reduce((t, x) => t + x[k], 0) / a.length : null);
 
   function duel(root) {
     const box = $('[data-duel]', root); if (!box) return;
-    const db = JSON.parse($('script', box).textContent); const A = $('#duel-a', box); const B = $('#duel-b', box); const bankSel = $('#duel-bank', box); const out = $('[data-out]', box); const p = params();
+    const db = JSON.parse($('script', box).textContent); const ui = { lang: db.lang, ...db.ui }; const A = $('#duel-a', box); const B = $('#duel-b', box); const bankSel = $('#duel-bank', box); const out = $('[data-out]', box); const p = params();
     for (const [k, s] of [['a', A], ['b', B]]) if (db.contestants[p.get(k)]) s.value = p.get(k);
     if (db.banks[p.get('bank')]) bankSel.value = p.get('bank');
     // 没指定题库时，挑一个这两位都考过的；单带一位过来，先挑 TA 考过的
@@ -45,16 +48,16 @@
     const draw = () => {
       const c = db.banks[bankSel.value].contestants; const both = shared(A.value, B.value); out.className = 'duel-out'; out.replaceChildren(); remember({ a: A.value, b: B.value, bank: bankSel.options.length > 1 ? bankSel.value : '' });
       const face = (id) => $(`template[data-face="${CSS.escape(id)}"]`, box).content.cloneNode(true);
-      if (A.value === B.value) { out.append(el('p', { textContent: '两边是同一位选手，换一位吧。' })); return; }
+      if (A.value === B.value) { out.append(el('p', { textContent: ui.samePerson })); return; }
       const total = (id) => both.reduce((t, k) => t + c[id][k].points, 0); const a = total(A.value); const b = total(B.value);
       const row = el('div', { className: 'duel-row' }, el('div', {}, face(A.value)), el('div'), el('div', {}, face(B.value))); row.style.borderTop = 0; out.append(row);
-      if (!both.length) { out.append(el('p', { textContent: `这两位在${bankSel.options[bankSel.selectedIndex].textContent}里没有考过同一道题，没法比。换一位对手试试。` })); return; }
-      out.append(el('div', { className: 'duel-score' }, el('b', { textContent: num(a), className: a > b ? 'win' : '' }), el('span', { textContent: `${both.length} 道共同考题` }), el('b', { textContent: num(b), className: b > a ? 'win' : '' })));
+      if (!both.length) { out.append(el('p', { textContent: fill(ui.noShared, { bank: bankSel.options[bankSel.selectedIndex].textContent }) })); return; }
+      out.append(el('div', { className: 'duel-score' }, el('b', { textContent: num(a), className: a > b ? 'win' : '' }), el('span', { textContent: fill(ui.sharedN, { n: both.length }) }), el('b', { textContent: num(b), className: b > a ? 'win' : '' })));
       for (const t of both) {
-        const side = (id) => { const at = c[id][t].attempts; const s = mean(at, 'seconds'); const u = mean(at, 'costUsd'); return el('div', {}, ...at.map((x) => lamps(x.rounds, db.banks[bankSel.value].tiers[t].points)), el('small', { textContent: [`${num(c[id][t].points)} 分`, s != null && dur(s), u != null && usd(u)].filter(Boolean).join('，') })); };
+        const side = (id) => { const at = c[id][t].attempts; const s = mean(at, 'seconds'); const u = mean(at, 'costUsd'); return el('div', {}, ...at.map((x) => lamps(x.rounds, db.banks[bankSel.value].tiers[t].points, ui)), el('small', { textContent: [fill(ui.pointsN, { n: num(c[id][t].points) }), s != null && dur(s, ui), u != null && usd(u)].filter(Boolean).join(ui.lang === 'en' ? ', ' : '，') })); };
         out.append(el('div', { className: 'duel-row' }, side(A.value), el('div', {}, el('a', { href: db.links[t], textContent: t }), el('small', { textContent: db.banks[bankSel.value].tiers[t].name })), side(B.value)));
       }
-      out.append(el('p', { textContent: `${a === b ? '打平。' : ''}同一道题考过几遍的取平均分。` }));
+      out.append(el('p', { textContent: `${a === b ? ui.tie : ''}${ui.duelAvg}` }));
     };
     const both = (v) => { const c = db.banks[v].contestants; return db.banks[v].tasks.some((t) => c[A.value]?.[t] && c[B.value]?.[t]); };
     for (const s of [A, B]) s.addEventListener('change', () => { settle(both); draw(); }); bankSel.addEventListener('change', draw);
@@ -69,28 +72,28 @@
 
   function compare(root) {
     const box = $('[data-compare]', root); if (!box) return;
-    const db = JSON.parse($('script', box).textContent); const sel = { a: $('#cmp-a', box), b: $('#cmp-b', box) }; const views = $('[data-views]', box); const p = params(); let ch; let view;
-    const item = (id) => db.items.find((i) => i.id === id); const opts = (c) => [...c.shots.map((s) => [s.id, s.name]), c.kind === 'game' ? ['play', '试玩'] : ['film', '一起播放']];
-    const fill = () => {
+    const db = JSON.parse($('script', box).textContent); const ui = db.ui; const sel = { a: $('#cmp-a', box), b: $('#cmp-b', box) }; const views = $('[data-views]', box); const p = params(); let ch; let view;
+    const item = (id) => db.items.find((i) => i.id === id); const opts = (c) => [...c.shots.map((s) => [s.id, s.name]), c.kind === 'game' ? ['play', ui.play] : ['film', ui.playFilm]];
+    const draw = () => {
       for (const k of ['a', 'b']) {
         const it = item(sel[k].value); const slot = $(`[data-slot=${k}]`, box); const cap = $(`[data-cap=${k}]`, box); if (!it) continue; const first = it.shots[ch.shots[0].id] ?? Object.values(it.shots)[0];
-        if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: '点一下开始玩' })); b.dataset.game = it.game; b.dataset.title = it.title; slot.replaceChildren(b); }
+        if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: ui.playNow })); b.dataset.game = it.game; b.dataset.title = it.title; slot.replaceChildren(b); }
         else if (view === 'film') { const v = el('video', { src: it.film, poster: first, muted: true, loop: true, playsInline: true, controls: true }); slot.replaceChildren(v); }
-        else slot.replaceChildren(it.shots[view] ? el('img', { src: it.shots[view], alt: `${it.title}，${ch.shots.find((s) => s.id === view).name}` }) : el('p', { textContent: '没有这张画面' }));
-        cap.replaceChildren(el('a', { href: it.url, textContent: it.title }), ` ${it.by}，${it.version}，${it.stage}`);
+        else slot.replaceChildren(it.shots[view] ? el('img', { src: it.shots[view], alt: `${it.title}${ui.lang === 'en' ? ', ' : '，'}${ch.shots.find((s) => s.id === view).name}` }) : el('p', { textContent: ui.noShot }));
+        cap.replaceChildren(el('a', { href: it.url, textContent: it.title }), ` ${it.by}${ui.lang === 'en' ? ', ' : '，'}${it.version}${ui.lang === 'en' ? ', ' : '，'}${it.stage}`);
       }
-      const [x, y] = [item(sel.a.value), item(sel.b.value)]; const mixed = $('[data-revs]', box); const why = []; if (x?.revision !== y?.revision) why.push(`左边考的是${x.version}，右边是${y.version}，题目改过。`); mixed.hidden = !why.length; mixed.textContent = why.length ? `${why.join('')}` : '';
+      const [x, y] = [item(sel.a.value), item(sel.b.value)]; const mixed = $('[data-revs]', box); const why = []; if (x?.revision !== y?.revision) why.push(fill(ui.mixedRev, { a: x.version, b: y.version })); mixed.hidden = !why.length; mixed.textContent = why.length ? `${why.join('')}` : '';
       if (view === 'film') { const vs = $$('video', box); Promise.all(vs.map((v) => new Promise((r) => { if (v.readyState > 2) r(); else { v.addEventListener('canplay', r, { once: true }); setTimeout(r, 8000); } }))).then(() => { if (vs[0].isConnected) vs.forEach((v) => { v.currentTime = 0; v.play().catch(() => {}); }); }); }
       $$('button', views).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === view)); remember({ a: sel.a.value, b: sel.b.value, view });
     };
     const open = (id, a, b, v) => {
       ch = db.challenges.find((c) => c.id === id); const list = db.items.filter((i) => i.challenge === id); $$('[data-ch]', box).forEach((x) => x.setAttribute('aria-pressed', x.dataset.ch === id));
-      for (const k of ['a', 'b']) sel[k].replaceChildren(...list.map((i) => el('option', { value: i.id, textContent: `${i.title}（${i.by}${list.some((o) => o.revision !== list[0].revision) ? `，第 ${i.revision} 版` : ''}）` })));
+      for (const k of ['a', 'b']) sel[k].replaceChildren(...list.map((i) => el('option', { value: i.id, textContent: `${i.title}${ui.lang === 'en' ? ' (' : '（'}${i.by}${list.some((o) => o.revision !== list[0].revision) ? fill(ui.optionRev, { n: i.revision }) : ''}${ui.lang === 'en' ? ')' : '）'}` })));
       sel.a.value = a && list.some((i) => i.id === a) ? a : list[0].id; sel.b.value = b && list.some((i) => i.id === b) ? b : (list.find((i) => i.id !== sel.a.value && i.revision === item(sel.a.value).revision) ?? list.find((i) => i.id !== sel.a.value) ?? list[0]).id;
       const o = opts(ch); view = o.some(([x]) => x === v) ? v : ch.kind === 'game' ? o[1][0] : o[0][0];
-      views.replaceChildren(...o.map(([x, t]) => { const btn = el('button', { type: 'button', textContent: t }); btn.dataset.v = x; btn.onclick = () => { view = x; fill(); }; return btn; })); fill();
+      views.replaceChildren(...o.map(([x, t]) => { const btn = el('button', { type: 'button', textContent: t }); btn.dataset.v = x; btn.onclick = () => { view = x; draw(); }; return btn; })); draw();
     };
-    sel.a.onchange = fill; sel.b.onchange = fill; $$('[data-ch]', box).forEach((b) => { b.onclick = () => open(b.dataset.ch); });
+    sel.a.onchange = draw; sel.b.onchange = draw; $$('[data-ch]', box).forEach((b) => { b.onclick = () => open(b.dataset.ch); });
     open(item(p.get('a'))?.challenge ?? db.challenges[0].id, p.get('a'), p.get('b'), p.get('view'));
   }
 
@@ -98,12 +101,24 @@
   document.addEventListener('click', (e) => { const g = e.target.closest('.play'); if (g) startGame(g); const a = e.target.closest('[data-set-a]'); if (bundled) { delete pending.a; if (a) pending.a = a.dataset.setA; } });
 
   if (bundled) {
-    const main = $('#main'); const base = document.title; let shown = 'home';
+    const main = $('#main'); const base = document.title; let shown = 'home'; let shownLang = 'zh';
+    const showLang = (lang) => {
+      document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+      for (const n of $$('[data-preview], [data-shell], [data-foot]')) n.hidden = (n.dataset.preview || n.dataset.shell || n.dataset.foot) !== lang;
+      shownLang = lang;
+    };
     const go = (first) => {
       const id = location.hash.slice(1) || 'home'; const t = $(`template[data-page="${CSS.escape(id)}"]`); if (!t) { document.getElementById(id)?.scrollIntoView(); return; }
+      const lang = t.dataset.lang || 'zh'; if (lang !== shownLang) showLang(lang);
+      const page = id.replace(/^en-/, '') || 'home';
+      $$('.lang a').forEach((a) => { a.href = `#${lang === 'en' ? '' : 'en-'}${page}`; });
       if (!first || id !== 'home') { main.replaceChildren(t.content.cloneNode(true)); init(main); if (!first) scrollTo(0, 0); } else init(main);
       shown = id; document.title = t.dataset.title ? `${t.dataset.title} · Foil Bench` : base; $$('.top nav a').forEach((a) => { if (a.dataset.nav === t.dataset.nav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     };
     addEventListener('hashchange', () => go(false)); go(true);
-  } else init(document);
+  } else {
+    init(document);
+    const langLink = $('.lang a');
+    if (langLink) langLink.addEventListener('click', () => { langLink.href = langLink.getAttribute('href').split('?')[0].split('#')[0] + location.search + location.hash; });
+  }
 }

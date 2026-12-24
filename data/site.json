@@ -10,5 +10,7 @@
   "featuredDuel": [
     "codex-deepseek-v4.1-flash-max",
     "codex-kimi-k3.1-pro-max"
-  ]
+  ],
+  "taglineEn": "AI coding contestants fix a legacy codebase",
+  "descriptionEn": "Foil Bench puts AI coding contestants into a legacy codebase to fix bugs, and records who fixes them well, fast, and cheaply."
 }
