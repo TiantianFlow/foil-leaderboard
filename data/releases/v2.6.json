@@ -94,7 +94,10 @@
     "codex-minimax-m4-max",
     "codex-kimi-k3.2-flash-max",
     "codex-grok-4.7-xhigh",
-    "codex-glm-5.4-max"
+    "codex-glm-5.4-max",
+    "codex-kimi-k2.8-preview-max",
+    "codex-glm-5.3-flash-max",
+    "codex-claude-haiku-5.5-max"
   ],
   "notes": [],
   "tiers": {
