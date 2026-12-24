@@ -1,4 +1,4 @@
-// 全站唯一的脚本：筛选、对阵、并排对比、点开才加载的游戏。没有依赖。
+// 全站唯一的脚本：筛选、对阵、并排对比、作品页上的游戏。没有依赖。
 {
   const $ = (s, r = document) => r.querySelector(s); const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
@@ -61,12 +61,6 @@
     if (!p.get('bank')) settle(both); draw();
   }
 
-  function startGame(btn) {
-    // 一次只跑一个游戏，别的退回封面
-    $$('iframe[data-running]').forEach((f) => f.replaceWith(f.cover));
-    const f = el('iframe', { title: btn.dataset.title, src: btn.dataset.game }); f.setAttribute('sandbox', 'allow-scripts'); f.dataset.running = ''; f.cover = btn; f.onload = () => f.focus(); btn.replaceWith(f);
-  }
-
   function compare(root) {
     const box = $('[data-compare]', root); if (!box) return;
     const db = JSON.parse($('script', box).textContent); const sel = { a: $('#cmp-a', box), b: $('#cmp-b', box) }; const views = $('[data-views]', box); const p = params(); let ch; let view;
@@ -74,8 +68,8 @@
     const fill = () => {
       for (const k of ['a', 'b']) {
         const it = item(sel[k].value); const slot = $(`[data-slot=${k}]`, box); const cap = $(`[data-cap=${k}]`, box); if (!it) continue; const first = it.shots[ch.shots[0].id] ?? Object.values(it.shots)[0];
-        if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: '点一下开始玩' })); b.dataset.game = it.game; b.dataset.title = it.title; slot.replaceChildren(b); }
-        else if (view === 'film') { const v = el('video', { src: it.film, poster: first, muted: true, loop: true, playsInline: true, controls: true }); slot.replaceChildren(v); }
+        if (view === 'play') { const f = el('iframe', { title: it.title, src: it.game }); f.setAttribute('sandbox', 'allow-scripts'); f.dataset.running = ''; slot.replaceChildren(f); }
+        else if (view === 'film') { const v = el('video', { src: it.film, poster: first, muted: true, loop: true, playsInline: true, controls: true, autoplay: true }); slot.replaceChildren(v); }
         else slot.replaceChildren(it.shots[view] ? el('img', { src: it.shots[view], alt: `${it.title}，${ch.shots.find((s) => s.id === view).name}` }) : el('p', { textContent: '没有这张画面' }));
         cap.replaceChildren(el('a', { href: it.url, textContent: it.title }), ` ${it.by}，${it.version}，${it.stage}`);
       }
@@ -87,15 +81,20 @@
       ch = db.challenges.find((c) => c.id === id); const list = db.items.filter((i) => i.challenge === id); $$('[data-ch]', box).forEach((x) => x.setAttribute('aria-pressed', x.dataset.ch === id));
       for (const k of ['a', 'b']) sel[k].replaceChildren(...list.map((i) => el('option', { value: i.id, textContent: `${i.title}（${i.by}${list.some((o) => o.revision !== list[0].revision) ? `，第 ${i.revision} 版` : ''}）` })));
       sel.a.value = a && list.some((i) => i.id === a) ? a : list[0].id; sel.b.value = b && list.some((i) => i.id === b) ? b : (list.find((i) => i.id !== sel.a.value && i.revision === item(sel.a.value).revision) ?? list.find((i) => i.id !== sel.a.value) ?? list[0]).id;
-      const o = opts(ch); view = o.some(([x]) => x === v) ? v : ch.kind === 'game' ? o[1][0] : o[0][0];
+      const o = opts(ch); view = o.some(([x]) => x === v) ? v : ch.kind === 'game' ? 'play' : 'film';
       views.replaceChildren(...o.map(([x, t]) => { const btn = el('button', { type: 'button', textContent: t }); btn.dataset.v = x; btn.onclick = () => { view = x; fill(); }; return btn; })); fill();
     };
     sel.a.onchange = fill; sel.b.onchange = fill; $$('[data-ch]', box).forEach((b) => { b.onclick = () => open(b.dataset.ch); });
     open(item(p.get('a'))?.challenge ?? db.challenges[0].id, p.get('a'), p.get('b'), p.get('view'));
   }
 
-  const init = (root) => { filters(root); duel(root); compare(root); };
-  document.addEventListener('click', (e) => { const g = e.target.closest('.play'); if (g) startGame(g); const a = e.target.closest('[data-set-a]'); if (bundled) { delete pending.a; if (a) pending.a = a.dataset.setA; } });
+  function films(root) {
+    // 单件作品页上的短片带 autoplay；列表页没有 video，不会播。
+    for (const v of $$('video[autoplay]', root)) { v.muted = true; v.play().catch(() => {}); }
+  }
+
+  const init = (root) => { filters(root); duel(root); compare(root); films(root); };
+  document.addEventListener('click', (e) => { const a = e.target.closest('[data-set-a]'); if (bundled) { delete pending.a; if (a) pending.a = a.dataset.setA; } });
 
   if (bundled) {
     const main = $('#main'); const base = document.title; let shown = 'home';
