@@ -107,8 +107,8 @@ test('本版考过就用本版，没考过才沿用上一版，不平均出跨�
 
 test('一位选手重考，不挡别人沿用同一道没改过的题', () => {
   const carried = attempts(db, { release: 'v2.6', task: 'Q06' });
-  assert.equal(carried.length, 11);
-  assert.equal(carried.filter((x) => x.pass).length, 2);
+  assert.equal(carried.length, 13);
+  assert.equal(carried.filter((x) => x.pass).length, 3);
   assert.equal(attempts(db, { release: 'v2.6', contestant: 'codex-glm-5.4-max', task: 'Q06' }).every((x) => x.run.release === 'v2.6'), true);
 });
 
