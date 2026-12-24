@@ -1,0 +1,27 @@
+{
+  "id": "v2.6-2026-12-24-codex-hy4.1-flash-max-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-hy4.1-flash-max",
+  "date": "2026-12-24",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 5958.1,
+  "cost": {
+    "basis": "subscription"
+  },
+  "results": [
+    {"task": "Q07", "revision": 2, "rounds": ["fail"], "seconds": 308.2},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1100.2},
+    {"task": "Q09", "revision": 2, "rounds": ["regression"], "seconds": 348.2},
+    {"task": "Q10", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1158.9},
+    {"task": "Q11", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 889.7},
+    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 462.1},
+    {"task": "Q13", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 983.2},
+    {"task": "Q14", "revision": 2, "rounds": ["pass"], "seconds": 405.4},
+    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 302.2}
+  ]
+}

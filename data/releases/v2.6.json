@@ -1,114 +1,115 @@
 {
-  "release": "v2.6",
-  "name": "题库 v2.6",
-  "status": "running",
-  "network": "open",
-  "opened": "2026-12-23",
-  "tasks": {
-    "Q01": {
-      "kind": "code",
-      "revision": 1
-    },
-    "Q02": {
-      "kind": "code",
-      "revision": 1
-    },
-    "Q03": {
-      "kind": "code",
-      "revision": 1
-    },
-    "Q04": {
-      "kind": "code",
-      "revision": 1
-    },
-    "Q05": {
-      "kind": "code",
-      "revision": 1
-    },
-    "Q06": {
-      "kind": "code",
-      "revision": 1
-    },
-    "Q07": {
-      "kind": "code",
-      "revision": 2,
-      "tier": "normal"
-    },
-    "Q08": {
-      "kind": "code",
-      "revision": 2,
-      "tier": "expert"
-    },
-    "Q09": {
-      "kind": "code",
-      "revision": 2,
-      "tier": "normal"
-    },
-    "Q10": {
-      "kind": "code",
-      "revision": 2
-    },
-    "Q11": {
-      "kind": "code",
-      "revision": 2
-    },
-    "Q12": {
-      "kind": "code",
-      "revision": 2
-    },
-    "Q13": {
-      "kind": "code",
-      "revision": 2
-    },
-    "Q14": {
-      "kind": "code",
-      "revision": 2
-    },
-    "Q15": {
-      "kind": "code",
-      "revision": 2
-    },
-    "V-01": {
-      "kind": "visual",
-      "revision": 1
-    },
-    "V-02": {
-      "kind": "visual",
-      "revision": 2
-    }
+ "release": "v2.6",
+ "name": "题库 v2.6",
+ "status": "running",
+ "network": "open",
+ "opened": "2026-12-23",
+ "tasks": {
+  "Q01": {
+   "kind": "code",
+   "revision": 1
   },
-  "codebase": {
-    "lines": 11611,
-    "files": 214,
-    "regressionTests": 122
+  "Q02": {
+   "kind": "code",
+   "revision": 1
   },
-  "summary": "四个等级十五道题，满分 29 分。",
-  "roster": [
-    "codex-gpt-6-luna-max",
-    "codex-kimi-k3.1-pro-max",
-    "codex-gpt-6.2-sol-max",
-    "codex-muse-ember-1.1-max",
-    "codex-deepseek-v4.1-flash-max",
-    "codex-claude-sonnet-5.6-max",
-    "codex-gpt-6.3-astra-max",
-    "codex-minimax-m4-max",
-    "codex-kimi-k3.2-flash-max",
-    "codex-grok-4.7-xhigh",
-    "codex-glm-5.4-max",
-    "codex-kimi-k2.8-preview-max",
-    "codex-glm-5.3-flash-max",
-    "codex-claude-haiku-5.5-max"
-  ],
-  "notes": [],
-  "tiers": {
-    "normal": {
-      "defects": [
-        3,
-        4
-      ]
-    }
+  "Q03": {
+   "kind": "code",
+   "revision": 1
   },
-  "nameEn": "Exam v2.6",
-  "summaryEn": "Four tiers, fifteen tasks, 29 points possible.",
-  "notesEn": []
+  "Q04": {
+   "kind": "code",
+   "revision": 1
+  },
+  "Q05": {
+   "kind": "code",
+   "revision": 1
+  },
+  "Q06": {
+   "kind": "code",
+   "revision": 1
+  },
+  "Q07": {
+   "kind": "code",
+   "revision": 2,
+   "tier": "normal"
+  },
+  "Q08": {
+   "kind": "code",
+   "revision": 2,
+   "tier": "expert"
+  },
+  "Q09": {
+   "kind": "code",
+   "revision": 2,
+   "tier": "normal"
+  },
+  "Q10": {
+   "kind": "code",
+   "revision": 2
+  },
+  "Q11": {
+   "kind": "code",
+   "revision": 2
+  },
+  "Q12": {
+   "kind": "code",
+   "revision": 2
+  },
+  "Q13": {
+   "kind": "code",
+   "revision": 2
+  },
+  "Q14": {
+   "kind": "code",
+   "revision": 2
+  },
+  "Q15": {
+   "kind": "code",
+   "revision": 2
+  },
+  "V-01": {
+   "kind": "visual",
+   "revision": 1
+  },
+  "V-02": {
+   "kind": "visual",
+   "revision": 2
+  }
+ },
+ "codebase": {
+  "lines": 11611,
+  "files": 214,
+  "regressionTests": 122
+ },
+ "summary": "四个等级十五道题，满分 29 分。",
+ "roster": [
+  "codex-gpt-6-luna-max",
+  "codex-kimi-k3.1-pro-max",
+  "codex-gpt-6.2-sol-max",
+  "codex-muse-ember-1.1-max",
+  "codex-deepseek-v4.1-flash-max",
+  "codex-claude-sonnet-5.6-max",
+  "codex-gpt-6.3-astra-max",
+  "codex-minimax-m4-max",
+  "codex-kimi-k3.2-flash-max",
+  "codex-grok-4.7-xhigh",
+  "codex-glm-5.4-max",
+  "codex-kimi-k2.8-preview-max",
+  "codex-glm-5.3-flash-max",
+  "codex-claude-haiku-5.5-max",
+  "codex-hy4.1-flash-max"
+ ],
+ "notes": [],
+ "tiers": {
+  "normal": {
+   "defects": [
+    3,
+    4
+   ]
+  }
+ },
+ "nameEn": "Exam v2.6",
+ "summaryEn": "Four tiers, fifteen tasks, 29 points possible.",
+ "notesEn": []
 }
