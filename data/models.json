@@ -1,94 +1,99 @@
 [
-  {
-    "id": "gpt-6.3-astra",
-    "name": "GPT-6.3 Astra",
-    "vendor": "OpenAI"
-  },
-  {
-    "id": "gpt-6.2-sol",
-    "name": "GPT-6.2 Sol",
-    "vendor": "OpenAI"
-  },
-  {
-    "id": "gpt-6-luna",
-    "name": "GPT-6 Luna",
-    "vendor": "OpenAI"
-  },
-  {
-    "id": "claude-opus-5.6",
-    "name": "Claude Opus 5.6",
-    "vendor": "Anthropic"
-  },
-  {
-    "id": "claude-opus-5.5",
-    "name": "Claude Opus 5.5",
-    "vendor": "Anthropic"
-  },
-  {
-    "id": "claude-sonnet-5.6",
-    "name": "Claude Sonnet 5.6",
-    "vendor": "Anthropic"
-  },
-  {
-    "id": "claude-sonnet-5.5",
-    "name": "Claude Sonnet 5.5",
-    "vendor": "Anthropic"
-  },
-  {
-    "id": "claude-haiku-5.5",
-    "name": "Claude Haiku 5.5",
-    "vendor": "Anthropic"
-  },
-  {
-    "id": "kimi-k3.1-pro",
-    "name": "Kimi K3.1 Pro",
-    "vendor": "月之暗面"
-  },
-  {
-    "id": "kimi-k3.2-flash",
-    "name": "Kimi K3.2 Flash",
-    "vendor": "月之暗面"
-  },
-  {
-    "id": "kimi-k2.8-preview",
-    "name": "Kimi K2.8 Preview",
-    "vendor": "月之暗面"
-  },
-  {
-    "id": "glm-5.4",
-    "name": "GLM 5.4",
-    "vendor": "智谱"
-  },
-  {
-    "id": "glm-5.3-flash",
-    "name": "GLM-5.3 Flash",
-    "vendor": "智谱"
-  },
-  {
-    "id": "minimax-m4",
-    "name": "MiniMax M4",
-    "vendor": "MiniMax"
-  },
-  {
-    "id": "deepseek-v4.1-flash",
-    "name": "DeepSeek V4.1 Flash 1214",
-    "vendor": "DeepSeek"
-  },
-  {
-    "id": "muse-ember-1.1",
-    "name": "Muse Ember 1.1",
-    "vendor": "Meta"
-  },
-  {
-    "id": "claude-opus",
-    "name": "Claude Opus",
-    "vendor": "Anthropic",
-    "note": "预演时没有记录具体版本号",
-    "noteEn": "The rehearsal did not record a specific version number."
-  },
-  {
-    "id": "grok-4.7",
-    "name": "Grok 4.7",
-    "vendor": "xAI"
-  }
+ {
+  "id": "gpt-6.3-astra",
+  "name": "GPT-6.3 Astra",
+  "vendor": "OpenAI"
+ },
+ {
+  "id": "gpt-6.2-sol",
+  "name": "GPT-6.2 Sol",
+  "vendor": "OpenAI"
+ },
+ {
+  "id": "gpt-6-luna",
+  "name": "GPT-6 Luna",
+  "vendor": "OpenAI"
+ },
+ {
+  "id": "claude-opus-5.6",
+  "name": "Claude Opus 5.6",
+  "vendor": "Anthropic"
+ },
+ {
+  "id": "claude-opus-5.5",
+  "name": "Claude Opus 5.5",
+  "vendor": "Anthropic"
+ },
+ {
+  "id": "claude-sonnet-5.6",
+  "name": "Claude Sonnet 5.6",
+  "vendor": "Anthropic"
+ },
+ {
+  "id": "claude-sonnet-5.5",
+  "name": "Claude Sonnet 5.5",
+  "vendor": "Anthropic"
+ },
+ {
+  "id": "claude-haiku-5.5",
+  "name": "Claude Haiku 5.5",
+  "vendor": "Anthropic"
+ },
+ {
+  "id": "kimi-k3.1-pro",
+  "name": "Kimi K3.1 Pro",
+  "vendor": "月之暗面"
+ },
+ {
+  "id": "kimi-k3.2-flash",
+  "name": "Kimi K3.2 Flash",
+  "vendor": "月之暗面"
+ },
+ {
+  "id": "kimi-k2.8-preview",
+  "name": "Kimi K2.8 Preview",
+  "vendor": "月之暗面"
+ },
+ {
+  "id": "glm-5.4",
+  "name": "GLM 5.4",
+  "vendor": "智谱"
+ },
+ {
+  "id": "glm-5.3-flash",
+  "name": "GLM-5.3 Flash",
+  "vendor": "智谱"
+ },
+ {
+  "id": "minimax-m4",
+  "name": "MiniMax M4",
+  "vendor": "MiniMax"
+ },
+ {
+  "id": "deepseek-v4.1-flash",
+  "name": "DeepSeek V4.1 Flash 1214",
+  "vendor": "DeepSeek"
+ },
+ {
+  "id": "muse-ember-1.1",
+  "name": "Muse Ember 1.1",
+  "vendor": "Meta"
+ },
+ {
+  "id": "claude-opus",
+  "name": "Claude Opus",
+  "vendor": "Anthropic",
+  "note": "预演时没有记录具体版本号",
+  "noteEn": "The rehearsal did not record a specific version number."
+ },
+ {
+  "id": "grok-4.7",
+  "name": "Grok 4.7",
+  "vendor": "xAI"
+ },
+ {
+  "id": "hy4.1-flash",
+  "name": "HY4.1 Flash",
+  "vendor": "腾讯混元"
+ }
 ]
