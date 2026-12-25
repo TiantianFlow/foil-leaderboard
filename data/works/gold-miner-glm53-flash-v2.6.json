@@ -1,0 +1,21 @@
+{
+  "id": "gold-miner-glm53-flash-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-glm-5.3-flash-max",
+  "date": "2026-12-24",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "山隙寻金",
+  "quote": "山隙晨光里用木台、绞车与厚土分层承托原创矿工，钩索拉起大金块时以张力弯曲、尘光和金芒强调重量感。",
+  "titleEn": "Gold in the mountain gap",
+  "quoteEn": "In morning light through a mountain gap, a wooden deck, a winch, and thick layers of earth carry an original miner. When the cable lifts a big nugget, its bend under tension, the lit dust, and the golden rays stress the weight."
+}

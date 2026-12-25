@@ -1,0 +1,19 @@
+{
+  "id": "pelican-film-glm53-flash-v2.6",
+  "task": "V-02",
+  "release": "v2.6",
+  "revision": 2,
+  "network": "open",
+  "contestant": "codex-glm-5.3-flash-max",
+  "date": "2026-12-24",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "鱼骑走了车",
+  "spoiler": "鹈鹕骑车送鱼，撞上树枝后巨喙被勾住，鱼顺势骑走了自行车。",
+  "titleEn": "The fish takes the bike",
+  "spoilerEn": "The pelican is delivering fish by bicycle when it hits a branch and its huge beak gets caught. The fish seizes the chance and rides off on the bicycle."
+}

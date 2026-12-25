@@ -14,8 +14,10 @@ const fits = (order, release, home, run) => release.id === home.id || (order(rel
 export function runsOf(db, releaseId) {
   const release = db.by.releases.get(releaseId); const out = [];
   const order = (r) => db.releases.indexOf(r);
+  // 不在名单里、本版一场也没考的选手不带进来：沿用的旧成绩凑不成一次参赛，只会在榜下留半行。
+  const inIt = new Set([...(release.roster ?? []), ...db.runs.filter((r) => r.release === releaseId && r.status === 'valid').map((r) => r.contestant)]);
   for (const run of db.runs) {
-    if (run.status !== 'valid' || !fits(order, release, db.by.releases.get(run.release), run)) continue;
+    if (run.status !== 'valid' || (release.roster && !inIt.has(run.contestant)) || !fits(order, release, db.by.releases.get(run.release), run)) continue;
     const results = run.results.filter((x) => release.revisions.has(x.task) && release.revisions.get(x.task) === (x.revision ?? null));
     if (!results.length) continue;
     out.push(results.length === run.results.length ? run : { ...run, results, seconds: sumOrNull(results.map((x) => x.seconds)), cost: run.cost.basis === 'metered' ? { ...run.cost, usd: sumOrNull(results.map((x) => x.costUsd)) } : run.cost });

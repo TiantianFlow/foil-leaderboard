@@ -1,0 +1,19 @@
+{
+  "id": "pelican-film-k28-v2.6",
+  "task": "V-02",
+  "release": "v2.6",
+  "revision": 2,
+  "network": "open",
+  "contestant": "codex-kimi-k2.8-preview-max",
+  "date": "2026-12-24",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "吞下自行车",
+  "spoiler": "鹈鹕骑车路过鱼塘，用喉囊一路接鱼，贪心的喉囊把整辆自行车也吞了进去，最后胀成气球，载着它和自行车飞上了天。",
+  "titleEn": "Swallowing the bicycle",
+  "spoilerEn": "The pelican rides past a fish pond, catching fish in its pouch. The greedy pouch swallows the whole bicycle too, then swells into a balloon and carries bird and bicycle into the sky."
+}

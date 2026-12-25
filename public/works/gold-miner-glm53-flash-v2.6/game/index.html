@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <script src="../../../game-i18n.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>黄金矿工 · 山隙寻金</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; overflow:hidden; touch-action:none; }
+  body {
+    background:
+      radial-gradient(circle at 20% 0%, rgba(86,130,108,.35), transparent 42%),
+      radial-gradient(circle at 80% 100%, rgba(105,72,52,.42), transparent 45%),
+      linear-gradient(120deg,#191d24,#262d30 45%,#171b20);
+    display:grid; place-items:center;
+    font-family:"Noto Sans CJK SC",sans-serif;
+  }
+  canvas {
+    display:block;
+    width:min(100vw, calc(100vh * .75));
+    height:auto;
+    aspect-ratio:3/4;
+    box-shadow:0 24px 80px rgba(0,0,0,.55);
+    border-radius:clamp(0px,2.2vmin,18px);
+    user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="540" height="720"></canvas>
+<script>
+(() => {
+"use strict";
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d", { alpha:false });
+const W = 540, H = 720, GROUND = 194;
+const params = new URLSearchParams(location.search);
+const shot = params.get("shot");
+
+let state = shot ? shot : "title";
+let time = 0, last = 0, anim = 0, started = false;
+let score = 0, target = 1200, countdown = 60, flash = 0, resultTime = 0;
+let particles = [], stars = [], dust = [];
+let inputQueue = [], keyLock = false;
+
+const randSeed = shot === "grab" ? 7024 : 90117;
+let seed = randSeed;
+const rand = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+
+const PIVOT = { x:270, y:163 };
+const hook = { angle:0, dir:1, length:62, state:"swing", item:null, speed:730, spin:0, strain:0 };
+const miner = { lean:0, breathe:0 };
+
+function makeStars() {
+  stars.length = 0;
+  for(let i=0;i<70;i++) stars.push({x:rand()*W, y:rand()*(GROUND-40), r:rand()*1.7+.3, p:rand()*Math.PI*2});
+}
+
+function place(objects) {
+  for(let attempt=0;attempt<999;attempt++) {
+    const x = 45 + rand()*(W-90), y = 310 + rand()*(665-310);
+    if(objects.every(o => Math.hypot(o.x-x,o.y-y) > o.r + 46)) return {x,y};
+  }
+  return { x:45+rand()*(W-90), y:310+rand()*355 };
+}
+
+function buildLevel() {
+  seed = randSeed; rand(); makeStars();
+  const defs = [
+    {type:"bigGold", n:2, r:33, value:480, weight:3.4},
+    {type:"smallGold", n:4, r:15, value:150, weight:1.0},
+    {type:"diamond", n:3, r:14, value:680, weight:.65},
+    {type:"stone", n:4, r:24, value:35, weight:4.0},
+    {type:"stone", n:1, r:17, value:20, weight:1.6}
+  ];
+  const list = [];
+  defs.forEach(def => {
+    for(let i=0;i<def.n;i++) {
+      const p = place(list);
+      list.push({ ...def, x:p.x, y:p.y, rot:rand()*Math.PI*2, grabbed:false, face:rand()*Math.PI*2, wob:rand()*6.28 });
+    }
+  });
+  return list;
+}
+let items = buildLevel();
+
+function resetGame() {
+  score = 0; target = 1200; countdown = 60; flash = 0;
+  particles.length = 0; dust.length = 0;
+  items = buildLevel();
+  hook.angle = 0; hook.dir = 1; hook.length = 62; hook.state = "swing"; hook.item = null; hook.spin = 0; hook.strain = 0;
+  miner.lean = 0;
+  state = "playing";
+}
+
+if(shot === "grab") {
+  items = [
+    {type:"bigGold", n:2, r:33, value:480, weight:3.4, x:276, y:435, rot:.2, grabbed:true, face:.6, wob:0},
+    {type:"smallGold",n:4,r:15,value:150,weight:1,x:110,y:360,rot:.5,grabbed:false,face:1,wob:1},
+    {type:"smallGold",n:4,r:15,value:150,weight:1,x:430,y:580,rot:-.4,grabbed:false,face:2,wob:2},
+    {type:"diamond",n:3,r:14,value:680,weight:.65,x:88,y:565,rot:.8,grabbed:false,face:.3,wob:3},
+    {type:"stone",n:4,r:24,value:35,weight:4,x:438,y:370,rot:.2,grabbed:false,face:1.5,wob:0},
+    {type:"stone",n:4,r:24,value:35,weight:4,x:155,y:635,rot:-.2,grabbed:false,face:2.2,wob:1}
+  ];
+  hook.state = "retract"; hook.item = items[0]; hook.length = 305; hook.angle = .028; hook.strain = 1; score=480;
+}
+if(shot === "win") { score = 1250; countdown = 23; resultTime = 0; }
+if(shot === "fail") { score = 780; countdown = 0; resultTime = 0; }
+
+function addItemParticle(item, count, color, speed=1) {
+  for(let i=0;i<count;i++) particles.push({
+    x:item.x + (Math.random()-.5)*item.r, y:item.y + (Math.random()-.5)*item.r,
+    vx:(Math.random()-.5)*70*speed, vy:(Math.random()-.5)*70*speed, life:.7+Math.random()*.4,
+    age:0, r:Math.random()*2.5+.8, color
+  });
+}
+
+function release() {
+  if(hook.state === "swing") {
+    hook.state = "shoot"; hook.speed = 760; hook.item = null; flash = 0;
+    for(let i=0;i<8;i++) dust.push({x:PIVOT.x+(Math.random()-.5)*12,y:PIVOT.y,vx:(Math.random()-.5)*25,vy:20+Math.random()*35,life:.45,age:0,r:Math.random()*3+1});
+  }
+}
+
+function updatePlaying(dt) {
+  miner.breathe = (miner.breathe + dt) % 6.283;
+  flash = Math.max(0, flash - dt*2);
+  particles.forEach(p => { p.age += dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 110*dt; });
+  particles = particles.filter(p => p.age < p.life);
+  dust.forEach(p => { p.age += dt; p.x += p.vx*dt; p.y += p.vy*dt; });
+  dust = dust.filter(p => p.age < p.life);
+
+  if(hook.state === "swing") {
+    hook.angle += hook.dir * 2.25 * dt;
+    if(hook.angle > 1.15) { hook.angle = 1.15; hook.dir = -1; }
+    if(hook.angle < -1.15) { hook.angle = -1.15; hook.dir = 1; }
+    hook.length = 62;
+    miner.lean += ((hook.angle*.25 - miner.lean) * dt * 3);
+  } else if(hook.state === "shoot") {
+    hook.length += hook.speed*dt;
+    const ex = PIVOT.x + Math.sin(hook.angle)*hook.length, ey = PIVOT.y + Math.cos(hook.angle)*hook.length;
+    if(ex<18 || ex>W-18 || ey>H-18) hook.state = "retract";
+    for(const item of items) {
+      if(item.grabbed) continue;
+      if(Math.hypot(ex-item.x, ey-item.y) < item.r + 8) {
+        hook.state = "retract"; hook.item = item; item.grabbed = true;
+        hook.speed = 590 / Math.pow(item.weight, 1.35);
+        hook.strain = Math.min(1, item.weight/4.1);
+        flash = .75; hook.spin = (Math.random()-.5)*1.4;
+        addItemParticle(item, item.type === "diamond" ? 16 : 10, item.type === "stone" ? "#a9a9a5" : "#ffe692", .8);
+        break;
+      }
+    }
+  } else if(hook.state === "retract") {
+    hook.length -= hook.speed*dt;
+    hook.spin *= .985;
+    if(hook.item) {
+      hook.item.x = PIVOT.x + Math.sin(hook.angle)*(hook.length + hook.item.r*.72);
+      hook.item.y = PIVOT.y + Math.cos(hook.angle)*(hook.length + hook.item.r*.72);
+      hook.item.rot += hook.spin*dt;
+      if(hook.strain > .55) hook.item.y += Math.sin(anim*18)*1.8;
+    }
+    if(hook.length <= 62) {
+      hook.length = 62; hook.state = "swing"; miner.lean = hook.angle*.25;
+      if(hook.item) {
+        score += hook.item.value; hook.item.grabbed = true; hook.item.x = -999; hook.item.y = -999;
+        addItemParticle({x:PIVOT.x,y:PIVOT.y+22,r:20}, 20, "#ffd567", 1.4);
+        if(score >= target) { state = "win"; resultTime = 0; }
+        hook.item = null; hook.strain = 0;
+      }
+    }
+  }
+
+  if(!shot && state === "playing") {
+    countdown -= dt;
+    if(countdown <= 0) { countdown = 0; state = "fail"; resultTime = 0; }
+  }
+}
+
+function roundRect(x,y,w,h,r) { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+
+function drawSkyAndMine() {
+  const g = ctx.createLinearGradient(0,0,0,GROUND+90);
+  g.addColorStop(0,"#152034"); g.addColorStop(.62,"#3d5f68"); g.addColorStop(1,"#7fa27e");
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  ctx.save(); ctx.globalCompositeOperation="lighter";
+  stars.forEach(s => { ctx.globalAlpha = .38 + Math.sin(anim*1.4+s.p)*.2; ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,7); ctx.fill(); });
+  ctx.restore();
+  ctx.fillStyle = "rgba(255,238,182,.82)"; ctx.beginPath(); ctx.arc(455,69,34,0,7); ctx.fill();
+  ctx.fillStyle="rgba(255,225,155,.12)"; ctx.beginPath(); ctx.arc(455,69,64,0,7); ctx.fill();
+
+  const ridges = [[.58,"#374b49",300],[-.35,"#2b3b39",210]];
+  ridges.forEach(([o,c,hh]) => { ctx.fillStyle=c; ctx.beginPath(); ctx.moveTo(0,GROUND);
+    for(let x=0;x<=W;x+=25) ctx.lineTo(x, GROUND-32 + Math.sin((x/W)*6.2+o)*hh*.16 - hh*.28);
+    ctx.lineTo(W,GROUND); ctx.closePath(); ctx.fill(); });
+
+  ctx.fillStyle="#553c31"; ctx.fillRect(0,GROUND,W,H-GROUND);
+  for(let i=0;i<38;i++) { const y=GROUND+((i*83)%540), x=((i*187)%W); ctx.fillStyle=i%3?"#5d4438":"#6b4c3d"; ctx.fillRect(x,y,40+i%25,7+i%5); }
+  const soil = ctx.createLinearGradient(0,GROUND,0,H);
+  soil.addColorStop(0,"rgba(84,57,47,.78)"); soil.addColorStop(1,"rgba(21,16,15,.96)");
+  ctx.fillStyle=soil; ctx.fillRect(0,GROUND,W,H-GROUND);
+
+  for(let layer=0;layer<7;layer++) {
+    ctx.strokeStyle = `rgba(${layer%2?"172,120,78":"122,88,63"},${.18+layer*.03})`;
+    ctx.lineWidth = 8-layer; ctx.beginPath();
+    const y = 250+layer*68;
+    ctx.moveTo(-10,y);
+    for(let x=0;x<=W;x+=36) ctx.lineTo(x, y+Math.sin(x*.023+layer*1.7)*8);
+    ctx.stroke();
+  }
+  for(let i=0;i<20;i++) { ctx.fillStyle="rgba(255,255,255,.04)"; ctx.fillRect((i*131)%W, 210+(i*89)%500, 2+((i*7)%18), 2); }
+
+  const grass = ctx.createLinearGradient(0,GROUND-8,0,GROUND+22);
+  grass.addColorStop(0,"#66915a"); grass.addColorStop(1,"#3c5c3b");
+  ctx.fillStyle=grass; ctx.fillRect(0,GROUND-8,W,30);
+  ctx.strokeStyle="#7cb564"; ctx.lineWidth=2;
+  for(let x=8;x<W;x+=14) { ctx.beginPath(); ctx.moveTo(x,GROUND); ctx.quadraticCurveTo(x+(x%3?3:-3),GROUND-10,x+(x%5?7:-7),GROUND-15); ctx.stroke(); }
+}
+
+function drawMiner() {
+  const x = PIVOT.x + miner.lean*20, y=GROUND, breath=Math.sin(miner.breathe)*1.4;
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle="rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(5,4,48,9,0,0,7); ctx.fill();
+  ctx.fillStyle="#6b4a35"; ctx.fillRect(-52,-22,104,24); ctx.fillStyle="#82573e"; ctx.fillRect(-52,-22,104,7);
+  ctx.fillStyle="#4b3428"; for(let i=0;i<5;i++) ctx.fillRect(-48+i*22,-22,5,24);
+  ctx.save(); ctx.translate(0,-22); ctx.rotate(miner.lean*.28);
+  ctx.strokeStyle="#8e9aa4"; ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(-38,-6); ctx.lineTo(38,-6); ctx.stroke();
+  ctx.fillStyle="#59646d"; ctx.fillRect(-46,-12,18,12); ctx.fillRect(28,-12,18,12);
+  ctx.fillStyle="#38434c"; ctx.beginPath(); ctx.arc(0,-8,15,0,7); ctx.fill();
+  ctx.fillStyle="#a8b2bb"; ctx.beginPath(); ctx.arc(0,-8,7,0,7); ctx.fill();
+  ctx.fillStyle="#5d4636"; roundRect(-17,-58+breath,34,42,13); ctx.fill();
+  ctx.fillStyle="#7b5b43"; roundRect(-17,-58+breath,13,42,10); ctx.fill();
+  ctx.fillStyle="#e2b48b"; ctx.beginPath(); ctx.arc(0,-68+breath,14,0,7); ctx.fill();
+  ctx.fillStyle="#2f2620"; ctx.beginPath(); ctx.arc(4,-70+breath,2.2,0,7); ctx.fill();
+  ctx.strokeStyle="#241d18"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-2,-62+breath); ctx.lineTo(9,-62+breath); ctx.stroke();
+  ctx.fillStyle="#ffca5e"; ctx.beginPath(); ctx.moveTo(-15,-75+breath); ctx.lineTo(2,-92+breath); ctx.lineTo(19,-75+breath); ctx.closePath(); ctx.fill();
+  ctx.fillStyle="#e6ac47"; ctx.fillRect(-15,-78+breath,34,5);
+  const armA = hook.state==="swing" ? hook.angle*.42 : hook.angle*.72;
+  ctx.save(); ctx.translate(-15,-48+breath); ctx.rotate(armA-.15); ctx.fillStyle="#7b5b43"; roundRect(-4,0,9,24,5); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(15,-48+breath); ctx.rotate(-armA+.15); ctx.fillStyle="#8b674c"; roundRect(-5,0,9,24,5); ctx.fill(); ctx.restore();
+  ctx.restore(); ctx.restore();
+}
+
+function drawObject(item) {
+  if(item.grabbed && !hook.item) return;
+  const x=item.x, y=item.y, r=item.r, bob = hook.item===item ? 0 : Math.sin(anim*.75+item.wob)*2;
+  ctx.save(); ctx.translate(x,y+bob); ctx.rotate(item.rot); ctx.scale(1 + (hook.item===item && hook.strain>.6?.04:0), 1 - (hook.item===item && hook.strain>.6?.05:0));
+  ctx.fillStyle="rgba(0,0,0,.24)"; ctx.beginPath(); ctx.ellipse(3,r*.72,r*.85,r*.25,0,0,7); ctx.fill();
+  ctx.shadowColor = item.type==="diamond" ? "rgba(110,240,255,.55)" : item.type==="stone" ? "rgba(0,0,0,.5)" : "rgba(255,200,70,.38)";
+  ctx.shadowBlur = item.type==="diamond" ? 25 : 14;
+  if(item.type==="stone") {
+    const g=ctx.createRadialGradient(-r*.3,-r*.35,r*.15,0,0,r*1.1); g.addColorStop(0,"#a7b0ab"); g.addColorStop(.7,"#6f7a75"); g.addColorStop(1,"#474f4b");
+    ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(-r,-r*.2); ctx.quadraticCurveTo(-r*.7,-r,-r*.1,-r*.82); ctx.quadraticCurveTo(r*.7,-r, r*.98,-r*.1); ctx.quadraticCurveTo(r*.8,r*.85,0,r*.88); ctx.quadraticCurveTo(-r*.8,r*.8,-r,-r*.2); ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.18)"; ctx.beginPath(); ctx.ellipse(-r*.25,-r*.32,r*.36,r*.2,-.4,0,7); ctx.fill();
+    ctx.fillStyle="rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(r*.2,r*.22,r*.3,r*.16,.3,0,7); ctx.fill();
+  } else if(item.type==="diamond") {
+    const g=ctx.createLinearGradient(-r,-r,r,r); g.addColorStop(0,"#e9ffff"); g.addColorStop(.35,"#64e8ff"); g.addColorStop(.68,"#2794ff"); g.addColorStop(1,"#a8fbff");
+    ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(0,-r*1.25); ctx.lineTo(r,-r*.25); ctx.lineTo(0,r*1.25); ctx.lineTo(-r,-r*.25); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.65)"; ctx.beginPath(); ctx.moveTo(-r*.2,-r*.9); ctx.lineTo(r*.1,-r*.35); ctx.lineTo(-r*.35,-r*.1); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.45)"; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(0,-r*1.25); ctx.lineTo(0,r*1.25); ctx.stroke();
+  } else {
+    const big = item.type==="bigGold", s=big?1:1;
+    const g=ctx.createRadialGradient(-r*.35,-r*.4,r*.1,0,0,r*1.18);
+    g.addColorStop(0,"#fff7c7"); g.addColorStop(.38,"#ffd95e"); g.addColorStop(.72,"#d99416"); g.addColorStop(1,"#8f5907");
+    ctx.fillStyle=g; ctx.beginPath();
+    ctx.moveTo(-r*.64,-r*.54);
+    ctx.quadraticCurveTo(-r*1.06,-r*.08,-r*.70,r*.42);
+    ctx.quadraticCurveTo(-r*.32,r*.92,r*.20,r*.84);
+    ctx.quadraticCurveTo(r*.92,r*.70,r*.96,r*.10);
+    ctx.quadraticCurveTo(r*.82,-r*.58,r*.32,-r*.74);
+    ctx.quadraticCurveTo(-r*.18,-r*.94,-r*.64,-r*.54);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.5)"; ctx.beginPath(); ctx.ellipse(-r*.25,-r*.28,r*.3,r*.15,-.5,0,7); ctx.fill();
+    ctx.strokeStyle="rgba(255,240,170,.5)"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,r*.52,.4,1.7); ctx.stroke();
+    if(big) { ctx.fillStyle="rgba(255,255,255,.24)"; ctx.beginPath(); ctx.ellipse(r*.28,r*.16,r*.19,r*.08,.7,0,7); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
+function drawPulleyAndRope() {
+  const ex = PIVOT.x + Math.sin(hook.angle)*hook.length;
+  const ey = PIVOT.y + Math.cos(hook.angle)*hook.length;
+  ctx.strokeStyle="rgba(0,0,0,.2)"; ctx.lineWidth=9; ctx.beginPath(); ctx.moveTo(PIVOT.x,PIVOT.y+5); ctx.lineTo(ex,ey+5); ctx.stroke();
+  const grad=ctx.createLinearGradient(PIVOT.x,PIVOT.y,ex,ey);
+  grad.addColorStop(0,"#a67b50"); grad.addColorStop(1,"#d8b488");
+  ctx.strokeStyle=grad; ctx.lineWidth=4.2; ctx.beginPath(); ctx.moveTo(PIVOT.x,PIVOT.y);
+  if(hook.state==="retract" && hook.strain>.4) { const mx=(PIVOT.x+ex)/2, my=(PIVOT.y+ey)/2; ctx.quadraticCurveTo(mx+Math.sin(anim*16)*3, my, ex,ey); } else ctx.lineTo(ex,ey);
+  ctx.stroke();
+  ctx.save(); ctx.translate(ex,ey); ctx.rotate(hook.state==="retract"?hook.spin:hook.angle*.25);
+  ctx.fillStyle="#c9d2d8"; ctx.beginPath(); ctx.arc(0,0,7,0,7); ctx.fill();
+  ctx.strokeStyle="#7f8a92"; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,11,-.7,2.6); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0,0,11,2.8,5.8); ctx.stroke();
+  ctx.fillStyle="#4c555c"; ctx.beginPath(); ctx.arc(0,0,4,0,7); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.translate(PIVOT.x,PIVOT.y);
+  ctx.strokeStyle="#5b4534"; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(0,-14); ctx.lineTo(0,4); ctx.stroke();
+  ctx.fillStyle="#3f4a52"; ctx.beginPath(); ctx.arc(0,0,14,0,7); ctx.fill();
+  ctx.fillStyle="#707d86"; ctx.beginPath(); ctx.arc(0,0,8,0,7); ctx.fill();
+  ctx.strokeStyle="#28313a"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,8,-.8,2.4); ctx.stroke(); ctx.restore();
+}
+
+function drawParticles() {
+  particles.forEach(p => { ctx.globalAlpha=1-p.age/p.life; ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); });
+  ctx.globalAlpha=1;
+  dust.forEach(p => { ctx.globalAlpha=(1-p.age/p.life)*.65; ctx.fillStyle="#cdb497"; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); });
+  ctx.globalAlpha=1;
+}
+
+function drawHud() {
+  ctx.fillStyle="rgba(15,21,25,.72)"; roundRect(14,14,512,72,22); ctx.fill();
+  ctx.strokeStyle="rgba(255,214,110,.35)"; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle="#ffd76a"; ctx.font="700 23px 'Noto Sans CJK SC',sans-serif"; ctx.textAlign="left"; ctx.textBaseline="middle";
+  ctx.fillText(`金额 ${score}`,38,50);
+  ctx.fillStyle="#7ce6c2"; ctx.fillText(`目标 ${target}`,158,50);
+  const urgent = countdown<=10 && state==="playing";
+  ctx.fillStyle = urgent ? (Math.sin(anim*8)>0 ? "#ff8073":"#ff5140") : "#f5f7f8";
+  ctx.textAlign="right"; ctx.fillText(`${Math.ceil(countdown)} 秒`,504,50);
+  const prog=Math.max(0,Math.min(1,score/target));
+  ctx.fillStyle="rgba(255,255,255,.16)"; roundRect(38,71,466,6,3); ctx.fill();
+  ctx.fillStyle="#ffcf5c"; roundRect(38,71,466*prog,6,3); ctx.fill();
+  ctx.textAlign="center";
+}
+
+function overlayBase() {
+  ctx.fillStyle="rgba(9,14,17,.78)"; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle="rgba(255,214,110,.22)"; ctx.lineWidth=2; roundRect(58,92,424,536,36); ctx.stroke();
+}
+
+function drawTitle() {
+  drawSkyAndMine();
+  ctx.fillStyle="rgba(10,16,19,.34)"; ctx.fillRect(0,0,W,H);
+  ctx.save(); ctx.translate(270,205); ctx.rotate(-.03);
+  ctx.font="800 76px 'Noto Sans CJK SC',sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.lineWidth=14; ctx.strokeStyle="#39250e"; ctx.fillStyle="#ffd662"; ctx.strokeText("黄金矿工",0,0); ctx.fillText("黄金矿工",0,0);
+  ctx.restore();
+  ctx.font="500 24px 'Noto Sans CJK SC',sans-serif"; ctx.fillStyle="#d8ece4"; ctx.fillText("山隙寻金 · 一分钟挑战",270,270);
+  ctx.fillStyle="rgba(8,14,17,.7)"; roundRect(98,338,344,204,28); ctx.fill();
+  ctx.strokeStyle="rgba(255,214,110,.25)"; ctx.stroke();
+  ctx.textAlign="left"; ctx.fillStyle="#e6d9ba"; ctx.font="600 22px 'Noto Sans CJK SC',sans-serif";
+  ctx.fillText("点击 / 触摸 / 空格",126,380); ctx.fillText("放钩并收回矿物",126,412);
+  ctx.textAlign="right"; ctx.font="700 22px 'Noto Sans CJK SC',sans-serif";
+  ctx.fillStyle="#ffd662"; ctx.fillText("目标 1200",414,380);
+  ctx.fillStyle="#7ce6c2"; ctx.fillText("限时 60 秒",414,412);
+  ctx.fillStyle="rgba(255,255,255,.24)"; ctx.fillRect(126,438,288,1);
+  ctx.textAlign="center"; ctx.font="500 20px 'Noto Sans CJK SC',sans-serif"; ctx.fillStyle="#a9c5bb";
+  ctx.fillText("越重的矿藏，绞盘越吃力",270,474); ctx.fillText("钻石亮而轻，大金块沉而值钱",270,505);
+  const pulse = shot ? 0 : .5+Math.sin(anim*2)*.5;
+  ctx.fillStyle=`rgba(255,205,88,${.86+pulse*.14})`; roundRect(175,558,190,62,31); ctx.fill();
+  ctx.fillStyle="#2f210c"; ctx.font="800 28px 'Noto Sans CJK SC',sans-serif"; ctx.fillText("开始挖矿",270,590);
+  ctx.font="500 18px 'Noto Sans CJK SC',sans-serif"; ctx.fillStyle="rgba(230,220,190,.65)"; ctx.fillText("原创 Canvas 手绘场景",270,668);
+}
+
+function drawEnd(win) {
+  drawSkyAndMine(); drawMiner(); items.forEach(drawObject); drawPulleyAndRope(); drawParticles(); drawHud();
+  overlayBase();
+  ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.font="800 58px 'Noto Sans CJK SC',sans-serif";
+  ctx.lineWidth=10; ctx.strokeStyle=win?"#203a26":"#3c1a17";
+  ctx.fillStyle=win?"#8ef7c1":"#ff8d78"; ctx.strokeText(win?"过关！":"时间到了",270,215); ctx.fillText(win?"过关！":"时间到了",270,215);
+  ctx.font="600 30px 'Noto Sans CJK SC',sans-serif"; ctx.fillStyle="#f3e4bd"; ctx.fillText(`最终金额：${score}`,270,291);
+  ctx.font="500 23px 'Noto Sans CJK SC',sans-serif"; ctx.fillStyle="#9fbdb2"; ctx.fillText(`目标金额：${target}`,270,333);
+  ctx.font="500 22px 'Noto Sans CJK SC',sans-serif"; ctx.fillStyle=win?"#d5f3e3":"#efd5cf";
+  ctx.fillText(win?"矿筐满载，稳稳收工！":"还差一些金光，下次更准一点。",270,386);
+  ctx.save(); ctx.translate(270,470); win?ctx.rotate(-.1):ctx.rotate(.08);
+  if(win) { const g=ctx.createRadialGradient(-12,-10,3,0,0,44); g.addColorStop(0,"#fff4b8"); g.addColorStop(1,"#c98a13"); ctx.fillStyle=g; ctx.beginPath();
+      for(let i=0;i<9;i++){const a=i/9*6.28, rr=44*(i%2?.78:1); ctx[i?"lineTo":"moveTo"](Math.cos(a)*rr,Math.sin(a)*rr*.72);} ctx.closePath(); ctx.fill();
+      ctx.fillStyle="rgba(255,255,255,.5)"; ctx.beginPath(); ctx.ellipse(-10,-12,13,6,-.5,0,7); ctx.fill();
+  } else {
+    ctx.save(); ctx.rotate(-.18);
+    ctx.fillStyle="#8b6540"; roundRect(-7,-44,14,94,7); ctx.fill();
+    ctx.fillStyle="#6a4b31"; roundRect(-7,-44,5,94,4); ctx.fill();
+    const hg=ctx.createLinearGradient(0,-38,0,-8); hg.addColorStop(0,"#b9c5cc"); hg.addColorStop(1,"#64707a");
+    ctx.fillStyle=hg; ctx.beginPath(); ctx.moveTo(-42,-19); ctx.quadraticCurveTo(-6,-52,42,-24); ctx.quadraticCurveTo(0,-35,-42,-19); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  const pulse = shot?0:(.5+Math.sin(anim*2.4)*.5);
+  ctx.fillStyle=win?`rgba(126,231,181,${.9+pulse*.1})`:`rgba(255,129,111,${.9+pulse*.1})`;
+  roundRect(160,542,220,63,31); ctx.fill();
+  ctx.fillStyle=win?"#153224":"#3b1a16"; ctx.font="800 27px 'Noto Sans CJK SC',sans-serif"; ctx.fillText("重新开始",270,575);
+}
+
+function drawGrabFX() {
+  if(hook.item && hook.item.type==="bigGold") {
+    const x=hook.item.x,y=hook.item.y;
+    ctx.save(); ctx.globalCompositeOperation="lighter";
+    const g=ctx.createRadialGradient(x,y,4,x,y,110); g.addColorStop(0,"rgba(255,210,110,.30)"); g.addColorStop(1,"rgba(255,190,70,0)");
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,110,0,7); ctx.fill();
+    ctx.strokeStyle="rgba(255,238,170,.75)"; ctx.lineWidth=2.5; ctx.beginPath();
+    for(let i=0;i<7;i++){ const a=i/7*6.283+anim*1.1, rr1=38+Math.sin(anim*8+i)*3, rr2=rr1+8+Math.sin(anim*6+i*2)*3;
+      ctx.moveTo(x+Math.cos(a)*rr1,y+Math.sin(a)*rr1*.72); ctx.lineTo(x+Math.cos(a)*rr2,y+Math.sin(a)*rr2*.72); }
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function render() {
+  ctx.textBaseline="alphabetic"; ctx.textAlign="left";
+  if(state==="title") { drawTitle(); return; }
+  if(state==="win") { drawEnd(true); return; }
+  if(state==="fail") { drawEnd(false); return; }
+  drawSkyAndMine();
+  items.forEach(drawObject);
+  drawMiner();
+  drawPulleyAndRope();
+  drawGrabFX();
+  drawParticles();
+  drawHud();
+  if(flash>0) { ctx.fillStyle=`rgba(255,234,180,${flash*.14})`; ctx.fillRect(0,0,W,H); }
+}
+
+function toCanvasPoint(clientX,clientY) {
+  const r=canvas.getBoundingClientRect();
+  return { x:(clientX-r.left)*W/r.width, y:(clientY-r.top)*H/r.height };
+}
+
+function action() {
+  if(state==="title") resetGame();
+  else if(state==="playing") release();
+  else if(state==="win"||state==="fail") { shot ? resetGame() : resetGame(); }
+}
+
+canvas.addEventListener("pointerdown", e => { e.preventDefault(); action(); });
+addEventListener("keydown", e => {
+  if(e.code==="Space" && !keyLock) { keyLock=true; e.preventDefault(); action(); }
+});
+addEventListener("keyup", e => { if(e.code==="Space") keyLock=false; });
+
+function frame(t) {
+  const dt = Math.min(.033, (t-last)/1000 || 0);
+  last=t;
+  if(!shot) { time+=dt; anim+=dt; updatePlaying(dt); if(state!=="playing") resultTime+=dt; }
+  else anim = shot==="grab" ? 1.18 : 0;
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
