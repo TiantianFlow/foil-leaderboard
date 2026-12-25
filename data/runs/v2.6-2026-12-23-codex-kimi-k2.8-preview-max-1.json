@@ -6,17 +6,19 @@
     "web": "none"
   },
   "contestant": "codex-kimi-k2.8-preview-max",
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "status": "valid",
   "harnessVersion": "0.177.4",
-  "seconds": 15878.8,
+  "seconds": 16279.8,
   "cost": {
     "basis": "subscription",
-    "equivalentUsd": 17.6476
+    "equivalentUsd": 18.1083
   },
   "results": [
     {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 284.8, "costUsd": 0.294},
     {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 201.7, "costUsd": 0.2173},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 119.7, "costUsd": 0.1237},
+    {"task": "Q04", "revision": 1, "rounds": ["fail"], "seconds": 281.3, "costUsd": 0.337},
     {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 264.1, "costUsd": 0.2736},
     {"task": "Q06", "revision": 1, "rounds": ["pass"], "seconds": 570.7, "costUsd": 0.3352},
     {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 690.3, "costUsd": 0.6494},
