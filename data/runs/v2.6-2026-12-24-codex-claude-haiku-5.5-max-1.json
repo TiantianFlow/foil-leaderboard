@@ -6,26 +6,29 @@
     "web": "none"
   },
   "contestant": "codex-claude-haiku-5.5-max",
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "status": "valid",
   "harnessVersion": "0.177.4",
-  "seconds": 16588.3,
+  "seconds": 25059.5,
   "cost": {
     "basis": "metered",
-    "usd": 2.6209
+    "usd": 4.0417
   },
   "results": [
-    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 681.2, "costUsd": 0.069088},
-    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 325.0, "costUsd": 0.033261},
-    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 358.8, "costUsd": 0.032283},
-    {"task": "Q04", "revision": 1, "rounds": ["fail"], "seconds": 1576.9, "costUsd": 0.273176},
-    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 476.0, "costUsd": 0.048317},
-    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 681.4, "costUsd": 0.069964},
-    {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 1081.8, "costUsd": 0.117219},
-    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 668.9, "costUsd": 0.067095},
-    {"task": "Q11", "revision": 2, "rounds": ["fail", "pass"], "seconds": 2214.8, "costUsd": 0.21368},
-    {"task": "Q12", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2120.5, "costUsd": 0.230114},
-    {"task": "Q13", "revision": 2, "rounds": ["fail", "pass"], "seconds": 3078.0, "costUsd": 1.130723},
-    {"task": "Q15", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 3325.0, "costUsd": 0.335975}
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 681.2, "costUsd": 0.0691},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 325.0, "costUsd": 0.0333},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 358.8, "costUsd": 0.0323},
+    {"task": "Q04", "revision": 1, "rounds": ["fail"], "seconds": 1576.9, "costUsd": 0.2732},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 476.0, "costUsd": 0.0483},
+    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 681.4, "costUsd": 0.07},
+    {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 1081.8, "costUsd": 0.1172},
+    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 3484.0, "costUsd": 0.8764},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 668.9, "costUsd": 0.0671},
+    {"task": "Q10", "revision": 2, "rounds": ["regression", "regression", "regression"], "seconds": 2884.2, "costUsd": 0.3357},
+    {"task": "Q11", "revision": 2, "rounds": ["fail", "pass"], "seconds": 2214.8, "costUsd": 0.2137},
+    {"task": "Q12", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2120.5, "costUsd": 0.2301},
+    {"task": "Q13", "revision": 2, "rounds": ["fail", "pass"], "seconds": 3078.0, "costUsd": 1.1307},
+    {"task": "Q14", "revision": 2, "rounds": ["regression", "pass"], "seconds": 2103.0, "costUsd": 0.2086},
+    {"task": "Q15", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 3325.0, "costUsd": 0.336}
   ]
 }
