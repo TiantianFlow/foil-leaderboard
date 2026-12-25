@@ -37,12 +37,12 @@
   "Q08": {
    "kind": "code",
    "revision": 2,
-   "tier": "expert"
+   "tier": "normal"
   },
   "Q09": {
    "kind": "code",
    "revision": 2,
-   "tier": "normal"
+   "tier": "expert"
   },
   "Q10": {
    "kind": "code",

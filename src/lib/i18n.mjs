@@ -173,6 +173,7 @@ const STRINGS = {
   firstPassN: { zh: '场一轮就过', en: 'passed on the first round' },
   whiteN: { zh: '次白灯', en: 'white lamps' },
   usedRev: { zh: '用的是 {task} {rev}。', en: 'Uses {task} {rev}. ' },
+  otherRev: { zh: '和 {bank} 的不是同一道考题。', en: 'Not the same exam as in {bank}. ' },
   differs: { zh: '在这个大版本里是{tier}题，{n} 次机会，最多得 {max} 分。', en: 'In this release it is a {tier} task, with {n} chances and up to {max} points.' },
   pointsMax: { zh: '/{n} 分', en: '/{n} pts' },
   timeLabel: { zh: '用时', en: 'Time' },
