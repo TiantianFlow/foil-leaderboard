@@ -16,8 +16,8 @@
   },
   "results": [
     {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 746.5, "costUsd": 0.1782},
-    {"task": "Q08", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2484.3, "costUsd": 0.6318},
-    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 256.2, "costUsd": 0.064},
+    {"task": "Q08", "revision": 2, "rounds": ["pass"], "seconds": 256.2, "costUsd": 0.064},
+    {"task": "Q09", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2484.3, "costUsd": 0.6318},
     {"task": "Q10", "revision": 2, "rounds": ["regression", "regression", "regression"], "seconds": 1632.9, "costUsd": 0.4082},
     {"task": "Q11", "revision": 2, "rounds": ["regression", "pass"], "seconds": 1190.5, "costUsd": 0.2813},
     {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 557.7, "costUsd": 0.1377},
