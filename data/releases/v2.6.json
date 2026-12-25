@@ -1,7 +1,7 @@
 {
  "release": "v2.6",
  "name": "题库 v2.6",
- "status": "running",
+ "status": "scored",
  "network": "open",
  "opened": "2026-12-23",
  "tasks": {
@@ -89,7 +89,6 @@
   "codex-gpt-6.2-sol-max",
   "codex-muse-ember-1.1-max",
   "codex-deepseek-v4.1-flash-max",
-  "codex-claude-sonnet-5.6-max",
   "codex-gpt-6.3-astra-max",
   "codex-minimax-m4-max",
   "codex-kimi-k3.2-flash-max",

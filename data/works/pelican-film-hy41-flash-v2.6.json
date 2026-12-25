@@ -1,0 +1,19 @@
+{
+  "id": "pelican-film-hy41-flash-v2.6",
+  "task": "V-02",
+  "release": "v2.6",
+  "revision": 2,
+  "network": "open",
+  "contestant": "codex-hy4.1-flash-max",
+  "date": "2026-12-24",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "大鱼管饱",
+  "spoiler": "鹈鹕一路张嘴白吃鱼摊扔来的小鱼，摊主甩来一条大金枪鱼，把它的喉囊撑成热气球，连人带车原地起飞，腿还在拼命蹬。",
+  "titleEn": "One big fish",
+  "spoilerEn": "The pelican keeps its beak open for free little fish thrown from a fish stall. Then the owner flings a huge tuna, and its pouch swells into a hot-air balloon. Bird and bicycle lift off, legs still pedalling."
+}

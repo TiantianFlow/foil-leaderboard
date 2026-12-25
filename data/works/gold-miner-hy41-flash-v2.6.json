@@ -1,0 +1,21 @@
+{
+  "id": "gold-miner-hy41-flash-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-hy4.1-flash-max",
+  "date": "2026-12-24",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "黄昏峡谷",
+  "quote": "用黄昏峡谷与羊皮木牌的暖色手绘质感，把矿工、绞盘和分面发光的宝藏全部以 Canvas 2D 代码绘出，抓住大金块时用受力波环、星屑、汗滴与「好沉！」表现沉甸甸的拉扯瞬间。",
+  "titleEn": "Canyon at dusk",
+  "quoteEn": "A dusk canyon and parchment-and-wood signs set a warm, hand-drawn feel. The miner, the winch, and the faceted, glowing treasure are all drawn in Canvas 2D code. Catching a big nugget brings impact rings, stardust, sweat drops, and a cry of “Heavy!” to show the strain."
+}

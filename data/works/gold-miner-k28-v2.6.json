@@ -1,0 +1,21 @@
+{
+  "id": "gold-miner-k28-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-kimi-k2.8-preview-max",
+  "date": "2026-12-24",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "暮色金矿",
+  "quote": "以「暮色金矿」为基调——橙紫渐变的黄昏天空下站着圆滚亲切的胡子矿工，深棕土层里嵌着带手工捶打感的金块、切面钻石与灰石头，暖金与暗土的强对比让「钩中大金块拉回来」那一瞬间最有光彩。",
+  "titleEn": "Gold mine at dusk",
+  "quoteEn": "The keynote is a gold mine at dusk: a round, friendly bearded miner stands under an orange-to-purple sky, while hammered-looking nuggets, faceted diamonds, and grey rocks sit in dark brown earth. Warm gold against dark soil makes hauling back a big nugget the brightest moment."
+}

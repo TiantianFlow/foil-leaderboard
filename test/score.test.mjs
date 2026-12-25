@@ -135,9 +135,17 @@ test('本版考过就用本版，没考过才沿用上一版，不平均出跨�
 
 test('一位选手重考，不挡别人沿用同一道没改过的题', () => {
   const carried = attempts(db, { release: 'v2.6', task: 'Q06' });
-  assert.equal(carried.length, 15);
+  assert.equal(carried.length, 14);
   assert.equal(carried.filter((x) => x.pass).length, 4);
   assert.equal(attempts(db, { release: 'v2.6', contestant: 'codex-glm-5.4-max', task: 'Q06' }).every((x) => x.run.release === 'v2.6'), true);
+});
+
+test('拿出名单、本版又没考过的选手，不靠沿用的旧成绩出现在这一版', () => {
+  const sonnet = 'codex-claude-sonnet-5.6-max';
+  assert.equal(attempts(db, { release: 'v2.6', contestant: sonnet }).length, 0);
+  assert.equal(summary(db, 'v2.5', sonnet).covered.length, 15);
+  const listed = fromFiles([], () => {}); listed.by.releases.get('v2.6').roster.push(sonnet);
+  assert.equal(attempts(listed, { release: 'v2.6', contestant: sonnet }).length, 6);
 });
 
 test('同一大版本里同一道题考过几遍，仍按题取平均', () => {
