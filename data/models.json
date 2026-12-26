@@ -110,5 +110,10 @@
   "id": "gemini-helium",
   "name": "Gemini {{PERSON_49ffyowc}}",
   "vendor": "Google"
+ },
+ {
+  "id": "mimo-v2.6-flash",
+  "name": "MiMo V2.6 Flash",
+  "vendor": "小米"
  }
 ]

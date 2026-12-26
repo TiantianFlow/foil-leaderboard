@@ -1,0 +1,33 @@
+{
+  "id": "v2.6-2026-12-26-codex-mimo-v2.6-flash-max-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-mimo-v2.6-flash-max",
+  "date": "2026-12-26",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 11837.7,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.6434
+  },
+  "results": [
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 781.7, "costUsd": 0.0196},
+    {"task": "Q02", "revision": 1, "rounds": ["fail"], "seconds": 261.0, "costUsd": 0.0094},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 367.0, "costUsd": 0.0104},
+    {"task": "Q04", "revision": 1, "rounds": ["fail"], "seconds": 1214.5, "costUsd": 0.0309},
+    {"task": "Q05", "revision": 1, "rounds": ["fail"], "seconds": 347.2, "costUsd": 0.0161},
+    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 619.5, "costUsd": 0.0162},
+    {"task": "Q08", "revision": 2, "rounds": ["fail"], "seconds": 275.5, "costUsd": 0.0128},
+    {"task": "Q09", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 2210.3, "costUsd": 0.1516},
+    {"task": "Q10", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1589.4, "costUsd": 0.057},
+    {"task": "Q11", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1159.8, "costUsd": 0.0938},
+    {"task": "Q12", "revision": 2, "rounds": ["fail", "pass"], "seconds": 1864.3, "costUsd": 0.0501},
+    {"task": "Q13", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 752.6, "costUsd": 0.1239},
+    {"task": "Q14", "revision": 2, "rounds": ["pass"], "seconds": 185.2, "costUsd": 0.0261},
+    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 209.7, "costUsd": 0.0255}
+  ]
+}
