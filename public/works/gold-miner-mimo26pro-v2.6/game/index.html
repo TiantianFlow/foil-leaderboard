@@ -1,0 +1,1526 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#183b3e">
+<title>黄金矿工 · 地心拾光</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 36%, #34534e 0%, #1a3538 54%, #11272d 100%);
+  overscroll-behavior: none;
+}
+#frame {
+  width: min(100vw, 75vh);
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: #f4eedc;
+  box-shadow: 0 16px 70px #07171b80, 0 0 0 1px #e9dcb324;
+  position: relative;
+}
+@supports (height: 100dvh) {
+  #frame { width: min(100vw, 75dvh); }
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  font-family: "Noto Sans CJK SC", sans-serif;
+}
+canvas:focus-visible { box-shadow: inset 0 0 0 3px #dca950; }
+</style>
+</head>
+<body>
+<main id="frame">
+<canvas id="game" width="540" height="720" tabindex="0" role="application" aria-label="黄金矿工，地心拾光。点击、触摸或按空格开始和放钩。60秒内收获650元即可过关。"></canvas>
+</main>
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const context = canvas.getContext('2d', { alpha: false });
+  const WIDTH = 540;
+  const HEIGHT = 720;
+  const FONT = '"Noto Sans CJK SC", sans-serif';
+  const TARGET = 650;
+  const LIMIT = 60;
+  const PIVOT = { x: 270, y: 232 };
+  const GROUND = 216;
+  const BOTTOM = 676;
+  const query = new URLSearchParams(location.search);
+  const requestedShot = query.get('shot');
+  const shotMode = ['title', 'grab', 'win', 'fail'].includes(requestedShot);
+  const PALETTE = {
+    paper: '#f4eedc',
+    paperLight: '#faf4e4',
+    ink: '#1d4143',
+    muted: '#77857a',
+    gold: '#e9b85f',
+    copper: '#ad7135',
+    mint: '#8ed4c4',
+    orange: '#c96c43',
+    line: '#d9d3bc',
+    deep: '#13333c'
+  };
+  const minerals = {
+    big: { name: '大金块', value: 350, weight: 3.2, speed: 108, radius: 42, color: '#e9b85f' },
+    small: { name: '小金块', value: 150, weight: 1.1, speed: 220, radius: 20, color: '#e9b85f' },
+    diamond: { name: '钻石', value: 250, weight: 0.6, speed: 280, radius: 22, color: '#8ed4c4' },
+    stone: { name: '石头', value: 50, weight: 2.4, speed: 145, radius: 25, color: '#a3ada0' }
+  };
+  const layout = [
+    ['big', 343, 501, 43],
+    ['big', 108, 409, 35],
+    ['big', 397, 583, 38],
+    ['small', 204, 338, 19],
+    ['small', 444, 340, 18],
+    ['small', 214, 605, 20],
+    ['small', 76, 512, 18],
+    ['diamond', 161, 505, 23],
+    ['diamond', 453, 471, 22],
+    ['diamond', 311, 615, 22],
+    ['stone', 62, 353, 23],
+    ['stone', 254, 589, 26],
+    ['stone', 467, 592, 25],
+    ['stone', 434, 403, 23]
+  ];
+
+  function seeded(seed) {
+    let value = seed >>> 0;
+    return () => {
+      value = (Math.imul(1664525, value) + 1013904223) >>> 0;
+      return value / 4294967296;
+    };
+  }
+
+  const random = seeded(70831);
+  const paperGrain = Array.from({ length: 380 }, () => ({
+    x: random() * WIDTH, y: random() * HEIGHT, radius: 0.25 + random() * 0.7,
+    alpha: 0.025 + random() * 0.035
+  }));
+  const sediment = Array.from({ length: 175 }, () => ({
+    x: 12 + random() * 516, y: random(), size: 2 + random() * 10,
+    angle: random(), kind: random() > 0.8
+  }));
+  const rocks = Array.from({ length: 34 }, () => ({
+    x: 17 + random() * 506, y: random(), size: 3 + random() * 13, angle: random() * 3
+  }));
+  const celebration = Array.from({ length: 37 }, () => ({
+    x: 22 + random() * 496, y: 134 + random() * 509,
+    size: 3 + random() * 4, angle: random() * Math.PI * 2,
+    color: ['#e7b45c', '#9acabc', '#d78860', '#f2e6bf'][Math.floor(random() * 4)]
+  }));
+
+  let pixelScale = 1;
+  let state;
+  let lastFrame = null;
+
+  function rounded(ctx, positionX, positionY, width, height, radius, fill, stroke, lineWidth = 1) {
+    const corner = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(positionX + corner, positionY);
+    ctx.arcTo(positionX + width, positionY, positionX + width, positionY + height, corner);
+    ctx.arcTo(positionX + width, positionY + height, positionX, positionY + height, corner);
+    ctx.arcTo(positionX, positionY + height, positionX, positionY, corner);
+    ctx.arcTo(positionX, positionY, positionX + width, positionY, corner);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+  }
+
+  function path(ctx, points, fill, stroke, width = 1) {
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let index = 1; index < points.length; index++) ctx.lineTo(points[index][0], points[index][1]);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
+  }
+
+  function line(ctx, points, color, width = 1) {
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let index = 1; index < points.length; index++) ctx.lineTo(points[index][0], points[index][1]);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+
+  function ellipse(ctx, positionX, positionY, radiusX, radiusY, fill, stroke, width = 1) {
+    ctx.beginPath();
+    ctx.ellipse(positionX, positionY, radiusX, radiusY, 0, 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
+  }
+
+  function circle(ctx, positionX, positionY, radius, fill, stroke, width = 1) {
+    ellipse(ctx, positionX, positionY, radius, radius, fill, stroke, width);
+  }
+
+  function text(ctx, value, positionX, positionY, size, color = PALETTE.ink, weight = 500, align = 'left') {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(value, positionX, positionY);
+  }
+
+  function spacedText(ctx, value, positionX, positionY, size, spacing, color, weight = 600) {
+    const characters = Array.from(value);
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    let cursor = positionX;
+    for (const character of characters) {
+      text(ctx, character, cursor, positionY, size, color, weight);
+      cursor += ctx.measureText(character).width + spacing;
+    }
+  }
+
+  function spark(ctx, positionX, positionY, radius, color, rotation = 0) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.rotate(rotation);
+    path(ctx, [[0, -radius], [radius * 0.25, -radius * 0.25], [radius, 0],
+      [radius * 0.25, radius * 0.25], [0, radius], [-radius * 0.25, radius * 0.25],
+      [-radius, 0], [-radius * 0.25, -radius * 0.25]], color);
+    ctx.restore();
+  }
+
+  function arrow(ctx, positionX, positionY, color, size = 7, direction = 1) {
+    line(ctx, [[positionX - size, positionY], [positionX + size, positionY]], color, 2);
+    line(ctx, [[positionX + size - 5, positionY - 5], [positionX + size, positionY], [positionX + size - 5, positionY + 5]], color, 2);
+    if (direction === -1) {
+      line(ctx, [[positionX - size + 5, positionY - 5], [positionX - size, positionY], [positionX - size + 5, positionY + 5]], color, 2);
+    }
+  }
+
+  function brandMark(ctx, positionX, positionY, scale = 1) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.scale(scale, scale);
+    circle(ctx, 0, 0, 15, null, PALETTE.copper, 1.2);
+    path(ctx, [[0, -11], [8, 0], [0, 11], [-8, 0]], PALETTE.gold, PALETTE.ink, 1.1);
+    line(ctx, [[0, -8], [-3, 0], [0, 8]], '#fff0c6', 1.2);
+    line(ctx, [[-6, 0], [6, 0]], '#b6803e', 1);
+    spark(ctx, 11, -12, 3.4, PALETTE.copper);
+    ctx.restore();
+  }
+
+  function hookGlyph(ctx, positionX, positionY, scale, color) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.scale(scale, scale);
+    line(ctx, [[0, -10], [0, 3]], color, 2);
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.bezierCurveTo(-11, 12, 9, 14, 7, 3);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    circle(ctx, 0, -10, 2, PALETTE.paper, color, 1.5);
+    ctx.restore();
+  }
+
+  function gear(ctx, positionX, positionY, radius, fill, stroke, rotation = 0) {
+    const points = [];
+    for (let index = 0; index < 32; index++) {
+      const angle = index * Math.PI / 16 + rotation;
+      const toothRadius = index % 4 === 0 || index % 4 === 3 ? radius : radius * 0.85;
+      points.push([positionX + Math.cos(angle) * toothRadius, positionY + Math.sin(angle) * toothRadius]);
+    }
+    path(ctx, points, fill, stroke, 1.2);
+  }
+
+  function createOres() {
+    return layout.map((entry, index) => ({
+      id: index, type: entry[0], x: entry[1], y: entry[2],
+      radius: entry[3], rotation: Math.sin(index * 2.6) * 0.16, active: true
+    }));
+  }
+
+  function newGame() {
+    return {
+      scene: 'playing', phase: 'idle', amount: 0, remaining: LIMIT,
+      elapsed: 0, visualTime: 0, swingTime: 0, aim: 0.12,
+      direction: { positionX: Math.sin(0.12), positionY: Math.cos(0.12) },
+      ropeLength: 91, held: null, grabClock: 0, haulStart: 91,
+      ores: createOres(), particles: [], reward: null,
+      notice: '', noticeTime: 0, scorePulse: 0, cooldown: 0,
+      doneTime: 0, usedTime: 0
+    };
+  }
+
+  function makeTitle() {
+    const titleOres = [
+      ['big', 310, 520, 47], ['small', 139, 552, 22],
+      ['diamond', 112, 449, 25], ['diamond', 259, 621, 22],
+      ['stone', 62, 620, 27], ['stone', 461, 588, 29],
+      ['small', 449, 437, 20]
+    ];
+    return {
+      ...newGame(), scene: 'title', visualTime: 2.2,
+      ores: titleOres.map((entry, index) => ({
+        id: index, type: entry[0], positionX: entry[1], positionY: entry[2],
+        radius: entry[3], rotation: Math.sin(index * 2.6) * 0.12, active: true
+      })),
+      direction: { positionX: -0.46, positionY: Math.sqrt(1 - 0.46 * 0.46) }, ropeLength: 113
+    };
+  }
+
+  function makeShot(name) {
+    if (name === 'title') return makeTitle();
+    const game = newGame();
+    game.visualTime = name === 'grab' ? 2.25 : 1.8;
+    if (name === 'grab') {
+      game.amount = 300;
+      game.remaining = 42;
+      game.elapsed = 18;
+      game.phase = 'pulling';
+      game.ores[0].active = false;
+      game.held = { ...game.ores[0], active: true };
+      game.direction = { x: Math.sin(0.16), y: Math.cos(0.16) };
+      game.ropeLength = 180;
+      game.haulStart = 286;
+      game.grabClock = 1.25;
+    } else if (name === 'win') {
+      game.scene = 'win';
+      game.amount = 800;
+      game.remaining = 31;
+      game.elapsed = 29;
+      game.usedTime = 29;
+      game.ores[0].active = false;
+      game.ores[3].active = false;
+    } else {
+      game.scene = 'fail';
+      game.amount = 350;
+      game.remaining = 0;
+      game.elapsed = 60;
+      game.usedTime = 60;
+      game.ores[0].active = false;
+    }
+    return game;
+  }
+
+  function resize() {
+    const rectangle = canvas.getBoundingClientRect();
+    const density = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(rectangle.width * density);
+    canvas.height = Math.round(rectangle.height * density);
+    pixelScale = canvas.width / WIDTH;
+    render();
+  }
+
+  function getHook() {
+    return {
+      x: PIVOT.x + state.direction.x * state.ropeLength,
+      y: PIVOT.y + state.direction.y * state.ropeLength
+    };
+  }
+
+  function getHeldCenter(game = state) {
+    if (!game.held) return null;
+    const distance = game.ropeLength + game.held.radius * 0.95 + 12;
+    return {
+      x: PIVOT.x + game.direction.x * distance,
+      y: PIVOT.y + game.direction.y * distance
+    };
+  }
+
+  function startGame() {
+    state = newGame();
+    lastFrame = performance.now();
+    render();
+  }
+
+  function action() {
+    canvas.focus({ preventScroll: true });
+    if (shotMode) return;
+    if (state.scene === 'title' || state.scene === 'win' || state.scene === 'fail') {
+      startGame();
+      return;
+    }
+    if (state.phase !== 'idle' || state.cooldown > 0 || state.remaining <= 0) return;
+    state.phase = 'extending';
+    state.noticeTime = 0;
+    state.grabClock = 0;
+  }
+
+  function burst(positionX, positionY, color, count, strength = 1) {
+    for (let index = 0; index < count; index++) {
+      const angle = index * 2.39996;
+      const speed = (25 + (index % 5) * 14) * strength;
+      state.particles.push({
+        positionX, positionY, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 20,
+        life: 0.55 + (index % 4) * 0.12, age: 0, color,
+        size: 1.2 + (index % 3) * 0.8, star: index % 3 === 0
+      });
+    }
+  }
+
+  function grabOre(ore) {
+    ore.active = false;
+    state.held = ore;
+    state.phase = 'pulling';
+    state.ropeLength = Math.max(23, state.ropeLength);
+    state.haulStart = state.ropeLength;
+    state.grabClock = 0;
+    burst(ore.x, ore.y, minerals[ore.type].color, ore.type === 'big' ? 16 : 9, 1.2);
+  }
+
+  function collectOre() {
+    const ore = state.held;
+    const mineral = minerals[ore.type];
+    state.amount += mineral.value;
+    state.scorePulse = 1;
+    state.reward = { name: mineral.name, value: mineral.value, age: 0 };
+    burst(229, 202, mineral.color, 18, 1.2);
+    state.held = null;
+    state.phase = 'idle';
+    state.ropeLength = 91;
+    state.cooldown = 0.24;
+    state.notice = `收回${mineral.name}，收获 ¥${mineral.value}`;
+    state.noticeTime = 1.9;
+    if (state.amount >= TARGET) finish('win');
+  }
+
+  function finish(result) {
+    state.scene = result;
+    state.phase = 'idle';
+    state.held = null;
+    state.usedTime = Math.min(LIMIT, state.elapsed);
+    state.doneTime = 0;
+    state.direction = { x: 0, y: 1 };
+    state.ropeLength = 91;
+  }
+
+  function circleHit(ore, previousLength, currentLength) {
+    const offsetX = ore.x - PIVOT.x;
+    const offsetY = ore.y - PIVOT.y;
+    const projection = offsetX * state.direction.x + offsetY * state.direction.y;
+    const perpendicular = offsetX * state.direction.y - offsetY * state.direction.x;
+    const radius = ore.radius + 5;
+    if (Math.abs(perpendicular) > radius) return null;
+    const root = Math.sqrt(radius * radius - perpendicular * perpendicular);
+    const entry = projection - root;
+    if (entry < previousLength - 3 || entry > currentLength + 2 || entry < 14) return null;
+    return Math.max(23, entry - 12);
+  }
+
+  function update(dt, realDelta) {
+    state.visualTime += dt;
+    if (state.scene === 'playing') {
+      state.elapsed += realDelta;
+      state.remaining = Math.max(0, LIMIT - state.elapsed);
+      if (state.remaining <= 0 && state.amount < TARGET) finish('fail');
+      if (state.scene === 'playing') {
+        state.cooldown = Math.max(0, state.cooldown - dt);
+        state.scorePulse = Math.max(0, state.scorePulse - dt * 2.8);
+        state.noticeTime = Math.max(0, state.noticeTime - dt);
+        if (state.reward) {
+          state.reward.age += dt;
+          if (state.reward.age > 1.5) state.reward = null;
+        }
+        if (state.phase === 'idle') {
+          state.swingTime += dt;
+          state.aim = Math.sin(0.3 + state.swingTime * 1.62) * 1.035;
+          state.direction = { x: Math.sin(state.aim), y: Math.cos(state.aim) };
+          state.ropeLength += (91 - state.ropeLength) * Math.min(1, dt * 8);
+        } else if (state.phase === 'extending') {
+          const previousLength = state.ropeLength;
+          state.ropeLength += 535 * dt;
+          let hit = null;
+          let nearest = Infinity;
+          for (const ore of state.ores) {
+            if (!ore.active) continue;
+            const distance = circleHit(ore, previousLength, state.ropeLength);
+            if (distance !== null && distance < nearest) {
+              nearest = distance;
+              hit = ore;
+            }
+          }
+          if (hit) {
+            state.ropeLength = nearest;
+            grabOre(hit);
+          } else {
+            const hook = getHook();
+            if (hook.x < 12 || hook.x > 528 || hook.y > 643) {
+              state.phase = 'returning';
+              state.notice = '空钩收回，换个方向试试';
+              state.noticeTime = 1.5;
+            }
+          }
+        } else if (state.phase === 'returning') {
+          state.ropeLength -= 345 * dt;
+          if (state.ropeLength <= 91) {
+            state.ropeLength = 91;
+            state.phase = 'idle';
+            state.cooldown = 0.15;
+          }
+        } else if (state.phase === 'pulling') {
+          const mineral = minerals[state.held.type];
+          state.grabClock += dt;
+          state.ropeLength -= mineral.speed * dt;
+          if (state.ropeLength <= 34) collectOre();
+        }
+      }
+    } else {
+      state.doneTime += dt;
+    }
+    for (const particle of state.particles) {
+      particle.age += dt;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.vy += 66 * dt;
+    }
+    state.particles = state.particles.filter(particle => particle.age < particle.life);
+  }
+
+  function drawPaper(ctx) {
+    ctx.fillStyle = PALETTE.paper;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    for (const grain of paperGrain) {
+      circle(ctx, grain.x, grain.y, grain.radius, `rgba(107, 87, 49, ${grain.alpha})`);
+    }
+  }
+
+  function stratumY(positionX, ground, fraction, index) {
+    return ground + (BOTTOM - ground) * fraction
+      + Math.sin(positionX * 0.013 + index * 0.81) * 8
+      + Math.sin(positionX * 0.033 + index * 1.2) * 3;
+  }
+
+  function drawMine(ctx, ground, title) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, ground, WIDTH, BOTTOM - ground);
+    ctx.clip();
+    const gradient = ctx.createLinearGradient(0, ground, 0, BOTTOM);
+    gradient.addColorStop(0, '#42645b');
+    gradient.addColorStop(0.42, '#285352');
+    gradient.addColorStop(1, '#14343e');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, ground, WIDTH, BOTTOM - ground);
+    const fractions = [0.12, 0.29, 0.48, 0.67, 0.85];
+    const colors = ['#61715d', '#41635b', '#305552', '#24494b', '#193d44'];
+    for (let layer = 0; layer < fractions.length; layer++) {
+      const upper = [];
+      const lower = [];
+      const topFraction = layer === 0 ? 0 : fractions[layer - 1];
+      const bottomFraction = fractions[layer];
+      for (let positionX = -20; positionX <= 560; positionX += 16) {
+        upper.push([positionX, stratumY(positionX, ground, topFraction, layer)]);
+        lower.push([positionX, stratumY(positionX, ground, bottomFraction, layer + 1)]);
+      }
+      path(ctx, upper.concat(lower.reverse()), colors[layer]);
+      ctx.beginPath();
+      for (let positionX = -20; positionX <= 560; positionX += 8) {
+        const positionY = stratumY(positionX, ground, bottomFraction, layer + 1);
+        if (positionX === -20) ctx.moveTo(positionX, positionY); else ctx.lineTo(positionX, positionY);
+      }
+      ctx.strokeStyle = '#bfd0a01a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      for (let positionX = -20; positionX <= 560; positionX += 8) {
+        const positionY = stratumY(positionX, ground, bottomFraction, layer + 1) + 4;
+        if (positionX === -20) ctx.moveTo(positionX, positionY); else ctx.lineTo(positionX, positionY);
+      }
+      ctx.strokeStyle = '#082a332b';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, ground + 2);
+    ctx.bezierCurveTo(102, ground - 4, 165, ground + 7, 268, ground + 3);
+    ctx.bezierCurveTo(369, ground - 2, 438, ground + 8, 540, ground + 1);
+    ctx.lineTo(540, ground + 25);
+    ctx.bezierCurveTo(411, ground + 33, 346, ground + 21, 258, ground + 28);
+    ctx.bezierCurveTo(152, ground + 20, 78, ground + 31, 0, ground + 23);
+    ctx.closePath();
+    ctx.fillStyle = '#837c5c';
+    ctx.fill();
+    line(ctx, [[0, ground + 23], [71, ground + 28], [160, ground + 23],
+      [259, ground + 28], [350, ground + 24], [444, ground + 30], [540, ground + 23]], '#d9bd7a40', 1);
+    const depth = BOTTOM - ground;
+    for (const fleck of sediment) {
+      const positionY = ground + 29 + fleck.y * (depth - 31);
+      ctx.save();
+      ctx.translate(fleck.x, positionY);
+      ctx.rotate((fleck.angle - 0.5) * 0.55);
+      if (fleck.kind) {
+        path(ctx, [[-fleck.size / 2, 0], [0, -fleck.size * 0.28],
+          [fleck.size / 2, -1], [fleck.size * 0.3, fleck.size * 0.22], [-fleck.size * 0.3, 2]], '#c5bf9420');
+      } else {
+        line(ctx, [[0, 0], [fleck.size, 0]], '#e0d5a018', 0.8);
+      }
+      ctx.restore();
+    }
+    for (const rock of rocks) {
+      const positionY = ground + 31 + rock.y * (depth - 44);
+      ctx.save();
+      ctx.translate(rock.x, positionY);
+      ctx.rotate(rock.angle);
+      path(ctx, [[-rock.size, 0], [-rock.size * 0.35, -rock.size * 0.6],
+        [rock.size * 0.7, -rock.size * 0.4], [rock.size, 2],
+        [0, rock.size * 0.55]], '#102f3525', '#b3bf9620', 0.7);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.setLineDash([3, 8]);
+    ctx.strokeStyle = '#d2b87929';
+    ctx.lineWidth = 2;
+    for (let vein = 0; vein < 2; vein++) {
+      ctx.beginPath();
+      for (let positionX = -10; positionX <= 550; positionX += 9) {
+        const positionY = ground + depth * (0.44 + vein * 0.31) + Math.sin(positionX * 0.014 + vein * 2) * 27;
+        if (positionX === -10) ctx.moveTo(positionX, positionY); else ctx.lineTo(positionX, positionY);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#a6c4a128';
+    ctx.lineWidth = 0.8;
+    for (let tick = 0; tick < (title ? 4 : 6); tick++) {
+      const positionY = ground + 64 + tick * 61;
+      line(ctx, [[23, positionY], [30, positionY]], '#afc6a644', 1);
+      line(ctx, [[23, positionY - 13], [23, positionY + 12]], '#afc6a61c', 1);
+      text(ctx, `${(tick + 1) * 5}米`, 33, positionY + 3, 8, '#c8d6b851', 400);
+    }
+    path(ctx, [[11, ground], [18, ground + 34], [13, ground + 87], [20, ground + 154],
+      [13, ground + 216], [20, BOTTOM]], '#172f382d');
+    path(ctx, [[533, ground], [525, ground + 30], [532, ground + 90], [524, ground + 162],
+      [532, ground + 237], [526, BOTTOM]], '#172f3835');
+    ctx.restore();
+  }
+
+  function cloud(ctx, positionX, positionY, scale) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.scale(scale, scale);
+    ctx.beginPath();
+    ctx.moveTo(-27, 5);
+    ctx.bezierCurveTo(-39, 3, -32, -10, -21, -9);
+    ctx.bezierCurveTo(-21, -26, 4, -25, 9, -13);
+    ctx.bezierCurveTo(21, -21, 31, -9, 28, -3);
+    ctx.bezierCurveTo(43, -1, 40, 11, 28, 11);
+    ctx.lineTo(-25, 11);
+    ctx.closePath();
+    ctx.fillStyle = '#fff9e5a6';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSky(ctx, ground, title) {
+    const sky = ctx.createLinearGradient(0, title ? 88 : 132, 0, ground);
+    sky.addColorStop(0, title ? '#f4eedc' : '#e4ecda');
+    sky.addColorStop(1, '#c7d9c9');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, title ? 88 : 132, WIDTH, ground - (title ? 88 : 132));
+    const sunY = ground - (title ? 99 : 56);
+    circle(ctx, 466, sunY, title ? 25 : 17, '#ecd4a0');
+    circle(ctx, 466, sunY, title ? 31 : 22, null, '#caa86b35', 1);
+    for (let ray = 0; ray < 8; ray++) {
+      const angle = ray * Math.PI / 4;
+      const radius = title ? 36 : 26;
+      line(ctx, [[466 + Math.cos(angle) * radius, sunY + Math.sin(angle) * radius],
+        [466 + Math.cos(angle) * (radius + 4), sunY + Math.sin(angle) * (radius + 4)]], '#c5aa754f', 1);
+    }
+    const mountainY = ground - 13;
+    path(ctx, [[0, mountainY], [0, mountainY - 25], [57, mountainY - 43], [92, mountainY - 29],
+      [132, mountainY - 36], [195, mountainY - 8], [248, mountainY - 23], [296, mountainY - 13],
+      [344, mountainY - 43], [384, mountainY - 27], [427, mountainY - 38], [487, mountainY - 16],
+      [540, mountainY - 27], [540, ground + 1], [0, ground + 1]], '#a9c3b34d');
+    path(ctx, [[0, ground - 3], [0, ground - 12], [68, ground - 29], [115, ground - 19],
+      [166, ground - 27], [213, ground - 13], [284, ground - 26], [327, ground - 13],
+      [390, ground - 20], [450, ground - 12], [504, ground - 22], [540, ground - 16],
+      [540, ground + 3]], '#91afa37a');
+    if (title) {
+      cloud(ctx, 76, ground - 25, 0.63);
+      cloud(ctx, 255, ground - 69, 0.53);
+      cloud(ctx, 494, ground - 133, 0.46);
+      ctx.beginPath();
+      ctx.moveTo(299, ground - 119);
+      ctx.quadraticCurveTo(304, ground - 125, 309, ground - 119);
+      ctx.quadraticCurveTo(315, ground - 125, 320, ground - 119);
+      ctx.strokeStyle = '#6d91817a';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    } else {
+      cloud(ctx, 110, ground - 64, 0.56);
+      cloud(ctx, 375, ground - 67, 0.42);
+      text(ctx, '矿场 01', 33, 158, 12, '#59786b', 600);
+      line(ctx, [[33, 166], [88, 166]], '#8b9f8455', 1);
+    }
+  }
+
+  function tuft(ctx, positionX, positionY, scale) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.scale(scale, scale);
+    line(ctx, [[0, 0], [-3, -7], [-5, -8]], '#5f7d61', 1.3);
+    line(ctx, [[0, 0], [0, -10], [2, -12]], '#5f7d61', 1.4);
+    line(ctx, [[1, 0], [5, -6], [8, -7]], '#5f7d61', 1.3);
+    ctx.restore();
+  }
+
+  function pickaxe(ctx, positionX, positionY, scale) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.rotate(-0.26);
+    ctx.scale(scale, scale);
+    line(ctx, [[-13, 6], [11, -20]], '#423f32', 4);
+    line(ctx, [[-13, 6], [11, -20]], '#b6925c', 2.4);
+    ctx.beginPath();
+    ctx.moveTo(-2, -22);
+    ctx.quadraticCurveTo(15, -32, 28, -17);
+    ctx.quadraticCurveTo(14, -23, 2, -15);
+    ctx.closePath();
+    ctx.fillStyle = '#65877f';
+    ctx.strokeStyle = '#263f3e';
+    ctx.lineWidth = 1.4;
+    ctx.fill();
+    ctx.stroke();
+    line(ctx, [[3, -23], [13, -25], [21, -21]], '#c1d3bc', 1);
+    ctx.restore();
+  }
+
+  function lantern(ctx, positionX, positionY, scale) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.scale(scale, scale);
+    const glow = ctx.createRadialGradient(0, -11, 1, 0, -11, 25);
+    glow.addColorStop(0, '#f3cd7a50');
+    glow.addColorStop(1, '#f3cd7a00');
+    circle(ctx, 0, -11, 25, glow);
+    ctx.beginPath();
+    ctx.arc(0, -22, 6, Math.PI, 0);
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    rounded(ctx, -9, -24, 18, 6, 2, '#36544d', PALETTE.ink, 1);
+    rounded(ctx, -8, -18, 16, 20, 3, '#e9bd68', PALETTE.ink, 1.7);
+    path(ctx, [[-4, -2], [-3, -10], [0, -15], [4, -8], [3, -2]], '#fff0b3');
+    line(ctx, [[-8, -12], [8, -12]], '#805d32', 1);
+    rounded(ctx, -10, 1, 20, 4, 1, '#36544d', PALETTE.ink, 1);
+    ctx.restore();
+  }
+
+  function drawSurface(ctx, game, ground, title) {
+    const px = title ? 452 : PIVOT.x;
+    const rigScale = title ? 1.27 : 0.96;
+    const minerX = title ? 402 : 235;
+    const minerY = title ? ground - 3 : ground - 1;
+    ellipse(ctx, px + 4, ground + 3, title ? 65 : 59, 6, '#233f3c24');
+    path(ctx, [[0, ground - 2], [51, ground - 5], [103, ground - 1], [170, ground - 4],
+      [228, ground - 2], [284, ground - 4], [344, ground - 1], [407, ground - 4],
+      [466, ground - 2], [540, ground - 4], [540, ground + 4], [0, ground + 4]], '#b5b58a');
+    line(ctx, [[0, ground + 1], [73, ground + 2], [145, ground], [217, ground + 2],
+      [305, ground + 1], [397, ground + 2], [480, ground], [540, ground + 1]], '#4e6d5c', 1.4);
+    for (const [positionX, scale] of [[19, 0.8], [101, 0.6], [161, 0.65], [318, 0.65], [363, 0.7], [511, 0.9]]) {
+      tuft(ctx, positionX, ground, scale);
+    }
+    const signX = title ? 55 : 54;
+    line(ctx, [[signX + 6, ground - 1], [signX + 6, ground - 32]], '#536a54', 3);
+    rounded(ctx, signX - 15, ground - 42, 68, 26, 3, '#e9e2c4', '#607564', 1.3);
+    line(ctx, [[signX - 11, ground - 22], [signX + 48, ground - 22]], '#b2b292', 0.8);
+    text(ctx, '01 号矿区', signX + 19, ground - 25, 11, '#36594e', 650, 'center');
+    circle(ctx, signX - 9, ground - 29, 1.2, '#77836a');
+    circle(ctx, signX + 43, ground - 29, 1.2, '#77836a');
+    pickaxe(ctx, title ? 161 : 132, ground - 1, title ? 1.08 : 0.85);
+    lantern(ctx, title ? 506 : 416, ground - 2, title ? 1.03 : 0.9);
+    if (!title) drawBag(ctx, minerX - 33, ground - 3, 0.83, game.amount);
+    drawRig(ctx, px, ground, rigScale, game);
+    drawMiner(ctx, minerX, minerY, title ? 1.43 : 0.91, game,
+      { x: px + 10 * rigScale, y: ground - 28 * rigScale });
+    if (!title && !game.reward) {
+      text(ctx, '手动绞盘', 310, 178, 9, '#617867', 500);
+      line(ctx, [[307, 182], [296, 188]], '#768974', 0.8);
+    }
+  }
+
+  function drawBag(ctx, positionX, positionY, scale, amount) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.scale(scale, scale);
+    ellipse(ctx, 0, 1, 19, 4, '#233e3b28');
+    ctx.beginPath();
+    ctx.moveTo(-13, 0);
+    ctx.bezierCurveTo(-20, -7, -12, -24, -7, -26);
+    ctx.lineTo(-9, -32);
+    ctx.lineTo(8, -32);
+    ctx.lineTo(6, -25);
+    ctx.bezierCurveTo(17, -20, 19, -5, 11, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#c7ab79';
+    ctx.strokeStyle = '#5f6550';
+    ctx.lineWidth = 1.4;
+    ctx.fill();
+    ctx.stroke();
+    line(ctx, [[-8, -26], [7, -26]], '#7a684c', 3);
+    line(ctx, [[-8, -21], [-12, -7]], '#ebd3a0', 1.3);
+    path(ctx, [[-2, -19], [5, -13], [0, -6], [-7, -12]], '#e3b868', '#ad854b', 0.8);
+    if (amount > 0) {
+      ellipse(ctx, 0, -31, 9, 3, '#e8bb64', '#8d6e42', 1);
+      spark(ctx, 2, -33, 3, '#fff1ba');
+    }
+    ctx.restore();
+  }
+
+  function drawRig(ctx, positionX, positionY, scale, game) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.scale(scale, scale);
+    line(ctx, [[-16, 0], [-10, -39], [-5, -40], [-10, 0]], '#35443c', 4);
+    line(ctx, [[13, 0], [10, -39], [15, -40], [21, 0]], '#35443c', 4);
+    line(ctx, [[-16, 0], [-10, -39]], '#aa8654', 2.5);
+    line(ctx, [[15, -39], [21, 0]], '#d0a774', 2.5);
+    rounded(ctx, -17, -33, 35, 6, 1, '#b69462', '#35443c', 1.4);
+    const axle = ctx.createLinearGradient(0, -43, 0, -28);
+    axle.addColorStop(0, '#d4ac76');
+    axle.addColorStop(0.5, '#b88956');
+    axle.addColorStop(1, '#775d42');
+    rounded(ctx, -23, -41, 44, 15, 4, axle, '#36463d', 1.8);
+    for (let ridge = -16; ridge <= 13; ridge += 5) line(ctx, [[ridge, -39], [ridge, -28]], '#eee0b354', 1.5);
+    const turning = game.phase === 'pulling' || game.phase === 'returning';
+    const rotation = turning ? -game.visualTime * 3.4 : 0.25;
+    gear(ctx, 21, -33, 13, '#e2b66d', '#35473f', rotation);
+    circle(ctx, 21, -33, 8, '#d1a15c', '#8e6c43', 1);
+    for (let spoke = 0; spoke < 4; spoke++) {
+      const angle = spoke * Math.PI / 4 + rotation;
+      line(ctx, [[21 - Math.cos(angle) * 8, -33 - Math.sin(angle) * 8],
+        [21 + Math.cos(angle) * 8, -33 + Math.sin(angle) * 8]], '#765b3f', 1.8);
+    }
+    circle(ctx, 21, -33, 3, '#f2deb1', '#35473f', 1);
+    line(ctx, [[21, -33], [31, -23], [28, -16]], '#34473e', 4);
+    line(ctx, [[21, -33], [31, -23]], '#c8aa75', 2);
+    rounded(ctx, 25, -18, 8, 7, 3, '#e1c296', '#4f5141', 1.2);
+    line(ctx, [[0, -30], [0, 12 / scale]], '#263f3c', 4);
+    line(ctx, [[0, -30], [0, 12 / scale]], '#e6d2a1', 2);
+    circle(ctx, 0, 15 / scale, 8, '#4b5e4e', '#263e3a', 1.4);
+    circle(ctx, 0, 15 / scale, 5, '#c49b60', '#ebce92', 1);
+    circle(ctx, 0, 15 / scale, 2, '#405349');
+    if (turning && game.held && game.held.type === 'big') {
+      spark(ctx, 30, -46, 3 + Math.sin(game.visualTime * 6), '#a77638');
+      line(ctx, [[35, -37], [41, -42]], '#a77638', 1.2);
+      line(ctx, [[35, -30], [43, -30]], '#a77638', 1.2);
+    }
+    ctx.restore();
+  }
+
+  function drawMiner(ctx, positionX, positionY, scale, game, winchTarget) {
+    const pulling = game.phase === 'pulling';
+    const heavy = pulling && game.held && game.held.type === 'big';
+    const lean = heavy ? -0.14 + Math.sin(game.visualTime * 4.2) * 0.025 : pulling ? -0.06 : 0;
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.scale(scale, scale);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ellipse(ctx, 0, 1, 27, 4.5, '#233c3a29');
+    rounded(ctx, -29, -47, 21, 35, 7, '#486d63', '#294741', 1.8);
+    rounded(ctx, -29, -46, 21, 9, 3, '#809888', '#294741', 1.2);
+    line(ctx, [[-23, -32], [-23, -16]], '#a5b4a0', 1);
+    path(ctx, [[-11, -21], [-12, -6], [-3, -5], [0, -21]], '#294c50', '#1e3a3d', 1.5);
+    path(ctx, [[3, -21], [6, -5], [14, -6], [14, -23]], '#34575a', '#1e3a3d', 1.5);
+    rounded(ctx, -15, -7, 14, 8, 3, '#4d4a3b', '#253d3b', 1.4);
+    rounded(ctx, 4, -7, 15, 8, 3, '#5e5640', '#253d3b', 1.4);
+    line(ctx, [[-13, -1], [-3, -1]], '#b99c70', 1);
+    line(ctx, [[7, -1], [17, -1]], '#b99c70', 1);
+    ctx.save();
+    ctx.rotate(lean);
+    const coat = ctx.createLinearGradient(-17, -46, 18, -15);
+    coat.addColorStop(0, '#d99a53');
+    coat.addColorStop(0.6, '#bd7b43');
+    coat.addColorStop(1, '#a76b3e');
+    ctx.beginPath();
+    ctx.moveTo(-11, -46);
+    ctx.quadraticCurveTo(-22, -39, -19, -17);
+    ctx.quadraticCurveTo(0, -12, 19, -18);
+    ctx.lineTo(16, -42);
+    ctx.lineTo(8, -47);
+    ctx.closePath();
+    ctx.fillStyle = coat;
+    ctx.strokeStyle = '#554f3b';
+    ctx.lineWidth = 1.6;
+    ctx.fill();
+    ctx.stroke();
+    path(ctx, [[-12, -39], [-7, -39], [-5, -26], [8, -26], [9, -39], [14, -37],
+      [15, -17], [-11, -17]], '#3e6866', '#294b4d', 1.2);
+    line(ctx, [[-9, -22], [12, -22]], '#a8b4a0', 0.8);
+    rounded(ctx, -4, -29, 12, 9, 2, '#557d73', '#a0b09a', 0.8);
+    line(ctx, [[-1, -28], [5, -28]], '#bdc6ac', 1);
+    circle(ctx, -8, -37, 1.3, '#e9c487');
+    circle(ctx, 11, -37, 1.3, '#e9c487');
+    line(ctx, [[-14, -35], [-15, -20]], '#efb66c', 1.2);
+    rounded(ctx, -7, -53, 13, 9, 3, '#d99a72', '#755b43', 1);
+    path(ctx, [[-13, -49], [-3, -46], [10, -48], [13, -42], [-1, -41], [-14, -44]], '#ead7a1', '#8f774e', 1);
+    path(ctx, [[-10, -45], [-16, -32], [-9, -30], [-4, -44]], '#dcc58e', '#8f774e', 0.9);
+    circle(ctx, -14, -59, 4, '#dfad82', '#725b45', 1);
+    circle(ctx, 13, -59, 4, '#dfad82', '#725b45', 1);
+    ctx.beginPath();
+    ctx.moveTo(-13, -66);
+    ctx.bezierCurveTo(-17, -52, -10, -44, 1, -44);
+    ctx.bezierCurveTo(14, -45, 17, -55, 11, -67);
+    ctx.closePath();
+    ctx.fillStyle = '#e8b78e';
+    ctx.strokeStyle = '#674e3d';
+    ctx.lineWidth = 1.4;
+    ctx.fill();
+    ctx.stroke();
+    path(ctx, [[-12, -55], [-9, -50], [-3, -50], [2, -47], [8, -51],
+      [13, -55], [10, -45], [2, -42], [-7, -45]], '#70513e', '#513f33', 1);
+    line(ctx, [[-3, -46], [3, -44], [7, -47]], '#b58a65', 1);
+    ellipse(ctx, -8, -54, 3, 2, '#d69b78');
+    ellipse(ctx, 9, -54, 3, 2, '#d69b78');
+    line(ctx, [[-13, -60], [13, -60]], '#6d6048', 1.4);
+    circle(ctx, -6, -59, 4.5, '#f4ead04f', '#645944', 1.5);
+    circle(ctx, 7, -59, 4.5, '#f4ead04f', '#645944', 1.5);
+    circle(ctx, -5, -59, 1.2, '#283d3b');
+    circle(ctx, 6, -59, 1.2, '#283d3b');
+    line(ctx, [[-5, -54], [-1, -54]], '#8b6149', 1.1);
+    path(ctx, [[0, -58], [-2, -52], [3, -52]], '#e3aa7d', '#a47452', 0.8);
+    line(ctx, [[-10, -65], [-3, -66]], '#654c37', heavy ? 2 : 1.4);
+    line(ctx, [[4, -66], [10, -65]], '#654c37', heavy ? 2 : 1.4);
+    ctx.beginPath();
+    ctx.moveTo(-16, -64);
+    ctx.bezierCurveTo(-17, -79, 9, -83, 16, -68);
+    ctx.lineTo(16, -63);
+    ctx.quadraticCurveTo(1, -67, -16, -62);
+    ctx.closePath();
+    ctx.fillStyle = '#c36b49';
+    ctx.strokeStyle = '#714d3c';
+    ctx.lineWidth = 1.5;
+    ctx.fill();
+    ctx.stroke();
+    rounded(ctx, -17, -67, 34, 7, 3, '#df976b', '#84513c', 1.2);
+    circle(ctx, -3, -78, 4.5, '#e6b67f', '#8e6143', 1);
+    line(ctx, [[-10, -69], [-9, -74]], '#f2bb8c', 1.1);
+    line(ctx, [[-4, -70], [-3, -75]], '#f2bb8c', 1.1);
+    line(ctx, [[3, -70], [3, -74]], '#f2bb8c', 1.1);
+    rounded(ctx, 5, -73, 8, 5, 1, '#e5d4a4', '#9d6848', 0.7);
+    line(ctx, [[7, -71], [11, -71]], '#5a8072', 1);
+    ctx.restore();
+    const handX = (winchTarget.x - positionX) / scale;
+    const handY = (winchTarget.y - positionY) / scale + Math.sin(game.visualTime * 4) * (pulling ? 1.2 : 0.25);
+    ctx.beginPath();
+    ctx.moveTo(13, -39);
+    ctx.quadraticCurveTo(29, -29, handX, handY);
+    ctx.strokeStyle = '#614e39';
+    ctx.lineWidth = 11;
+    ctx.stroke();
+    ctx.strokeStyle = '#cb8e4d';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    circle(ctx, handX, handY, 5.2, '#e7b68c', '#795d44', 1.3);
+    if (pulling) {
+      ctx.beginPath();
+      ctx.moveTo(-16, -38);
+      ctx.quadraticCurveTo(-1, -29, handX - 10, handY + 4);
+      ctx.strokeStyle = '#5e4b38';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = '#bd8149';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      circle(ctx, handX - 10, handY + 4, 4.8, '#e7b68c', '#795d44', 1.2);
+      if (heavy) {
+        line(ctx, [[-20, -72], [-27, -75]], '#9e714f', 1.3);
+        line(ctx, [[-23, -65], [-30, -66]], '#9e714f', 1.3);
+      }
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-17, -38);
+      ctx.quadraticCurveTo(-29, -30, -20, -22);
+      ctx.strokeStyle = '#634f39';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = '#ca8b4d';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      circle(ctx, -19, -22, 4.6, '#e7b68c', '#795d44', 1.2);
+    }
+    ctx.restore();
+  }
+
+  function drawGold(ctx, positionX, positionY, radius, rotation, holding, visualTime, small = false) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.rotate(rotation);
+    ctx.lineJoin = 'round';
+    const halo = ctx.createRadialGradient(0, -radius * 0.1, radius * 0.3, 0, 0, radius * 1.75);
+    halo.addColorStop(0, holding ? '#f5c8633d' : '#f3c66220');
+    halo.addColorStop(1, '#f3c66200');
+    circle(ctx, 0, 0, radius * 1.75, halo);
+    const points = [[-0.98 * radius, -0.28 * radius], [-0.59 * radius, -0.91 * radius],
+      [0.12 * radius, -radius], [0.86 * radius, -0.66 * radius],
+      [1.02 * radius, 0.07 * radius], [0.55 * radius, 0.87 * radius],
+      [-0.27 * radius, 0.92 * radius], [-1.02 * radius, 0.35 * radius]];
+    const gold = ctx.createLinearGradient(-radius, -radius, radius * 0.8, radius);
+    gold.addColorStop(0, '#ffe7a0');
+    gold.addColorStop(0.4, '#f6c65f');
+    gold.addColorStop(1, '#bd782f');
+    path(ctx, points, gold, '#a17136', small ? 1.4 : 1.8);
+    const point = (coords) => coords.map(pair => [pair[0] * radius, pair[1] * radius]);
+    path(ctx, point([[-0.97, -0.28], [-0.59, -0.91], [0.12, -1], [-0.03, -0.31], [-0.45, 0.11]]), '#ffdc80');
+    path(ctx, point([[-0.59, -0.91], [0.12, -1], [0.86, -0.66], [0.26, -0.23], [-0.03, -0.31]]), '#fff0b2');
+    path(ctx, point([[0.26, -0.23], [0.86, -0.66], [1.02, 0.07], [0.43, 0.31]]), '#e7a23f');
+    path(ctx, point([[-0.97, 0.35], [-0.45, 0.11], [-0.03, 0.33], [-0.27, 0.92]]), '#db9942');
+    path(ctx, point([[-0.03, 0.33], [0.43, 0.31], [0.55, 0.87], [-0.27, 0.92]]), '#be7d34');
+    path(ctx, point([[-0.45, 0.11], [-0.03, -0.31], [0.26, -0.23], [0.43, 0.31], [-0.03, 0.33]]), '#f5c36a');
+    line(ctx, point([[-0.59, -0.91], [-0.42, -0.58], [-0.48, -0.29], [-0.62, -0.06]]), '#fff3bf', Math.max(1, radius * 0.052));
+    line(ctx, point([[-0.32, -0.73], [-0.07, -0.84], [0.22, -0.8]]), '#fff9d5', Math.max(1.2, radius * 0.04));
+    line(ctx, point([[0.46, -0.12], [0.39, 0.03], [0.55, 0.17]]), '#b982398c', Math.max(0.8, radius * 0.025));
+    path(ctx, point([[-0.74, 0.15], [-0.63, 0.03], [-0.57, 0.21], [-0.68, 0.27]]), '#ffdf8c');
+    path(ctx, point([[0.57, 0.41], [0.68, 0.31], [0.79, 0.42], [0.69, 0.52]]), '#f0b655');
+    if (!small) {
+      line(ctx, point([[-0.16, 0.51], [-0.06, 0.41], [0.04, 0.46]]), '#9b692b78', 1);
+      line(ctx, point([[0.51, -0.48], [0.59, -0.37]]), '#bd863e80', 1);
+      circle(ctx, -radius * 0.37, radius * 0.49, 1.3, '#f5d088');
+    }
+    if (holding) {
+      spark(ctx, -radius * 0.51, -radius * 0.55, 5 + Math.sin(visualTime * 3.4) * 1.2, '#fff9d8');
+      line(ctx, point([[-0.76, -0.22], [-0.84, 0.02], [-0.69, 0.3]]), '#fff0b18f', 1.5);
+    } else if (!small) {
+      spark(ctx, -radius * 0.53, -radius * 0.5, 4, '#fff1ba');
+    }
+    ctx.restore();
+  }
+
+  function drawDiamond(ctx, positionX, positionY, radius, rotation, holding, visualTime) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.rotate(rotation);
+    const glow = ctx.createRadialGradient(0, 0, 3, 0, 0, radius * 1.9);
+    glow.addColorStop(0, holding ? '#84e7d83d' : '#84e7d824');
+    glow.addColorStop(1, '#84e7d800');
+    circle(ctx, 0, 0, radius * 1.9, glow);
+    const point = (coords) => coords.map(pair => [pair[0] * radius, pair[1] * radius]);
+    path(ctx, point([[0, -1.17], [0.76, -0.12], [0, 1.14], [-0.76, -0.12]]), '#79d3c7', '#d6f6df', 1.4);
+    path(ctx, point([[0, -1.17], [-0.26, -0.12], [-0.76, -0.12]]), '#c3f1db');
+    path(ctx, point([[0, -1.17], [0.76, -0.12], [0.26, -0.12]]), '#72c8c0');
+    path(ctx, point([[0, -1.17], [0.26, -0.12], [-0.26, -0.12]]), '#efffee');
+    path(ctx, point([[-0.76, -0.12], [-0.26, -0.12], [0, 1.14]]), '#8adac9');
+    path(ctx, point([[0.26, -0.12], [0.76, -0.12], [0, 1.14]]), '#449f9f');
+    path(ctx, point([[-0.26, -0.12], [0.26, -0.12], [0, 1.14]]), '#b3edda');
+    line(ctx, point([[0, -1.07], [-0.27, -0.13], [-0.66, -0.13]]), '#f6fff0', 1.2);
+    line(ctx, point([[-0.62, -0.09], [0.63, -0.09]]), '#daf8e4', 0.8);
+    spark(ctx, radius * 0.79, -radius * 0.7, holding ? 5 + Math.sin(visualTime * 4) : 3.4, '#efffec');
+    ctx.restore();
+  }
+
+  function drawStone(ctx, positionX, positionY, radius, rotation) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.rotate(rotation);
+    const point = (coords) => coords.map(pair => [pair[0] * radius, pair[1] * radius]);
+    path(ctx, point([[-0.98, -0.25], [-0.54, -0.91], [0.39, -0.83], [0.97, -0.16],
+      [0.71, 0.71], [-0.07, 0.96], [-0.91, 0.54]]), '#7d9185', '#1b3d40', 1.5);
+    path(ctx, point([[-0.98, -0.25], [-0.54, -0.91], [0.39, -0.83], [-0.05, -0.15]]), '#b3bba4');
+    path(ctx, point([[-0.98, -0.25], [-0.05, -0.15], [-0.18, 0.62], [-0.91, 0.54]]), '#8e9f8e');
+    path(ctx, point([[-0.05, -0.15], [0.39, -0.83], [0.97, -0.16], [0.29, 0.35]]), '#9ea991');
+    path(ctx, point([[-0.18, 0.62], [0.29, 0.35], [0.97, -0.16], [0.71, 0.71], [-0.07, 0.96]]), '#5d7974');
+    line(ctx, point([[-0.54, -0.85], [-0.24, -0.7], [-0.31, -0.45], [-0.04, -0.31],
+      [0.06, -0.05], [0.36, 0.16]]), '#385956', 1.1);
+    line(ctx, point([[-0.04, -0.31], [0.29, -0.39], [0.41, -0.2]]), '#385956', 0.9);
+    line(ctx, point([[-0.76, -0.24], [-0.55, -0.63], [-0.34, -0.69]]), '#d2d1b080', 1.2);
+    for (const fleck of [[-0.5, 0.23], [0.54, 0.46], [0.4, -0.53]]) {
+      ellipse(ctx, fleck[0] * radius, fleck[1] * radius, radius * 0.12, radius * 0.065, '#d1bd856e');
+    }
+    ctx.restore();
+  }
+
+  function drawMineral(ctx, ore, game, holding = false) {
+    if (ore.type === 'big' || ore.type === 'small') {
+      drawGold(ctx, ore.x, ore.y, ore.radius, holding ? ore.rotation * 0.4 : ore.rotation,
+        holding, game.visualTime, ore.type === 'small');
+    } else if (ore.type === 'diamond') {
+      drawDiamond(ctx, ore.x, ore.y, ore.radius, ore.rotation * 0.45, holding, game.visualTime);
+    } else {
+      drawStone(ctx, ore.x, ore.y, ore.radius, ore.rotation * 0.5);
+    }
+  }
+
+  function drawOreLegend(ctx) {
+    text(ctx, '矿物笔记', 31, 654, 10, '#c9d6ba70', 600);
+    line(ctx, [[91, 650], [120, 650]], '#c9d6ba38', 1);
+    circle(ctx, 146, 652, 4, '#e6b65f');
+    text(ctx, '大金 350', 156, 656, 10, '#e5e2c7b8', 500);
+    circle(ctx, 263, 652, 3.4, '#e6b65f');
+    text(ctx, '小金 150', 273, 656, 10, '#e5e2c7b8', 500);
+    path(ctx, [[385, 647], [389, 652], [385, 657], [381, 652]], '#95d8c4');
+    text(ctx, '钻石 250', 398, 656, 10, '#e5e2c7b8', 500);
+    circle(ctx, 483, 652, 3.7, '#a7b3a0');
+    text(ctx, '石头 50', 494, 656, 9, '#e5e2c7b8', 500);
+  }
+
+  function drawHook(ctx, positionX, positionY, direction, holding, heavy) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    ctx.rotate(Math.atan2(direction.y, direction.x) - Math.PI / 2);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (holding) {
+      circle(ctx, 0, 9, 18, null, heavy ? '#ffdf926b' : '#eaf3d73b', 1.1);
+    }
+    circle(ctx, 0, 0, 4.1, '#eee4bd', '#193a3d', 1.6);
+    path(ctx, [[-3, 3], [-10, 8], [-12, 16], [-7, 12], [-4, 13], [-1, 6]],
+      heavy ? '#efc570' : '#b9d0bc', '#18383d', 1.8);
+    path(ctx, [[3, 3], [10, 8], [12, 16], [7, 12], [4, 13], [1, 6]],
+      heavy ? '#efc570' : '#b9d0bc', '#18383d', 1.8);
+    line(ctx, [[0, 4], [0, 12]], heavy ? '#f3d591' : '#dbe1c6', 3);
+    line(ctx, [[-4, 5], [-8, 9], [-9, 12]], heavy ? '#fff0ba' : '#f0efcf', 1);
+    line(ctx, [[5, 5], [9, 10]], heavy ? '#fff0ba' : '#eff0d4', 1);
+    ctx.restore();
+  }
+
+  function drawCable(ctx, game, title) {
+    const anchor = title ? { x: 452, y: 371 } : PIVOT;
+    const hook = title
+      ? { x: anchor.x + game.direction.x * game.ropeLength,
+        y: anchor.y + game.direction.y * game.ropeLength }
+      : getHook();
+    const heavy = game.held && (game.held.type === 'big' || game.held.type === 'stone');
+    ctx.save();
+    ctx.lineCap = 'round';
+    if (heavy) {
+      const glow = ctx.createLinearGradient(anchor.x, anchor.y, hook.x, hook.y);
+      glow.addColorStop(0, '#f8d58b19');
+      glow.addColorStop(0.5, '#f8d58b36');
+      glow.addColorStop(1, '#f8d58b00');
+      line(ctx, [[anchor.x, anchor.y], [hook.x, hook.y]], glow, 11);
+    }
+    line(ctx, [[anchor.x, anchor.y], [hook.x, hook.y]], '#102d34', 4.8);
+    line(ctx, [[anchor.x, anchor.y], [hook.x, hook.y]], heavy ? '#f2ce87' : '#d4d9bd', 2.2);
+    const length = Math.hypot(hook.x - anchor.x, hook.y - anchor.y);
+    const normal = { x: game.direction.y, y: -game.direction.x };
+    if (heavy) {
+      for (let distance = 9; distance < length - 6; distance += 10) {
+        const positionX = anchor.x + game.direction.x * distance;
+        const positionY = anchor.y + game.direction.y * distance;
+        line(ctx, [[positionX - normal.x * 1.2, positionY - normal.y * 1.2],
+          [positionX + game.direction.x * 3 + normal.x * 1.2, positionY + game.direction.y * 3 + normal.y * 1.2]], '#986d3c', 0.75);
+      }
+    }
+    ctx.restore();
+    if (!game.held) drawHook(ctx, hook.x, hook.y, game.direction, false, false);
+  }
+
+  function drawHaulEffects(ctx, game, center) {
+    const ore = game.held;
+    const heavy = ore.type === 'big' || ore.type === 'stone';
+    const color = minerals[ore.type].color;
+    const glow = ctx.createRadialGradient(center.x, center.y, ore.radius * 0.4,
+      center.x, center.y, ore.radius * (heavy ? 2.7 : 2.1));
+    glow.addColorStop(0, ore.type === 'big' ? '#f5c5672b' : `${color}24`);
+    glow.addColorStop(1, `${color}00`);
+    circle(ctx, center.x, center.y, ore.radius * (heavy ? 2.7 : 2.1), glow);
+    ctx.save();
+    ctx.strokeStyle = `${color}6b`;
+    ctx.lineWidth = 1.2;
+    const rotation = game.visualTime * 0.35;
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, ore.radius + 12, 0.2 + rotation, 1.1 + rotation);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, ore.radius + 12, 3.15 + rotation, 3.88 + rotation);
+    ctx.stroke();
+    for (let index = 0; index < (heavy ? 7 : 4); index++) {
+      const angle = index * 2.39996 + 0.45;
+      const radius = ore.radius + 17 + (index % 3) * 7;
+      const twinkle = 0.6 + Math.sin(game.visualTime * 3.2 + index * 2) * 0.3;
+      ctx.globalAlpha = twinkle;
+      spark(ctx, center.x + Math.cos(angle) * radius, center.y + Math.sin(angle) * radius,
+        index % 2 ? 3 : 4.5, color);
+    }
+    ctx.globalAlpha = 1;
+    if (heavy) {
+      const streakOffset = Math.sin(game.visualTime * 3) * 2;
+      for (const side of [-1, 1]) {
+        for (let index = 0; index < 3; index++) {
+          const positionX = center.x + side * (ore.radius + 10 + index * 9);
+          const positionY = center.y + ore.radius * 0.25 + index * 9 + streakOffset;
+          line(ctx, [[positionX, positionY], [positionX - 2, positionY + 13 + index * 2]], `${color}${index === 0 ? '78' : '30'}`, index === 0 ? 1.8 : 1);
+        }
+      }
+      const arrowY = center.y - ore.radius - 29;
+      const arrowX = center.x - ore.radius - 20;
+      const bob = Math.sin(game.visualTime * 3.2) * 2;
+      line(ctx, [[arrowX - 4, arrowY + 3 + bob], [arrowX, arrowY - 2 + bob],
+        [arrowX + 4, arrowY + 3 + bob]], `${color}b0`, 1.8);
+      line(ctx, [[arrowX - 4, arrowY + 10 + bob], [arrowX, arrowY + 5 + bob],
+        [arrowX + 4, arrowY + 10 + bob]], `${color}66`, 1.5);
+    }
+    ctx.restore();
+  }
+
+  function mineralCallout(ctx, game, center) {
+    const ore = game.held;
+    const mineral = minerals[ore.type];
+    const heavy = ore.type === 'big' || ore.type === 'stone';
+    const width = ore.type === 'big' ? 142 : 127;
+    const height = heavy ? 58 : 48;
+    let positionX = center.x + ore.radius + 26;
+    let left = false;
+    if (positionX + width > 516) {
+      positionX = center.x - ore.radius - width - 25;
+      left = true;
+    }
+    const positionY = Math.max(266, Math.min(558, center.y - 34));
+    const edgeX = left ? positionX + width : positionX;
+    const edgeY = positionY + height * 0.65;
+    ctx.save();
+    ctx.setLineDash([2, 4]);
+    line(ctx, [[center.x + (left ? -1 : 1) * ore.radius * 0.77, center.y], [edgeX, edgeY]], '#e5d6af9c', 1.2);
+    ctx.restore();
+    rounded(ctx, positionX + 3, positionY + 4, width, height, 8, '#09272b50');
+    rounded(ctx, positionX, positionY, width, height, 8, '#f2e9cf', ore.type === 'big' ? '#cda45f' : '#b0c5ad', 1.2);
+    circle(ctx, positionX + 15, positionY + 18, 3, mineral.color, '#a98143', 0.7);
+    text(ctx, mineral.name, positionX + 25, positionY + 23, 15, PALETTE.ink, 800);
+    text(ctx, `¥${mineral.value} · 重量 ${mineral.weight.toFixed(1)}`, positionX + 13, positionY + 44, 11, '#9a713f', 600);
+  }
+
+  function heavyNotice(ctx, game) {
+    if (!game.held || game.held.type !== 'big') return;
+    const center = getHeldCenter(game);
+    if (center.y - game.held.radius < 340) return;
+    rounded(ctx, 42, 265, 141, 56, 6, '#f2e6ca', '#bb985e', 1.2);
+    gear(ctx, 63, 284, 9, '#dbb476', '#7d643f', 0.2);
+    circle(ctx, 63, 284, 3.2, '#f4ead1', '#7d643f', 0.8);
+    text(ctx, '沉重回收', 81, 290, 14, '#664e32', 750);
+    text(ctx, '越重，拉得越慢', 55, 310, 11, '#9a7444', 500);
+  }
+
+  function drawTitleLabels(ctx) {
+    text(ctx, '钻石 · 250', 60, 490, 12, '#d3f0d9', 600);
+    line(ctx, [[103, 476], [112, 473]], '#d3f0d970', 1);
+    text(ctx, '小金块 · 150', 86, 594, 11, '#eee1ba', 500);
+    line(ctx, [[139, 576], [140, 581]], '#eee1ba80', 1);
+    rounded(ctx, 363, 508, 143, 49, 6, '#f2e6cb', '#c4a271', 1);
+    line(ctx, [[357, 530], [363, 530]], '#e6d6aa', 1.5);
+    text(ctx, '大金块 · ¥350', 376, 529, 14, PALETTE.ink, 750);
+    text(ctx, '沉甸甸，却值得', 376, 547, 11, '#9c7544', 500);
+    text(ctx, '石头 · 50', 417, 639, 11, '#c3d0b8', 500);
+  }
+
+  function drawParticles(ctx) {
+    for (const particle of state.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - particle.age / particle.life);
+      if (particle.star) spark(ctx, particle.x, particle.y, particle.size * 1.8, particle.color);
+      else circle(ctx, particle.x, particle.y, particle.size, particle.color);
+      ctx.restore();
+    }
+  }
+
+  function drawReward(ctx) {
+    if (!state.reward || state.scene !== 'playing') return;
+    const progress = state.reward.age / 1.5;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1 - progress) * 3);
+    const positionX = 286;
+    const positionY = 195 - progress * 26;
+    rounded(ctx, positionX, positionY - 23, 94, 32, 6, '#f6ebd0', '#caa268', 1);
+    text(ctx, `+ ¥${state.reward.value}`, positionX + 47, positionY - 1, 18, '#a77537', 800, 'center');
+    ctx.restore();
+  }
+
+  function drawWorld(ctx, game, title = false) {
+    const ground = title ? 354 : GROUND;
+    drawSky(ctx, ground, title);
+    drawMine(ctx, ground, title);
+    drawSurface(ctx, game, ground, title);
+    if (!title) drawOreLegend(ctx);
+    if (game.held) {
+      const center = getHeldCenter(game);
+      drawHaulEffects(ctx, game, center);
+    }
+    for (const ore of game.ores) {
+      if (ore.active) drawMineral(ctx, ore, game);
+    }
+    drawCable(ctx, game, title);
+    if (game.held) {
+      const center = getHeldCenter(game);
+      drawMineral(ctx, { ...game.held, ...center }, game, true);
+      const hook = title
+        ? { x: 452 + game.direction.x * game.ropeLength, y: 371 + game.direction.y * game.ropeLength }
+        : getHook();
+      drawHook(ctx, hook.x, hook.y, game.direction, true, game.held.type === 'big' || game.held.type === 'stone');
+      mineralCallout(ctx, game, center);
+      heavyNotice(ctx, game);
+    }
+    if (title) drawTitleLabels(ctx);
+    drawParticles(ctx);
+    drawReward(ctx);
+  }
+
+  function drawHud(ctx, game) {
+    ctx.fillStyle = PALETTE.paper;
+    ctx.fillRect(0, 0, WIDTH, 139);
+    line(ctx, [[28, 53], [512, 53]], '#d3d1bb', 1);
+    brandMark(ctx, 43, 32, 0.7);
+    text(ctx, '地心拾光', 65, 39, 16, PALETTE.ink, 800);
+    line(ctx, [[160, 25], [160, 41]], '#c4c7b1', 1);
+    text(ctx, '黄金矿工', 175, 39, 12, '#7b8575', 600);
+    path(ctx, [[391, 28], [395, 32], [391, 36], [387, 32]], '#bd9358');
+    text(ctx, '第 01 号矿场', 511, 39, 12, '#6f7d6c', 600, 'right');
+    text(ctx, '当前金额', 30, 78, 11, PALETTE.muted, 600);
+    const scoreSize = 32 + game.scorePulse * 2;
+    text(ctx, `¥ ${game.amount}`, 28, 116, scoreSize, game.scorePulse > 0.2 ? '#ac7838' : PALETTE.ink, 850);
+    circle(ctx, 207, 101, 14, '#eddbb2', '#c2a16a', 1);
+    circle(ctx, 207, 101, 10, '#e8bc6d', '#d2a05b', 0.8);
+    path(ctx, [[207, 94], [211, 101], [207, 108], [203, 101]], '#f9e1a6', '#b88a48', 0.8);
+    line(ctx, [[234, 71], [234, 118]], '#d5d2bb', 1);
+    text(ctx, '目标金额', 250, 78, 11, PALETTE.muted, 600);
+    text(ctx, `¥${TARGET}`, 249, 112, 26, '#a6753b', 800);
+    rounded(ctx, 250, 122, 118, 3, 1.5, '#dcd7be');
+    rounded(ctx, 250, 122, Math.max(3, 118 * Math.min(1, game.amount / TARGET)), 3, 1.5, '#c5a067');
+    const urgent = game.remaining <= 10;
+    rounded(ctx, 389, 64, 124, 66, 9, urgent ? '#b95b46' : '#244b4c');
+    text(ctx, '剩余时间', 402, 82, 11, '#e5e5c5', 600);
+    const seconds = Math.ceil(game.remaining);
+    text(ctx, String(seconds).padStart(2, '0'), 402, 117, 32, '#fff0cf', 800);
+    text(ctx, '秒', 475, 115, 13, '#e1ddbe', 500);
+    circle(ctx, 494, 80, 6.5, null, '#e1ddbe', 1);
+    line(ctx, [[494, 76], [494, 80], [497, 82]], '#e1ddbe', 1.2);
+    line(ctx, [[0, 138], [540, 138]], '#74836b', 1.2);
+  }
+
+  function drawFooter(ctx, game) {
+    ctx.fillStyle = PALETTE.paper;
+    ctx.fillRect(0, BOTTOM, WIDTH, HEIGHT - BOTTOM);
+    line(ctx, [[0, BOTTOM], [540, BOTTOM]], '#16353b', 2);
+    rounded(ctx, 27, 687, 49, 25, 5, '#e9e4d1', '#c6c7ae', 1);
+    text(ctx, '空格', 51.5, 704, 12, '#426054', 650, 'center');
+    text(ctx, '或点击 · 放钩', 88, 704, 13, '#486355', 550);
+    let status = '左右摆动中';
+    let color = '#75816d';
+    if (game.scene === 'win') status = '收获已结算';
+    if (game.scene === 'fail') status = '本次已收工';
+    if (game.phase === 'extending') { status = '放钩中'; color = '#b88348'; }
+    if (game.phase === 'returning') { status = '空钩收回'; color = '#819180'; }
+    if (game.phase === 'pulling') {
+      const mineral = minerals[game.held.type];
+      status = `${mineral.name} · ${mineral.weight >= 2 ? '越重越慢' : '轻快回收'}`;
+      color = mineral.weight >= 2 ? '#a7773f' : '#527c6c';
+    }
+    const statusWidth = ctx.measureText(status).width;
+    circle(ctx, 508 - statusWidth - 13, 698, 3.2, color);
+    text(ctx, status, 508, 704, 12, color, 650, 'right');
+    if (game.phase === 'pulling' || game.phase === 'returning') {
+      const progress = Math.max(0.03, Math.min(1, (game.haulStart - game.ropeLength) / Math.max(1, game.haulStart - 34)));
+      rounded(ctx, 28, 716, 484, 2, 1, '#dad5bc');
+      rounded(ctx, 28, 716, 484 * progress, 2, 1, color);
+    } else if (game.noticeTime > 0 && game.scene === 'playing') {
+      text(ctx, game.notice, 29, 667, 10, '#d9dfc5', 500);
+    }
+  }
+
+  function drawTitleButton(ctx, positionX, positionY, width, height, label) {
+    rounded(ctx, positionX + 2, positionY + 4, width, height, 9, '#263e3b20');
+    rounded(ctx, positionX, positionY, width, height, 9, PALETTE.ink);
+    path(ctx, [[positionX + 24, positionY + height / 2 - 7], [positionX + 31, positionY + height / 2],
+      [positionX + 24, positionY + height / 2 + 7], [positionX + 17, positionY + height / 2]], '#edc67e', '#f8dda6', 0.8);
+    text(ctx, label, positionX + 44, positionY + height / 2 + 7, 20, '#fff1d5', 750);
+    arrow(ctx, positionX + width - 25, positionY + height / 2, '#e8c17d', 7);
+  }
+
+  function drawTitle(ctx, game) {
+    drawWorld(ctx, game, true);
+    brandMark(ctx, 45, 37, 0.82);
+    spacedText(ctx, '地心拾光', 72, 44, 17, 1.2, PALETTE.ink, 800);
+    rounded(ctx, 414, 23, 94, 29, 14, null, '#a9b299', 1);
+    text(ctx, '小小矿场', 461, 43, 12, '#647a68', 600, 'center');
+    line(ctx, [[31, 76], [509, 76]], '#d1d2bb', 1);
+    rounded(ctx, 32, 104, 207, 28, 5, '#ede1c8', '#d8c3a0', 0.8);
+    circle(ctx, 46, 118, 2.5, PALETTE.copper);
+    text(ctx, '一场 60 秒的地下冒险', 57, 124, 12, '#987040', 600);
+    text(ctx, '黄金', 29, 197, 65, '#b17a37', 900);
+    text(ctx, '矿工', 169, 197, 65, PALETTE.ink, 900);
+    line(ctx, [[33, 212], [74, 212]], '#b5894f', 2.2);
+    text(ctx, '放下钩子，把地下的微光', 32, 239, 17, '#466254', 500);
+    text(ctx, '带回地面。', 32, 265, 17, '#466254', 500);
+    drawTitleButton(ctx, 32, 287, 221, 55, '开始挖矿');
+    text(ctx, '目标金额', 278, 290, 12, '#778371', 600);
+    text(ctx, '¥650', 276, 323, 25, '#a4773f', 800);
+    line(ctx, [[278, 335], [351, 335]], '#c7b89a', 1);
+    rounded(ctx, 363, 204, 119, 26, 13, '#f1ebd9', '#b9c4aa', 0.8);
+    text(ctx, '矿工阿栗，开工！', 422, 222, 11, '#52735f', 600, 'center');
+    line(ctx, [[411, 230], [405, 241]], '#899c7d', 1);
+    ctx.fillStyle = PALETTE.paper;
+    ctx.fillRect(0, BOTTOM, WIDTH, HEIGHT - BOTTOM);
+    line(ctx, [[0, BOTTOM], [540, BOTTOM]], '#14353b', 2);
+    circle(ctx, 46, 697, 12, '#eadbb9', '#bf9c67', 1);
+    circle(ctx, 46, 697, 3.5, null, '#8c704a', 1.4);
+    line(ctx, [[46, 690], [46, 692]], '#8c704a', 1);
+    text(ctx, '点击或按空格，开始冒险', 69, 703, 14, '#496354', 600);
+    text(ctx, '越重 · 越慢', 508, 702, 12, '#927b58', 600, 'right');
+  }
+
+  function drawLaurel(ctx, positionX, positionY, color) {
+    ctx.save();
+    ctx.translate(positionX, positionY);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.beginPath();
+      ctx.moveTo(7, 42);
+      ctx.quadraticCurveTo(42, 27, 35, -22);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      for (let leaf = 0; leaf < 5; leaf++) {
+        const angle = -0.15 + leaf * 0.29;
+        const px = 28 + Math.cos(angle) * 11;
+        const py = 20 - leaf * 10;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(-0.5 - leaf * 0.15);
+        ellipse(ctx, 0, 0, 4.5, 9, color);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawMedallion(ctx, positionX, positionY, win) {
+    const color = win ? '#be9557' : '#bd765a';
+    circle(ctx, positionX, positionY + 4, 42, '#3a443a19');
+    circle(ctx, positionX, positionY, 43, win ? '#efe0b9' : '#eed6c2', color, 1.6);
+    circle(ctx, positionX, positionY, 36, null, win ? '#cfb17a' : '#cea38a', 1);
+    if (win) {
+      drawLaurel(ctx, positionX, positionY + 1, '#9ba981');
+      path(ctx, [[positionX, positionY - 23], [positionX + 15, positionY - 4], [positionX + 11, positionY + 14],
+        [positionX, positionY + 22], [positionX - 12, positionY + 13], [positionX - 16, positionY - 5]], '#efc369', '#a4783d', 1.5);
+      path(ctx, [[positionX, positionY - 22], [positionX + 12, positionY - 5], [positionX - 5, positionY - 2]], '#ffedb0');
+      path(ctx, [[positionX - 5, positionY - 2], [positionX + 12, positionY - 5], [positionX + 8, positionY + 14], [positionX, positionY + 21]], '#d79846');
+      spark(ctx, positionX - 6, positionY - 10, 4, '#fff3c9');
+      for (const offset of [-23, 23]) {
+        path(ctx, [[positionX + offset - 5, positionY + 40], [positionX + offset - 6, positionY + 54],
+          [positionX + offset, positionY + 50], [positionX + offset + 6, positionY + 54], [positionX + offset + 5, positionY + 40]], '#d9a65b');
+      }
+    } else {
+      line(ctx, [[positionX - 6, positionY - 29], [positionX - 6, positionY - 34], [positionX + 6, positionY - 34], [positionX + 6, positionY - 29]], '#8d6f57', 3);
+      rounded(ctx, positionX - 13, positionY - 39, 26, 7, 2, '#d7a788', '#8d6f57', 1.4);
+      circle(ctx, positionX, positionY + 3, 23, '#f8ebd4', '#b4775d', 3);
+      circle(ctx, positionX, positionY + 3, 18, null, '#dab89c', 1);
+      line(ctx, [[positionX, positionY - 10], [positionX, positionY + 3], [positionX + 9, positionY + 8]], '#a9654e', 2.8);
+      line(ctx, [[positionX + 24, positionY + 11], [positionX + 30, positionY + 18]], '#8d6f57', 4);
+      circle(ctx, positionX, positionY + 3, 2.4, '#a9654e');
+    }
+  }
+
+  function drawConfetti(ctx, game) {
+    for (const piece of celebration) {
+      const offset = shotMode ? 0 : Math.sin(game.doneTime * 1.5 + piece.angle) * 3;
+      ctx.save();
+      ctx.translate(piece.x + offset, piece.y + offset * 0.3);
+      ctx.rotate(piece.angle + (shotMode ? 0 : Math.sin(game.doneTime) * 0.08));
+      if (Math.round(piece.angle) % 3 === 0) {
+        spark(ctx, 0, 0, piece.size + 1, piece.color);
+      } else {
+        ctx.fillStyle = piece.color;
+        ctx.fillRect(-piece.size / 2, -piece.size, piece.size, piece.size * 2);
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawResult(ctx, game, win) {
+    ctx.fillStyle = '#102b35a8';
+    ctx.fillRect(0, 138, WIDTH, 538);
+    if (win) drawConfetti(ctx, game);
+    const cardX = 53;
+    const cardY = 145;
+    const cardWidth = 434;
+    const cardHeight = 476;
+    rounded(ctx, cardX + 5, cardY + 8, cardWidth, cardHeight, 17, '#071e294d');
+    rounded(ctx, cardX, cardY, cardWidth, cardHeight, 17, '#f7f0dd', win ? '#d8bc87' : '#dbc0a6', 1.5);
+    rounded(ctx, cardX + 11, cardY + 11, cardWidth - 22, cardHeight - 22, 11, null, '#d8d2bb', 1);
+    const accent = win ? '#b18447' : '#b96e54';
+    spacedText(ctx, win ? '挑战成功' : '挑战失败', 222, 173, 11, 2, accent, 700);
+    drawMedallion(ctx, 270, 228, win);
+    text(ctx, win ? '满载而归！' : '时间到啦！', 270, 324, 42, PALETTE.ink, 900, 'center');
+    text(ctx, win ? '你把地下的光，拉回了地面。' : '这次没抓够，下次会更准。', 270, 355, 15, '#7e8776', 500, 'center');
+    rounded(ctx, 93, 374, 354, 91, 8, win ? '#eae7d1' : '#efe3d0', '#d9d2b8', 1);
+    text(ctx, '本次收获', 116, 399, 11, '#7d8674', 600);
+    text(ctx, `¥${game.amount}`, 113, 443, 35, win ? '#b37b39' : '#506858', 850);
+    line(ctx, [[269, 389], [269, 449]], '#c8cdb4', 1);
+    text(ctx, '目标金额', 294, 399, 11, '#7d8674', 600);
+    text(ctx, `¥${TARGET}`, 293, 435, 25, PALETTE.ink, 800);
+    if (win) {
+      circle(ctx, 416, 426, 10, '#adc0a1');
+      line(ctx, [[412, 426], [415, 429], [421, 422]], '#f9f3df', 1.8);
+    } else {
+      text(ctx, `还差 ¥${Math.max(0, TARGET - game.amount)}`, 294, 453, 11, '#b36c50', 600);
+    }
+    if (win) {
+      text(ctx, `用时 ${Math.ceil(game.usedTime)} 秒 · 目标达成`, 270, 489, 13, '#8e886d', 500, 'center');
+    } else {
+      rounded(ctx, 113, 483, 314, 4, 2, '#dcd3ba');
+      rounded(ctx, 113, 483, Math.max(3, 314 * Math.min(1, game.amount / TARGET)), 4, 2, '#c59368');
+      text(ctx, '矿场还在，宝藏也在等你。', 270, 508, 12, '#8a826d', 500, 'center');
+    }
+    drawTitleButton(ctx, 123, 529, 294, 55, win ? '再挖一次' : '重新出发');
+    text(ctx, '点击屏幕任意位置，也能重来', 270, 600, 11, '#92937d', 500, 'center');
+    ctx.fillStyle = '#193b3f';
+    ctx.fillRect(0, 676, WIDTH, 44);
+    text(ctx, win ? '满满一袋光，都是你的。' : '每一钩，都是新的机会。', 270, 704, 13, '#e2e3c6', 500, 'center');
+  }
+
+  function render() {
+    if (!state) return;
+    context.setTransform(pixelScale, 0, 0, canvas.height / HEIGHT, 0, 0);
+    context.clearRect(0, 0, WIDTH, HEIGHT);
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    drawPaper(context);
+    if (state.scene === 'title') {
+      drawTitle(context, state);
+      return;
+    }
+    drawWorld(context, state);
+    drawHud(context, state);
+    drawFooter(context, state);
+    if (state.scene === 'win' || state.scene === 'fail') {
+      drawResult(context, state, state.scene === 'win');
+    }
+  }
+
+  function frame(now) {
+    const delta = lastFrame === null ? 0 : (now - lastFrame) / 1000;
+    lastFrame = now;
+    update(Math.min(delta, 0.05), Math.max(0, delta));
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    action();
+  });
+  window.addEventListener('keydown', event => {
+    if (event.code === 'Space' || event.code === 'Enter') {
+      event.preventDefault();
+      if (!event.repeat) action();
+    }
+  });
+  window.addEventListener('resize', resize);
+  state = shotMode ? makeShot(requestedShot) : makeTitle();
+  resize();
+  if (!shotMode) requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
