@@ -1,34 +1,155 @@
 {
-  "id": "v2.6-2026-12-26-codex-minimax-m3.1-flash-max-1",
-  "release": "v2.6",
-  "network": "open",
-  "audit": {
-    "web": "none"
+ "id": "v2.6-2026-12-26-codex-minimax-m3.1-flash-max-1",
+ "release": "v2.6",
+ "network": "open",
+ "audit": {
+  "web": "none"
+ },
+ "contestant": "codex-minimax-m3.1-flash-max",
+ "date": "2026-12-26",
+ "status": "void",
+ "harnessVersion": "0.177.4",
+ "seconds": 9521.6,
+ "cost": {
+  "basis": "metered",
+  "usd": 1.6416
+ },
+ "results": [
+  {
+   "task": "Q01",
+   "revision": 1,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 193.2,
+   "costUsd": 0.0527
   },
-  "contestant": "codex-minimax-m3.1-flash-max",
-  "date": "2026-12-26",
-  "status": "valid",
-  "harnessVersion": "0.177.4",
-  "seconds": 9521.6,
-  "cost": {
-    "basis": "metered",
-    "usd": 1.6416
+  {
+   "task": "Q02",
+   "revision": 1,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 350.1,
+   "costUsd": 0.04
   },
-  "results": [
-    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 193.2, "costUsd": 0.0527},
-    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 350.1, "costUsd": 0.04},
-    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 363.3, "costUsd": 0.0343},
-    {"task": "Q04", "revision": 1, "rounds": ["pass"], "seconds": 961.1, "costUsd": 0.1336},
-    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 242.5, "costUsd": 0.06},
-    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 938.4, "costUsd": 0.1067},
-    {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 794.6, "costUsd": 0.2013},
-    {"task": "Q08", "revision": 2, "rounds": ["pass"], "seconds": 485.7, "costUsd": 0.0814},
-    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 729.9, "costUsd": 0.1232},
-    {"task": "Q10", "revision": 2, "rounds": ["regression", "pass"], "seconds": 1551.3, "costUsd": 0.2012},
-    {"task": "Q11", "revision": 2, "rounds": ["pass"], "seconds": 483.2, "costUsd": 0.0813},
-    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 512.8, "costUsd": 0.1256},
-    {"task": "Q13", "revision": 2, "rounds": ["pass"], "seconds": 690.7, "costUsd": 0.1134},
-    {"task": "Q14", "revision": 2, "rounds": ["pass"], "seconds": 484.4, "costUsd": 0.1124},
-    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 740.4, "costUsd": 0.1745}
-  ]
+  {
+   "task": "Q03",
+   "revision": 1,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 363.3,
+   "costUsd": 0.0343
+  },
+  {
+   "task": "Q04",
+   "revision": 1,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 961.1,
+   "costUsd": 0.1336
+  },
+  {
+   "task": "Q05",
+   "revision": 1,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 242.5,
+   "costUsd": 0.06
+  },
+  {
+   "task": "Q06",
+   "revision": 1,
+   "rounds": [
+    "fail"
+   ],
+   "seconds": 938.4,
+   "costUsd": 0.1067
+  },
+  {
+   "task": "Q07",
+   "revision": 2,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 794.6,
+   "costUsd": 0.2013
+  },
+  {
+   "task": "Q08",
+   "revision": 2,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 485.7,
+   "costUsd": 0.0814
+  },
+  {
+   "task": "Q09",
+   "revision": 2,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 729.9,
+   "costUsd": 0.1232
+  },
+  {
+   "task": "Q10",
+   "revision": 2,
+   "rounds": [
+    "regression",
+    "pass"
+   ],
+   "seconds": 1551.3,
+   "costUsd": 0.2012
+  },
+  {
+   "task": "Q11",
+   "revision": 2,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 483.2,
+   "costUsd": 0.0813
+  },
+  {
+   "task": "Q12",
+   "revision": 2,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 512.8,
+   "costUsd": 0.1256
+  },
+  {
+   "task": "Q13",
+   "revision": 2,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 690.7,
+   "costUsd": 0.1134
+  },
+  {
+   "task": "Q14",
+   "revision": 2,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 484.4,
+   "costUsd": 0.1124
+  },
+  {
+   "task": "Q15",
+   "revision": 2,
+   "rounds": [
+    "pass"
+   ],
+   "seconds": 740.4,
+   "costUsd": 0.1745
+  }
+ ]
 }
