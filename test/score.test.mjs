@@ -26,6 +26,11 @@ test('缺英文的数据过不了校验', () => {
   assert.ok(errors.some((e) => e.includes('titleEn')));
 });
 
+test('数据里有脱敏占位符就过不了校验', () => {
+  const copy = { ...db, models: db.models.map((m, i) => (i ? m : { ...m, name: 'Gemini 3 {{PERSON_ab12cd34}}' })) };
+  assert.deepEqual(validate(copy, root), [`models/${db.models[0].id}：有没还原的脱敏占位符 {{PERSON_ab12cd34}}`]);
+});
+
 test('英文页沿用同一套分数和名次', () => {
   setLang('en');
   const en = localize(visible(db), 'en');

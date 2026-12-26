@@ -54,6 +54,10 @@ export function validate(db, root) {
       if (x._file && x._file !== `${x.id}.json`) bad(`${k}/${x._file}`, `文件名要和 id "${x.id}" 一致`);
     }
   }
+  // 网关脱敏会把词换成 {{PERSON_xxxx}} 这样的占位符，混进数据就拦下。
+  for (const [k, list] of Object.entries(db)) if (k !== 'by') for (const x of [list].flat()) {
+    for (const m of new Set(JSON.stringify(x).match(/\{\{\s*[A-Z]+_\w+\s*\}\}/g))) bad([k, x.id].filter(Boolean).join('/'), `有没还原的脱敏占位符 ${m}`);
+  }
   const okPoints = (v) => Array.isArray(v) && v.length > 0 && v.every(isNum);
   for (const t of db.tiers) if (!okPoints(t.points)) bad(`tiers ${t.id}`, 'points 要写每一轮通过给几分');
   for (const m of db.models) ref(`models ${m.id}`, 'vendors', m.vendor);
