@@ -160,5 +160,17 @@
   "harness": "codex",
   "model": "hy4.1-flash",
   "effort": "max"
+ },
+ {
+  "id": "codex-minimax-m3.1-flash-max",
+  "harness": "codex",
+  "model": "minimax-m3.1-flash",
+  "effort": "max"
+ },
+ {
+  "id": "codex-mimo-v2.6-pro-max",
+  "harness": "codex",
+  "model": "mimo-v2.6-pro",
+  "effort": "max"
  }
 ]
