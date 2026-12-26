@@ -105,5 +105,10 @@
   "id": "mimo-v2.6-pro",
   "name": "MiMo V2.6 Pro",
   "vendor": "小米"
+ },
+ {
+  "id": "gemini-helium",
+  "name": "Gemini {{PERSON_49ffyowc}}",
+  "vendor": "Google"
  }
 ]

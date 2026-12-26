@@ -172,5 +172,11 @@
   "harness": "codex",
   "model": "mimo-v2.6-pro",
   "effort": "max"
+ },
+ {
+  "id": "agy-gemini-helium-xhigh",
+  "harness": "agy",
+  "model": "gemini-helium",
+  "effort": "xhigh"
  }
 ]
