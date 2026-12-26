@@ -99,7 +99,8 @@
   "codex-claude-haiku-5.5-max",
   "codex-hy4.1-flash-max",
   "codex-mimo-v2.6-pro-max",
-  "agy-gemini-helium-xhigh"
+  "agy-gemini-helium-xhigh",
+  "codex-mimo-v2.6-flash-max"
  ],
  "notes": [],
  "tiers": {
