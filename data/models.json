@@ -95,5 +95,15 @@
   "id": "hy4.1-flash",
   "name": "HY4.1 Flash",
   "vendor": "腾讯混元"
+ },
+ {
+  "id": "minimax-m3.1-flash",
+  "name": "MiniMax M3.1 Flash",
+  "vendor": "MiniMax"
+ },
+ {
+  "id": "mimo-v2.6-pro",
+  "name": "MiMo V2.6 Pro",
+  "vendor": "小米"
  }
 ]

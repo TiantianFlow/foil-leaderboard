@@ -43,5 +43,10 @@
   "id": "腾讯混元",
   "color": "#0a7a5c",
   "nameEn": "Tencent Hunyuan"
+ },
+ {
+  "id": "小米",
+  "color": "#f56600",
+  "nameEn": "Xiaomi"
  }
-]
+ ]
