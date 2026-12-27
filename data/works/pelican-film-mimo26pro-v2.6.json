@@ -1,0 +1,19 @@
+{
+  "id": "pelican-film-mimo26pro-v2.6",
+  "task": "V-02",
+  "release": "v2.6",
+  "revision": 2,
+  "network": "open",
+  "contestant": "codex-mimo-v2.6-pro-max",
+  "date": "2026-12-26",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "整车入喉",
+  "spoiler": "鹈鹕嫌停车架太小，直接把整辆自行车塞进自己的大喉囊，螃蟹管理员还一本正经地给它盖章。",
+  "titleEn": "The Whole Bike Fits",
+  "spoilerEn": "Finding the bike rack too small, the pelican stuffs the entire bicycle into its huge throat pouch, while the crab attendant dutifully stamps the paperwork."
+}
