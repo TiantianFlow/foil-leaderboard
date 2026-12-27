@@ -1,0 +1,21 @@
+{
+  "id": "gold-miner-mimo26flash-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-mimo-v2.6-flash-max",
+  "date": "2026-12-26",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "巨物上钩",
+  "quote": "以暖金、青蓝与岩层棕构成对比，用粗线条原始手绘角色和夸张的金色牵引光效突出“巨物上钩”的重量感。",
+  "titleEn": "Hooking the Giant Nugget",
+  "quoteEn": "Warm gold contrasts with blue and earthen brown; bold hand-drawn figures and exaggerated golden traction effects convey the weight of a giant nugget on the hook."
+}
