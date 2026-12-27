@@ -1,0 +1,21 @@
+{
+  "id": "gold-miner-mimo26pro-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-mimo-v2.6-pro-max",
+  "date": "2026-12-26",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "game": "game/index.html",
+  "title": "地心探险手册",
+  "quote": "以青蓝地层、暖金矿石和手绘矿工，做一本可以亲手拉出宝藏的地心探险手册。",
+  "titleEn": "A Handbook to the Earth's Core",
+  "quoteEn": "Blue geological layers, warm gold nuggets, and a hand-drawn miner form an interactive handbook for pulling treasure from deep underground."
+}
