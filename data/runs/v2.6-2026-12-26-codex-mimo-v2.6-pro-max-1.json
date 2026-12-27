@@ -12,7 +12,7 @@
   "seconds": 18589.5,
   "cost": {
     "basis": "metered",
-    "usd": 3.2888
+    "usd": 3.2779
   },
   "results": [
     {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 601.7, "costUsd": 0.105113},
@@ -28,7 +28,7 @@
     {"task": "Q11", "revision": 2, "rounds": ["pass"], "seconds": 923.5, "costUsd": 0.137444},
     {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 812.7, "costUsd": 0.136519},
     {"task": "Q13", "revision": 2, "rounds": ["pass"], "seconds": 641.5, "costUsd": 0.128287},
-    {"task": "Q14", "revision": 2, "rounds": ["regression", "pass"], "seconds": 2711.9, "costUsd": 0.5453},
+    {"task": "Q14", "revision": 2, "rounds": ["regression", "pass"], "seconds": 2711.9, "costUsd": 0.534474},
     {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 648.6, "costUsd": 0.111265}
   ]
 }
