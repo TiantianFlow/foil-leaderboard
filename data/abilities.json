@@ -200,6 +200,7 @@
    "reason": "暂无可对应的 Arena 数据",
    "reasonEn": "No matching Arena data yet"
   },
+  "codex-mimo-v2.6-pro-max": "Arena 上没有它的 max 档",
   "codex-mimo-v2.6-flash-max": "Arena 上没有它的 max 档"
  },
  "nameEn": "Combat power",
@@ -218,6 +219,7 @@
   "codex-kimi-k2.8-preview-max": "Arena does not list this model yet",
   "codex-glm-5.3-flash-max": "Arena has no max-effort reading for GLM 5.3 Flash",
   "agy-gemini-helium-xhigh": "No matching Arena data yet",
+  "codex-mimo-v2.6-pro-max": "Arena has no max-effort reading for it",
   "codex-mimo-v2.6-flash-max": "Arena has no max-effort reading for it"
  }
 }

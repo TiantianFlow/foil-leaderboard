@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>黄金矿工</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #07131d;
+    }
+    body {
+      display: grid;
+      place-items: center;
+      font-family: "Noto Sans CJK SC", sans-serif;
+      overscroll-behavior: none;
+    }
+    canvas {
+      display: block;
+      width: min(100vw, 75vh);
+      height: min(100vh, 133.333333vw);
+      background: #132736;
+      box-shadow: 0 0 48px rgba(0, 0, 0, .48);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="540" height="720" aria-label="黄金矿工游戏画布"></canvas>
+  <script>
+    (() => {
+      "use strict";
+
+      const W = 540;
+      const H = 720;
+      const GROUND_Y = 210;
+      const PIVOT = { x: 270, y: 217 };
+      const FONT = '"Noto Sans CJK SC", sans-serif';
+      const TARGET = 700;
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const shotParam = new URLSearchParams(location.search).get("shot");
+      const staticShot = ["title", "grab", "win", "fail"].includes(shotParam)
+        ? shotParam
+        : null;
+
+      const TYPE = {
+        big: {
+          name: "大金块", value: 270, weight: 3.8, retract: 138,
+          color: "#f6b91f", dark: "#a95d0a"
+        },
+        small: {
+          name: "小金块", value: 110, weight: 1.3, retract: 267,
+          color: "#ffd75a", dark: "#c47a10"
+        },
+        diamond: {
+          name: "钻石", value: 420, weight: 1.0, retract: 305,
+          color: "#8ff4ff", dark: "#268dbd"
+        },
+        rock: {
+          name: "岩石", value: 0, weight: 5.0, retract: 112,
+          color: "#7e8792", dark: "#414955"
+        }
+      };
+
+      const BASE_OBJECTS = [
+        { id: "r1", type: "rock",    x: 344, y: 274, r: 34, rot: -.12 },
+        { id: "s1", type: "small",   x: 188, y: 302, r: 20, rot: -.3 },
+        { id: "b1", type: "big",     x: 150, y: 345, r: 45, rot: -.1 },
+        { id: "s2", type: "small",   x: 386, y: 346, r: 19, rot: .25 },
+        { id: "d1", type: "diamond", x: 482, y: 305, r: 25, rot: .05 },
+        { id: "r2", type: "rock",    x: 454, y: 438, r: 35, rot: .2 },
+        { id: "b2", type: "big",     x: 328, y: 444, r: 43, rot: .16 },
+        { id: "d2", type: "diamond", x: 270, y: 505, r: 24, rot: -.12 },
+        { id: "r3", type: "rock",    x: 78,  y: 489, r: 39, rot: -.18 },
+        { id: "s3", type: "small",   x: 151, y: 548, r: 20, rot: .4 },
+        { id: "b3", type: "big",     x: 447, y: 594, r: 45, rot: -.15 },
+        { id: "r4", type: "rock",    x: 247, y: 630, r: 43, rot: .15 },
+        { id: "s4", type: "small",   x: 83,  y: 650, r: 18, rot: -.2 },
+        { id: "d3", type: "diamond", x: 372, y: 667, r: 23, rot: .12 }
+      ];
+
+      let screen = "title";
+      let objects = [];
+      let amount = 0;
+      let remaining = 60;
+      let levelTime = 0;
+      let lastFrame = null;
+      let rafId = 0;
+      let effects = [];
+      let message = null;
+      let screenShake = 0;
+      let hook = {
+        angle: -.72,
+        direction: 1,
+        length: 46,
+        phase: "idle",
+        grabbedId: null,
+        attachOffset: 0,
+        grabAge: 0
+      };
+
+      const terrainSpecks = [];
+      let seed = 834927;
+      const seeded = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 175; i++) {
+        terrainSpecks.push({
+          x: seeded() * W,
+          y: GROUND_Y + 8 + seeded() * (H - GROUND_Y - 16),
+          r: 1 + seeded() * 3.2,
+          a: .06 + seeded() * .13,
+          light: seeded() > .52
+        });
+      }
+
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const money = value => String(Math.round(value));
+
+      function roundedRect(x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function fillRound(x, y, w, h, r, fill, stroke = null, lineWidth = 1) {
+        roundedRect(x, y, w, h, r);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+        }
+      }
+
+      function setText(size, weight = 700, align = "center", color = "#fff") {
+        ctx.font = `${weight} ${size}px ${FONT}`;
+        ctx.textAlign = align;
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = color;
+      }
+
+      function drawText(text, x, y, size, weight, align, color) {
+        setText(size, weight, align, color);
+        ctx.fillText(text, x, y);
+      }
+
+      function drawCaveBackdrop() {
+        const sky = ctx.createLinearGradient(0, 92, 0, GROUND_Y);
+        sky.addColorStop(0, "#142b3b");
+        sky.addColorStop(.55, "#31546a");
+        sky.addColorStop(1, "#d48752");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 92, W, GROUND_Y - 92);
+
+        ctx.fillStyle = "#1e4150";
+        ctx.beginPath();
+        ctx.moveTo(0, 170);
+        ctx.quadraticCurveTo(75, 124, 151, 169);
+        ctx.quadraticCurveTo(235, 114, 328, 170);
+        ctx.quadraticCurveTo(433, 127, 540, 166);
+        ctx.lineTo(540, GROUND_Y);
+        ctx.lineTo(0, GROUND_Y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#172f39";
+        ctx.beginPath();
+        ctx.moveTo(0, 187);
+        ctx.quadraticCurveTo(102, 154, 211, 188);
+        ctx.quadraticCurveTo(348, 150, 540, 188);
+        ctx.lineTo(540, GROUND_Y);
+        ctx.lineTo(0, GROUND_Y);
+        ctx.closePath();
+        ctx.fill();
+
+        const earth = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+        earth.addColorStop(0, "#8b4b2e");
+        earth.addColorStop(.12, "#6d3827");
+        earth.addColorStop(.52, "#4a2a24");
+        earth.addColorStop(1, "#251c22");
+        ctx.fillStyle = earth;
+        ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+        ctx.fillStyle = "#b66b36";
+        ctx.beginPath();
+        ctx.moveTo(0, GROUND_Y);
+        for (let x = 0; x <= W; x += 36) {
+          ctx.lineTo(x, GROUND_Y + 7 + Math.sin(x * .045) * 5);
+        }
+        ctx.lineTo(W, GROUND_Y + 24);
+        ctx.lineTo(0, GROUND_Y + 24);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255,205,127,.13)";
+        ctx.lineWidth = 2;
+        for (const y of [266, 356, 464, 578, 674]) {
+          ctx.beginPath();
+          ctx.moveTo(-20, y);
+          ctx.bezierCurveTo(105, y - 17, 224, y + 18, 356, y - 7);
+          ctx.bezierCurveTo(438, y - 20, 494, y + 12, 565, y - 4);
+          ctx.stroke();
+        }
+
+        for (const speck of terrainSpecks) {
+          ctx.globalAlpha = speck.a;
+          ctx.fillStyle = speck.light ? "#efb174" : "#160f16";
+          ctx.beginPath();
+          ctx.arc(speck.x, speck.y, speck.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = "#2b1a1a";
+        ctx.fillRect(0, GROUND_Y - 3, W, 8);
+        ctx.fillStyle = "#d8934a";
+        ctx.fillRect(0, GROUND_Y - 5, W, 3);
+      }
+
+      function drawGold(obj, scale = 1) {
+        ctx.save();
+        ctx.translate(obj.x, obj.y);
+        ctx.rotate(obj.rot || 0);
+        ctx.scale(scale, scale);
+        const r = obj.r;
+        const gradient = ctx.createRadialGradient(-r * .3, -r * .4, r * .1, 0, 0, r * 1.25);
+        gradient.addColorStop(0, "#fff4a4");
+        gradient.addColorStop(.28, TYPE[obj.type].color);
+        gradient.addColorStop(.72, "#d88712");
+        gradient.addColorStop(1, TYPE[obj.type].dark);
+        ctx.beginPath();
+        const points = obj.type === "big"
+          ? [[-1,-.42],[-.68,-.92],[-.12,-1],[.52,-.77],[1,-.25],[.87,.55],[.38,.96],[-.35,.91],[-.9,.52]]
+          : [[-1,-.35],[-.55,-.95],[.2,-1],[.94,-.52],[1,.2],[.52,.92],[-.35,1],[-.95,.48]];
+        points.forEach((p, index) => {
+          const x = p[0] * r;
+          const y = p[1] * r * (obj.type === "big" ? .84 : .88);
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        ctx.strokeStyle = "#6f3c08";
+        ctx.lineWidth = Math.max(2, r * .075);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255,255,214,.62)";
+        ctx.beginPath();
+        ctx.moveTo(-r * .5, -r * .43);
+        ctx.lineTo(-r * .12, -r * .7);
+        ctx.lineTo(r * .17, -r * .35);
+        ctx.lineTo(-r * .16, -r * .17);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(126,57,5,.28)";
+        ctx.beginPath();
+        ctx.moveTo(r * .1, -r * .16);
+        ctx.lineTo(r * .7, -r * .06);
+        ctx.lineTo(r * .38, r * .58);
+        ctx.lineTo(-r * .1, r * .3);
+        ctx.closePath();
+        ctx.fill();
+
+        if (obj.type === "big") {
+          ctx.strokeStyle = "rgba(255,255,220,.34)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-r * .58, r * .16);
+          ctx.lineTo(-r * .16, r * .38);
+          ctx.lineTo(r * .13, r * .12);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawDiamond(obj) {
+        const r = obj.r;
+        ctx.save();
+        ctx.translate(obj.x, obj.y);
+        ctx.rotate(obj.rot || 0);
+        const grad = ctx.createLinearGradient(-r, -r, r, r);
+        grad.addColorStop(0, "#e8ffff");
+        grad.addColorStop(.28, "#86efff");
+        grad.addColorStop(.68, "#39bfe4");
+        grad.addColorStop(1, "#176eaa");
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * .88, -r * .25);
+        ctx.lineTo(r * .55, r * .78);
+        ctx.lineTo(-r * .55, r * .78);
+        ctx.lineTo(-r * .88, -r * .25);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = "#d9ffff";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255,255,255,.72)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(-r * .25, -r * .2);
+        ctx.lineTo(0, r * .78);
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r * .3, -r * .2);
+        ctx.moveTo(-r * .88, -r * .25);
+        ctx.lineTo(-r * .25, -r * .2);
+        ctx.lineTo(r * .88, -r * .25);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(255,255,255,.9)";
+        ctx.beginPath();
+        ctx.moveTo(-r * .38, -r * .48);
+        ctx.lineTo(-r * .08, -r * .65);
+        ctx.lineTo(-r * .17, -r * .29);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawRock(obj) {
+        const r = obj.r;
+        ctx.save();
+        ctx.translate(obj.x, obj.y);
+        ctx.rotate(obj.rot || 0);
+        const grad = ctx.createRadialGradient(-r * .35, -r * .4, r * .1, 0, 0, r * 1.2);
+        grad.addColorStop(0, "#a7afb7");
+        grad.addColorStop(.5, "#737d88");
+        grad.addColorStop(1, "#3d4652");
+        ctx.beginPath();
+        const pts = [[-1,-.35],[-.6,-.94],[.14,-1],[.85,-.62],[1,.14],[.66,.88],[-.08,1],[-.78,.72]];
+        pts.forEach((p, i) => {
+          const x = p[0] * r;
+          const y = p[1] * r * .88;
+          if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = "#303743";
+        ctx.lineWidth = Math.max(2, r * .075);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(35,40,49,.7)";
+        ctx.lineWidth = Math.max(1.5, r * .055);
+        ctx.beginPath();
+        ctx.moveTo(-r * .5, -r * .34);
+        ctx.lineTo(-r * .12, -.05 * r);
+        ctx.lineTo(r * .2, r * .15);
+        ctx.lineTo(r * .5, r * .54);
+        ctx.moveTo(-r * .1, -.05 * r);
+        ctx.lineTo(-r * .3, r * .35);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawObject(obj) {
+        if (obj.type === "diamond") drawDiamond(obj);
+        else if (obj.type === "rock") drawRock(obj);
+        else drawGold(obj);
+      }
+
+      function hookUnit() {
+        return { x: Math.sin(hook.angle), y: Math.cos(hook.angle) };
+      }
+
+      function hookEndpoint() {
+        const u = hookUnit();
+        return { x: PIVOT.x + u.x * hook.length, y: PIVOT.y + u.y * hook.length };
+      }
+
+      function grabbedObject() {
+        if (!hook.grabbedId) return null;
+        return objects.find(obj => obj.id === hook.grabbedId && obj.active) || null;
+      }
+
+      function drawRopeAndHook() {
+        const end = hookEndpoint();
+        const grabbed = grabbedObject();
+        const weight = grabbed ? TYPE[grabbed.type].weight : 0;
+        const u = hookUnit();
+        const bend = grabbed ? Math.min(15, weight * 3.2) : 0;
+        const midX = (PIVOT.x + end.x) / 2 - u.y * bend;
+        const midY = (PIVOT.y + end.y) / 2 + u.x * bend;
+
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#271b16";
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(PIVOT.x, PIVOT.y);
+        ctx.quadraticCurveTo(midX, midY, end.x, end.y);
+        ctx.stroke();
+        ctx.strokeStyle = "#d6b36b";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(PIVOT.x, PIVOT.y);
+        ctx.quadraticCurveTo(midX, midY, end.x, end.y);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(end.x, end.y);
+        ctx.rotate(Math.atan2(u.y, u.x) - Math.PI / 2);
+        ctx.strokeStyle = "#18232a";
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(0, -2);
+        ctx.lineTo(0, 14);
+        ctx.bezierCurveTo(0, 28, -13, 37, -15, 23);
+        ctx.stroke();
+        ctx.strokeStyle = "#dce7e9";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(0, -2);
+        ctx.lineTo(0, 14);
+        ctx.bezierCurveTo(0, 28, -13, 37, -15, 23);
+        ctx.stroke();
+        ctx.fillStyle = "#eef7f7";
+        ctx.beginPath();
+        ctx.arc(0, -2, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawWinchAndMiner() {
+        ctx.save();
+        ctx.translate(PIVOT.x, 0);
+
+        ctx.fillStyle = "#26343c";
+        ctx.fillRect(-7, 173, 14, 35);
+        ctx.fillStyle = "#46545b";
+        ctx.fillRect(-15, 202, 30, 8);
+
+        ctx.strokeStyle = "#1c272d";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(0, 184, 29, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "#d08b35";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 184, 27, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const spin = staticShot ? .7 : levelTime * (hook.phase === "retract" ? 5 : 1.2);
+        ctx.save();
+        ctx.translate(0, 184);
+        ctx.rotate(spin);
+        ctx.strokeStyle = "#59391f";
+        ctx.lineWidth = 4;
+        for (let i = 0; i < 4; i++) {
+          ctx.rotate(Math.PI / 2);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(22, 0);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#f1bd58";
+        ctx.beginPath();
+        ctx.arc(22, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = "#17232a";
+        ctx.beginPath();
+        ctx.arc(0, PIVOT.y, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#e6c176";
+        ctx.beginPath();
+        ctx.arc(0, PIVOT.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        const brace = hook.phase === "retract" && hook.grabbedId ? 7 : 0;
+        ctx.save();
+        ctx.translate(153 - brace, 0);
+
+        ctx.fillStyle = "rgba(12,17,20,.35)";
+        ctx.beginPath();
+        ctx.ellipse(3, 207, 43, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "#26313b";
+        ctx.lineWidth = 15;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-12, 165);
+        ctx.lineTo(-24, 201);
+        ctx.moveTo(13, 165);
+        ctx.lineTo(28, 201);
+        ctx.stroke();
+        ctx.strokeStyle = "#171e24";
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(-29, 201);
+        ctx.lineTo(-13, 201);
+        ctx.moveTo(24, 201);
+        ctx.lineTo(42, 201);
+        ctx.stroke();
+
+        ctx.fillStyle = "#287b8b";
+        roundedRect(-27, 111, 54, 64, 17);
+        ctx.fill();
+        ctx.fillStyle = "#e5922d";
+        ctx.beginPath();
+        ctx.moveTo(-20, 116);
+        ctx.lineTo(-6, 116);
+        ctx.lineTo(-2, 169);
+        ctx.lineTo(-19, 169);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(7, 116);
+        ctx.lineTo(21, 116);
+        ctx.lineTo(18, 169);
+        ctx.lineTo(3, 169);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#f2c760";
+        ctx.fillRect(-25, 139, 49, 7);
+
+        ctx.strokeStyle = "#d99562";
+        ctx.lineWidth = 13;
+        ctx.beginPath();
+        ctx.moveTo(-20, 124);
+        ctx.lineTo(5 + brace, 142);
+        ctx.lineTo(93 + brace, 184);
+        ctx.moveTo(20, 125);
+        ctx.lineTo(45, 153);
+        ctx.lineTo(94 + brace, 184);
+        ctx.stroke();
+        ctx.fillStyle = "#e8a16d";
+        ctx.beginPath();
+        ctx.arc(96 + brace, 184, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#d99562";
+        ctx.beginPath();
+        ctx.arc(-2, 91, 27, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#3b2522";
+        ctx.beginPath();
+        ctx.arc(-15, 84, 7, 0, Math.PI * 2);
+        ctx.arc(13, 84, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#1d2930";
+        ctx.beginPath();
+        ctx.arc(-14, 84, 3.4, 0, Math.PI * 2);
+        ctx.arc(14, 84, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#6e3828";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(1, 98, 9, .15, Math.PI - .25);
+        ctx.stroke();
+
+        ctx.fillStyle = "#f1bd38";
+        ctx.beginPath();
+        ctx.arc(-1, 73, 30, Math.PI, Math.PI * 2);
+        ctx.lineTo(29, 78);
+        ctx.lineTo(-31, 78);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#d78c18";
+        ctx.fillRect(-33, 75, 66, 9);
+        ctx.fillStyle = "#fff0a1";
+        ctx.beginPath();
+        ctx.arc(-1, 59, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawHUD() {
+        const panel = ctx.createLinearGradient(0, 0, 0, 92);
+        panel.addColorStop(0, "#0b1923");
+        panel.addColorStop(1, "#142b35");
+        ctx.fillStyle = panel;
+        ctx.fillRect(0, 0, W, 94);
+        ctx.fillStyle = "#d58a32";
+        ctx.fillRect(0, 90, W, 4);
+
+        drawHudChip(14, 13, 164, 64, "当前金额", `¥ ${money(amount)}`, "#ffd45c");
+        drawHudChip(188, 13, 156, 64, "目标金额", `¥ ${money(TARGET)}`, "#f3f7f8");
+        drawHudChip(354, 13, 172, 64, "剩余时间", `${Math.max(0, Math.ceil(remaining))} 秒`,
+          remaining <= 10 ? "#ff776e" : "#9eeeff");
+      }
+
+      function drawHudChip(x, y, w, h, label, value, valueColor) {
+        fillRound(x, y, w, h, 13, "rgba(5,15,21,.72)", "rgba(255,255,255,.12)", 1.5);
+        drawText(label, x + 13, y + 18, 13, 600, "left", "#8fa8b3");
+        drawText(value, x + 13, y + 44, 25, 800, "left", valueColor);
+      }
+
+      function drawBigGrabEffect(obj) {
+        const pulse = staticShot ? 1 : .88 + Math.sin(levelTime * 9) * .12;
+        ctx.save();
+        ctx.translate(obj.x, obj.y);
+        ctx.scale(pulse, pulse);
+        const glow = ctx.createRadialGradient(0, 0, obj.r * .4, 0, 0, obj.r * 2.15);
+        glow.addColorStop(0, "rgba(255,220,77,.48)");
+        glow.addColorStop(.42, "rgba(255,168,23,.2)");
+        glow.addColorStop(1, "rgba(255,151,18,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, obj.r * 2.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255,235,137,.75)";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4 + .15;
+          const r1 = obj.r * 1.38;
+          const r2 = obj.r * (i % 2 ? 1.75 : 2.02);
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+          ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        fillRound(obj.x - 74, obj.y - obj.r - 49, 148, 34, 17,
+          "rgba(38,24,15,.9)", "#f5bc42", 2);
+        drawText("重物牵引中", obj.x, obj.y - obj.r - 32, 16, 800, "center", "#ffe58a");
+        drawText("速度下降", obj.x, obj.y + obj.r + 30, 14, 700, "center", "#ffd05d");
+      }
+
+      function drawWorld() {
+        ctx.save();
+        if (screenShake > 0 && !staticShot) {
+          ctx.translate(Math.sin(levelTime * 73) * screenShake, Math.cos(levelTime * 61) * screenShake);
+        }
+        drawCaveBackdrop();
+
+        for (const obj of objects) {
+          if (obj.active && !(hook.grabbedId === obj.id)) drawObject(obj);
+        }
+
+        const grabbed = grabbedObject();
+        if (grabbed) {
+          if (grabbed.type === "big") drawBigGrabEffect(grabbed);
+          drawObject(grabbed);
+        }
+
+        drawRopeAndHook();
+        drawWinchAndMiner();
+        drawHUD();
+
+        if (message && !staticShot) {
+          const t = clamp(message.life, 0, 1);
+          ctx.globalAlpha = Math.min(1, t * 2);
+          fillRound(147, 107, 246, 42, 21, "rgba(9,20,25,.9)", "#ffd45c", 2);
+          drawText(message.text, 270, 128, 19, 800, "center", "#ffe37a");
+          ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+      }
+
+      function drawButton(x, y, w, h, label, kind = "gold") {
+        const colors = kind === "gold"
+          ? ["#ffd85c", "#e58a16", "#7f3f08"]
+          : ["#ff8b78", "#d9463c", "#7c251f"];
+        const grad = ctx.createLinearGradient(0, y, 0, y + h);
+        grad.addColorStop(0, colors[0]);
+        grad.addColorStop(.55, colors[1]);
+        grad.addColorStop(1, colors[2]);
+        fillRound(x, y + 5, w, h, 24, "rgba(25,12,8,.65)");
+        fillRound(x, y, w, h, 24, grad, "#fff0a4", 2);
+        drawText(label, x + w / 2, y + h / 2 + 1, 24, 900, "center", "#3b2514");
+      }
+
+      function drawTitle() {
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, "#08141e");
+        bg.addColorStop(.5, "#183546");
+        bg.addColorStop(1, "#321d1b");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.fillStyle = "#b66a35";
+        ctx.beginPath();
+        ctx.moveTo(0, 338);
+        ctx.quadraticCurveTo(123, 299, 257, 344);
+        ctx.quadraticCurveTo(406, 300, 540, 342);
+        ctx.lineTo(540, 720);
+        ctx.lineTo(0, 720);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#6a3827";
+        ctx.beginPath();
+        ctx.moveTo(0, 386);
+        ctx.quadraticCurveTo(137, 348, 287, 394);
+        ctx.quadraticCurveTo(424, 354, 540, 390);
+        ctx.lineTo(540, 720);
+        ctx.lineTo(0, 720);
+        ctx.closePath();
+        ctx.fill();
+
+        for (const speck of terrainSpecks) {
+          if (speck.y < 340) continue;
+          ctx.globalAlpha = speck.a * .75;
+          ctx.fillStyle = speck.light ? "#efb174" : "#24151a";
+          ctx.beginPath();
+          ctx.arc(speck.x, speck.y, speck.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.save();
+        ctx.translate(270, 211);
+        const glow = ctx.createRadialGradient(0, 0, 25, 0, 0, 156);
+        glow.addColorStop(0, "rgba(255,194,38,.35)");
+        glow.addColorStop(1, "rgba(255,167,20,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 156, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        drawText("黄金矿工", 270, 108, 64, 900, "center", "#fff1ad");
+        drawText("深 地 捞 金", 270, 164, 18, 700, "center", "#e6a84e");
+
+        drawGold({ x: 270, y: 270, r: 61, type: "big", rot: -.08 });
+        drawDiamond({ x: 406, y: 302, r: 29, rot: .12 });
+        drawRock({ x: 135, y: 309, r: 35, rot: -.18 });
+        drawGold({ x: 456, y: 377, r: 22, type: "small", rot: .25 });
+        drawGold({ x: 83, y: 387, r: 21, type: "small", rot: -.2 });
+
+        fillRound(48, 414, 444, 142, 24, "rgba(7,18,25,.84)", "rgba(238,185,80,.5)", 2);
+        drawText("60 秒 · 目标 ¥ 700", 270, 447, 26, 900, "center", "#ffd65f");
+        drawText("把握摆动时机，点击 / 触摸 / 空格放钩", 270, 486, 17, 600, "center", "#e8f3f5");
+        drawText("越重拉得越慢，钻石最值钱，石头别硬拉", 270, 520, 17, 600, "center", "#b9d2d9");
+
+        drawButton(105, 590, 330, 76, "开始挖矿");
+        drawText("原始手绘风格 · 全部由 Canvas 绘制", 270, 694, 13, 500, "center", "#7794a0");
+      }
+
+      function drawEndOverlay(won) {
+        ctx.fillStyle = "rgba(4,10,15,.68)";
+        ctx.fillRect(0, 0, W, H);
+
+        const accent = won ? "#ffd75c" : "#ff806f";
+        fillRound(46, 94, 448, 532, 34, "rgba(16,28,35,.97)", accent, 4);
+        fillRound(62, 110, 416, 500, 26, won ? "#182e35" : "#2b2428", "rgba(255,255,255,.1)", 1.5);
+
+        if (won) {
+          const glow = ctx.createRadialGradient(270, 235, 8, 270, 235, 115);
+          glow.addColorStop(0, "rgba(255,217,74,.4)");
+          glow.addColorStop(1, "rgba(255,195,40,0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(270, 235, 115, 0, Math.PI * 2);
+          ctx.fill();
+          drawGold({ x: 270, y: 230, r: 62, type: "big", rot: -.08 });
+          ctx.strokeStyle = "#ffe98f";
+          ctx.lineWidth = 5;
+          for (let i = 0; i < 10; i++) {
+            const a = i * Math.PI / 5 + .1;
+            ctx.beginPath();
+            ctx.moveTo(270 + Math.cos(a) * 78, 230 + Math.sin(a) * 78);
+            ctx.lineTo(270 + Math.cos(a) * (i % 2 ? 94 : 108), 230 + Math.sin(a) * (i % 2 ? 94 : 108));
+            ctx.stroke();
+          }
+          drawText("过关！", 270, 343, 54, 900, "center", "#ffe36f");
+          drawText("金光满袋，漂亮的一钩", 270, 390, 19, 600, "center", "#d9ebee");
+        } else {
+          ctx.save();
+          ctx.translate(270, 228);
+          ctx.strokeStyle = "#803c3b";
+          ctx.lineWidth = 15;
+          ctx.beginPath();
+          ctx.arc(0, 0, 64, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#ff8676";
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.arc(0, 0, 64, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#f3d7ce";
+          ctx.lineWidth = 7;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -39);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(31, 17);
+          ctx.stroke();
+          ctx.strokeStyle = "#2a171a";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(-37, -54);
+          ctx.lineTo(-8, -23);
+          ctx.lineTo(-31, 3);
+          ctx.lineTo(8, 33);
+          ctx.stroke();
+          ctx.restore();
+          drawText("时间到！", 270, 343, 50, 900, "center", "#ff9587");
+          drawText("差一点，再稳稳地出手", 270, 390, 19, 600, "center", "#eadfe0");
+        }
+
+        fillRound(91, 424, 358, 82, 18, "rgba(4,13,18,.65)", "rgba(255,255,255,.12)", 1.5);
+        drawText("本局金额", 126, 450, 15, 600, "left", "#91aab2");
+        drawText(`¥ ${money(amount)}`, 414, 450, 27, 900, "right", won ? "#ffd75c" : "#ff9b8d");
+        drawText("目标金额", 126, 483, 15, 600, "left", "#91aab2");
+        drawText(`¥ ${money(TARGET)}`, 414, 483, 23, 800, "right", "#edf5f6");
+
+        drawButton(105, 540, 330, 68, "重新开始", won ? "gold" : "red");
+        drawText("点击画面即可再来一局", 270, 656, 15, 600, "center", "#8fa6ad");
+      }
+
+      function resetGame() {
+        objects = BASE_OBJECTS.map(obj => ({ ...obj, active: true }));
+        amount = 0;
+        remaining = 60;
+        levelTime = 0;
+        effects = [];
+        message = null;
+        screenShake = 0;
+        hook = {
+          angle: -.72,
+          direction: 1,
+          length: 46,
+          phase: "idle",
+          grabbedId: null,
+          attachOffset: 0,
+          grabAge: 0
+        };
+      }
+
+      function prepareGrabShot() {
+        resetGame();
+        amount = 270;
+        remaining = 41.8;
+        levelTime = 18.2;
+        const big = objects.find(obj => obj.id === "b1");
+        const dx = big.x - PIVOT.x;
+        const dy = big.y - PIVOT.y;
+        const centerDistance = Math.hypot(dx, dy);
+        hook.angle = Math.atan2(dx, dy);
+        hook.attachOffset = 38;
+        hook.length = centerDistance - hook.attachOffset;
+        hook.phase = "retract";
+        hook.grabbedId = big.id;
+        hook.grabAge = .9;
+      }
+
+      function prepareEndShot(won) {
+        resetGame();
+        amount = won ? 840 : 460;
+        remaining = won ? 23.4 : 0;
+        levelTime = won ? 36.6 : 60;
+        if (won) {
+          objects.find(obj => obj.id === "s2").active = false;
+          objects.find(obj => obj.id === "b1").active = false;
+        } else {
+          objects.find(obj => obj.id === "s1").active = false;
+        }
+        hook.angle = .32;
+        hook.length = 74;
+        hook.phase = "idle";
+        screen = won ? "win" : "fail";
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, W, H);
+        if (screen === "title") {
+          drawTitle();
+        } else {
+          drawWorld();
+          if (screen === "win") drawEndOverlay(true);
+          if (screen === "fail") drawEndOverlay(false);
+        }
+      }
+
+      function startPlaying() {
+        resetGame();
+        screen = "play";
+        lastFrame = null;
+        render();
+        if (!rafId) rafId = requestAnimationFrame(loop);
+      }
+
+      function fireHook() {
+        if (screen !== "play" || hook.phase !== "idle") return;
+        hook.phase = "extend";
+        hook.length = 45;
+        hook.grabbedId = null;
+        hook.attachOffset = 0;
+        hook.grabAge = 0;
+      }
+
+      function collectGrabbed(obj) {
+        const spec = TYPE[obj.type];
+        amount += spec.value;
+        obj.active = false;
+        hook.grabbedId = null;
+        hook.attachOffset = 0;
+        hook.phase = "idle";
+        hook.length = 46;
+        message = spec.value > 0
+          ? { text: `${spec.name} + ¥ ${spec.value}`, life: 1.5 }
+          : { text: "石头白费力气！", life: 1.5 };
+        for (let i = 0; i < 12; i++) {
+          effects.push({
+            x: PIVOT.x,
+            y: PIVOT.y - 10,
+            vx: (Math.random() - .5) * 190,
+            vy: -40 - Math.random() * 150,
+            life: .7 + Math.random() * .45,
+            color: spec.value ? (obj.type === "diamond" ? "#9af5ff" : "#ffd75c") : "#8b949d"
+          });
+        }
+        if (amount >= TARGET) {
+          screen = "win";
+        }
+      }
+
+      function update(dt) {
+        if (screen !== "play") return;
+        levelTime += dt;
+        remaining = Math.max(0, remaining - dt);
+        if (remaining <= 0) {
+          screen = "fail";
+          hook.phase = "idle";
+          return;
+        }
+
+        if (message) {
+          message.life -= dt;
+          if (message.life <= 0) message = null;
+        }
+        screenShake = Math.max(0, screenShake - dt * 22);
+
+        for (const particle of effects) {
+          particle.life -= dt;
+          particle.x += particle.vx * dt;
+          particle.y += particle.vy * dt;
+          particle.vy += 320 * dt;
+        }
+        effects = effects.filter(particle => particle.life > 0);
+
+        if (hook.phase === "idle") {
+          hook.angle += hook.direction * dt * 1.42;
+          if (hook.angle > .74) {
+            hook.angle = .74;
+            hook.direction = -1;
+          } else if (hook.angle < -.74) {
+            hook.angle = -.74;
+            hook.direction = 1;
+          }
+          hook.length = 46;
+        } else if (hook.phase === "extend") {
+          hook.length += 385 * dt;
+          const end = hookEndpoint();
+          let collision = null;
+          for (const obj of objects) {
+            if (!obj.active) continue;
+            if (Math.hypot(end.x - obj.x, end.y - obj.y) <= obj.r + 8) {
+              collision = obj;
+              break;
+            }
+          }
+          if (collision) {
+            const u = hookUnit();
+            const centerDistance = Math.hypot(collision.x - PIVOT.x, collision.y - PIVOT.y);
+            hook.attachOffset = clamp(centerDistance - hook.length, 0, collision.r * .86);
+            hook.grabbedId = collision.id;
+            hook.phase = "retract";
+            hook.grabAge = 0;
+            screenShake = collision.type === "big" ? 7 : 3;
+            if (collision.type === "big") {
+              message = { text: "抓到大金块了！", life: 1.4 };
+            }
+          } else if (hook.length > 570 || end.y > H - 10 || end.x < -10 || end.x > W + 10) {
+            hook.phase = "retract";
+          }
+        } else if (hook.phase === "retract") {
+          hook.grabAge += dt;
+          const grabbed = grabbedObject();
+          const speed = grabbed ? TYPE[grabbed.type].retract : 385;
+          hook.length -= speed * dt;
+          if (grabbed) {
+            const u = hookUnit();
+            const centerDistance = hook.length + hook.attachOffset;
+            grabbed.x = PIVOT.x + u.x * centerDistance;
+            grabbed.y = PIVOT.y + u.y * centerDistance;
+          }
+          if (hook.length <= 38) {
+            if (grabbed) collectGrabbed(grabbed);
+            else {
+              hook.phase = "idle";
+              hook.length = 46;
+            }
+          }
+        }
+      }
+
+      function drawEffects() {
+        for (const particle of effects) {
+          ctx.globalAlpha = clamp(particle.life * 1.5, 0, 1);
+          ctx.fillStyle = particle.color;
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function loop(timestamp) {
+        rafId = 0;
+        if (screen !== "play") return;
+        if (lastFrame === null) lastFrame = timestamp;
+        const dt = Math.min(.034, (timestamp - lastFrame) / 1000);
+        lastFrame = timestamp;
+        update(dt);
+        render();
+        drawEffects();
+        if (screen === "play") rafId = requestAnimationFrame(loop);
+      }
+
+      function canvasPoint(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (event.clientX - rect.left) * W / rect.width,
+          y: (event.clientY - rect.top) * H / rect.height
+        };
+      }
+
+      canvas.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        canvasPoint(event);
+        if (screen === "title") startPlaying();
+        else if (screen === "win" || screen === "fail") startPlaying();
+        else fireHook();
+      });
+
+      window.addEventListener("keydown", event => {
+        if (event.code === "Space") event.preventDefault();
+        if (screen === "title" && (event.code === "Space" || event.code === "Enter")) {
+          startPlaying();
+        } else if ((screen === "win" || screen === "fail") &&
+          (event.code === "Space" || event.code === "Enter")) {
+          startPlaying();
+        } else if (screen === "play" && event.code === "Space") {
+          fireHook();
+        }
+      });
+
+      if (staticShot === "title") {
+        screen = "title";
+        render();
+      } else if (staticShot === "grab") {
+        prepareGrabShot();
+        screen = "play";
+        render();
+      } else if (staticShot === "win") {
+        prepareEndShot(true);
+        render();
+      } else if (staticShot === "fail") {
+        prepareEndShot(false);
+        render();
+      } else {
+        screen = "title";
+        render();
+      }
+    })();
+  </script>
+</body>
+</html>
