@@ -1,0 +1,34 @@
+{
+  "id": "v2.6-2026-12-28-agy-gemini-carbon-high-1",
+  "release": "v2.6",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "agy-gemini-carbon-high",
+  "date": "2026-12-28",
+  "status": "valid",
+  "harnessVersion": "1.6.4",
+  "seconds": 24467.3,
+  "cost": {
+    "basis": "subscription",
+    "equivalentUsd": 76.1809
+  },
+  "results": [
+    {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 1572.8, "costUsd": 4.9715},
+    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 611.4, "costUsd": 2.5278},
+    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 791.9, "costUsd": 3.1988},
+    {"task": "Q04", "revision": 1, "rounds": ["fail"], "seconds": 3236.3, "costUsd": 11.0462},
+    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 959.5, "costUsd": 3.4935},
+    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 822.0, "costUsd": 3.0004},
+    {"task": "Q07", "revision": 2, "rounds": ["pass"], "seconds": 2734.2, "costUsd": 4.9968},
+    {"task": "Q08", "revision": 2, "rounds": ["pass"], "seconds": 945.3, "costUsd": 3.1533},
+    {"task": "Q09", "revision": 2, "rounds": ["pass"], "seconds": 1703.8, "costUsd": 5.5476},
+    {"task": "Q10", "revision": 2, "rounds": ["pass"], "seconds": 2889.6, "costUsd": 9.3994},
+    {"task": "Q11", "revision": 2, "rounds": ["pass"], "seconds": 1321.4, "costUsd": 4.3405},
+    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 2143.6, "costUsd": 4.5395},
+    {"task": "Q13", "revision": 2, "rounds": ["pass"], "seconds": 1918.6, "costUsd": 6.8582},
+    {"task": "Q14", "revision": 2, "rounds": ["pass"], "seconds": 1164.2, "costUsd": 3.8371},
+    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 1652.7, "costUsd": 5.2703}
+  ]
+}
