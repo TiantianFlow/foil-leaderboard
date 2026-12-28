@@ -7,11 +7,9 @@
     "coverage": "full",
     "unit": "分",
     "title": "总分榜",
-    "explain": "每题按第几轮修好给分，再把各题加起来。",
     "nameEn": "Score",
     "unitEn": "pts",
-    "titleEn": "Score board",
-    "explainEn": "Each task scores by the round that fixed it; the board sums those scores."
+    "titleEn": "Score board"
   },
   {
     "id": "first-pass",
@@ -25,7 +23,10 @@
     "nameEn": "First-round pass rate",
     "unitEn": "%",
     "titleEn": "First-round pass rate",
-    "explainEn": "Share of sittings fixed on the first round without breaking anything else."
+    "explainEn": "Share of sittings fixed on the first round without breaking anything else.",
+    "types": [
+      "code"
+    ]
   },
   {
     "id": "time",
@@ -39,7 +40,10 @@
     "records": {
       "metric": "seconds",
       "title": "单题最快通关",
-      "titleEn": "Fastest clear on a task"
+      "titleEn": "Fastest clear on a task",
+      "types": [
+        "code"
+      ]
     },
     "nameEn": "Clear time",
     "unitEn": "time per point",
@@ -58,7 +62,10 @@
     "records": {
       "metric": "costUsd",
       "title": "单题最省通关",
-      "titleEn": "Cheapest clear on a task"
+      "titleEn": "Cheapest clear on a task",
+      "types": [
+        "code"
+      ]
     },
     "nameEn": "Clear cost",
     "unitEn": "cost per point",

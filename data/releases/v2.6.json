@@ -1,6 +1,5 @@
 {
  "release": "v2.6",
- "name": "题库 v2.6",
  "status": "scored",
  "network": "open",
  "opened": "2026-12-23",
@@ -112,7 +111,6 @@
    ]
   }
  },
- "nameEn": "Exam v2.6",
  "summaryEn": "Four tiers, fifteen tasks, 29 points possible.",
  "notesEn": []
 }

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "code",
+    "name": "代码题",
+    "nameEn": "Coding",
+    "scoring": "rounds",
+    "about": "一套一万多行的老系统，照报修单修 bug。",
+    "aboutEn": "Fix bugs in a legacy system of more than ten thousand lines, working from a repair ticket.",
+    "rule": "每题按第几轮修好给分，再把各题加起来。",
+    "ruleEn": "Each task scores by the round that fixed it; the board sums those scores."
+  },
+  {
+    "id": "lead",
+    "name": "带队题",
+    "nameEn": "Lead",
+    "scoring": "count",
+    "about": "自己不写代码，带着几个 AI 下属把活干完。考的是派活、验收和拿主意。",
+    "aboutEn": "No coding. The contestant leads a few AI teammates to finish the job. It tests delegating, accepting work, and making calls.",
+    "rule": "每场只有过和没过，过一场得 1 分，再把各项加起来。",
+    "ruleEn": "Each sitting is a pass or a miss. A pass scores 1; the board sums every skill."
+  },
+  {
+    "id": "visual",
+    "name": "视觉题",
+    "nameEn": "Visual",
+    "scoring": "works",
+    "about": "写代码画游戏、拍短片。不打分，只看审美、执行力和完成度。",
+    "aboutEn": "Games and films drawn in code. Unscored: look for taste, follow-through, and finish.",
+    "rule": "不打分，也不排名。",
+    "ruleEn": "Unscored and unranked."
+  }
+]

@@ -13,7 +13,7 @@
     "win",
     "fail"
   ],
-  "game": "game/index.html",
+  "page": "game/index.html",
   "title": "橘猫摇绞盘",
   "quote": "我把淘金小镇画成一座上下剖开的彩色舞台，让戴矿灯的橘猫在晴空下咬牙摇绞盘，用深紫矿洞里迸出的金光和碎屑表现钢爪拉起大金块时的分量。",
   "titleEn": "Orange cat at the winch",

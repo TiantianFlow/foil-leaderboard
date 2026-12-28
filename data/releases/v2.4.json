@@ -1,6 +1,5 @@
 {
   "release": "v2.4",
-  "name": "题库 v2.4",
   "status": "scored",
   "archive": true,
   "network": "open",
@@ -29,7 +28,6 @@
   },
   "summary": "五个等级各出一道题，满分 10 分。三位选手考完了全卷，其他人来单挑。",
   "notes": [],
-  "nameEn": "Exam v2.4",
   "summaryEn": "One task from each of five tiers, 10 points possible. Three contestants finished the full paper; others sat single tasks.",
   "notesEn": []
 }

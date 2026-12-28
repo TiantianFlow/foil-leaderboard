@@ -2,7 +2,7 @@
 // 等级跟着大版本走：同一道题在不同大版本里可以是不同等级。
 export const tierOf = (db, releaseId, taskId) => db.by.releases.get(releaseId).tiers.get(taskId);
 export const pointsFor = (tier, rounds) => { const i = rounds.indexOf('pass'); return i < 0 ? 0 : tier.points[i]; };
-export const maxPoints = (db, releaseId, tasks = db.by.releases.get(releaseId).tasks) => tasks.reduce((a, t) => a + Math.max(...tierOf(db, releaseId, t).points), 0);
+export const maxPoints = (db, releaseId) => { const r = db.by.releases.get(releaseId); return sum(r.tasks.map((t) => r.worth.get(t))); };
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const mean = (a) => sum(a) / a.length;
 const sumOrNull = (a) => (a.length && a.every((x) => x != null) ? sum(a) : null);
@@ -34,8 +34,11 @@ export function attempts(db, { release, contestant, task }) {
       if (task && x.task !== task) continue;
       // 这位选手本版已经考过的题，不再沿用别版的同一题，避免一套题算两遍。别人重考不影响沿用。
       if (run.release !== release && own.has(`${run.contestant}\0${x.task}`)) continue;
-      const tier = tierOf(db, release, x.task);
-      out.push({ ...x, run, contestant: run.contestant, tier, points: pointsFor(tier, x.rounds), pass: x.rounds.includes('pass') });
+      const base = { ...x, run, contestant: run.contestant };
+      // 数场次的题型直接写考了几场、过了几场，过一场得 1 分。
+      const tier = tierOf(db, release, x.task); if (!tier || !x.rounds) { out.push({ ...base, points: x.passed, max: x.sat, pass: x.passed === x.sat }); continue; }
+      const pass = x.rounds.includes('pass');
+      out.push({ ...base, tier, points: pointsFor(tier, x.rounds), max: Math.max(...tier.points), pass, sat: 1, passed: pass ? 1 : 0 });
     }
   }
   return out;
@@ -46,13 +49,13 @@ export function summary(db, releaseId, contestantId) {
   const list = attempts(db, { release: releaseId, contestant: contestantId });
   const runs = runsOf(db, releaseId).filter((r) => r.contestant === contestantId);
   const perTask = new Map();
-  for (const t of release.tasks) { const a = list.filter((x) => x.task === t); if (a.length) perTask.set(t, { attempts: a, points: mean(a.map((x) => x.points)) }); }
-  const covered = [...perTask.keys()];
+  for (const t of release.tasks) { const a = list.filter((x) => x.task === t); if (a.length) perTask.set(t, { attempts: a, points: mean(a.map((x) => x.points)), max: Math.max(...a.map((x) => x.max)) }); }
+  const covered = [...perTask.keys()]; const left = release.tasks.filter((t) => (perTask.get(t)?.max ?? 0) < release.worth.get(t));
   return {
     release, contestant: contestantId, runs, attempts: list, perTask, covered,
-    full: covered.length === release.tasks.length,
+    left, full: !left.length,
     points: sum([...perTask.values()].map((x) => x.points)),
-    max: maxPoints(db, releaseId, covered),
+    max: sum([...perTask.values()].map((x) => x.max)),
     earned: sum(list.map((x) => x.points)),
     seconds: sumOrNull(runs.map((r) => r.seconds)),
     // 按题取一套：本版考过的用本版，没考过的用上一版。场次总价不直接相加，避免同一题算两次。
@@ -74,7 +77,7 @@ export function totals(s) {
 // 还在考的大版本考到哪了：名单里谁考完了、谁还差哪几题，成绩截至哪天。考完的大版本返回 null。
 export function progress(db, releaseId) {
   const release = db.by.releases.get(releaseId); if (release.status !== 'running') return null;
-  const going = (release.roster ?? []).map((id) => { const s = summary(db, releaseId, id); return { id, covered: s.covered.length, left: release.tasks.filter((t) => !s.perTask.has(t)) }; });
+  const going = (release.roster ?? []).map((id) => { const s = summary(db, releaseId, id); return { id, covered: s.covered.length, left: s.left }; });
   return { asOf: runsOf(db, releaseId).map((r) => r.date).sort().at(-1) ?? null, done: going.filter((x) => !x.left.length), going: going.filter((x) => x.left.length) };
 }
 export const stillIn = (db, releaseId, id) => progress(db, releaseId)?.going.find((x) => x.id === id) ?? null;
@@ -82,7 +85,7 @@ export const stillIn = (db, releaseId, id) => progress(db, releaseId)?.going.fin
 // 新指标加在这里：输入 summary，返回数字；算不出来就返回 null。
 export const metrics = {
   points: (s) => s.points,
-  firstPassRate: (s) => (s.attempts.length ? s.attempts.filter((x) => x.rounds[0] === 'pass').length / s.attempts.length : null),
+  firstPassRate: (s) => (s.attempts.length ? s.attempts.filter((x) => x.rounds?.[0] === 'pass').length / s.attempts.length : null),
   secondsPerPoint: (s) => (s.seconds != null && s.earned > 0 ? s.seconds / s.earned : null),
   costPerPoint: (s) => (s.cost != null && s.earned > 0 ? s.cost / s.earned : null),
 };
@@ -110,4 +113,6 @@ export function taskTable(db, releaseId, taskId) {
     .sort((a, b) => b.points - a.points || (a.seconds ?? 1e9) - (b.seconds ?? 1e9));
 }
 
-export const passRate = (list) => (list.length ? list.filter((x) => x.pass).length / list.length : null);
+// 一共考了几场、过了几场。
+export const tally = (list) => ({ n: sum(list.map((x) => x.sat)), pass: sum(list.map((x) => x.passed)) });
+export const passRate = (list) => { const { n, pass } = tally(list); return n ? pass / n : null; };

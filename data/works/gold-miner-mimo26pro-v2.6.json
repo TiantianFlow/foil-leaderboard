@@ -13,7 +13,7 @@
     "win",
     "fail"
   ],
-  "game": "game/index.html",
+  "page": "game/index.html",
   "title": "地心探险手册",
   "quote": "以青蓝地层、暖金矿石和手绘矿工，做一本可以亲手拉出宝藏的地心探险手册。",
   "titleEn": "A Handbook to the Earth's Core",

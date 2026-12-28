@@ -13,7 +13,7 @@
     "win",
     "fail"
   ],
-  "game": "game/index.html",
+  "page": "game/index.html",
   "title": "青绿山水纸雕灯",
   "quote": "整座矿山是一盏青绿山水纸雕灯：金子是灯芯，穿山甲每挖起一块大金，蓝色的纸层就一圈圈翻开，露出后面被照亮的山。",
   "titleEn": "Green landscape paper lantern",

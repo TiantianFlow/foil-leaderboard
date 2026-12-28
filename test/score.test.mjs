@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { load, localize, validate, visible } from '../src/lib/data.mjs';
+import { latest, load, localize, validate, versions, visible } from '../src/lib/data.mjs';
 import { setLang } from '../src/lib/html.mjs';
 import { coverage, lamps } from '../src/components.mjs';
 import { pages, shell } from '../src/pages.mjs';
@@ -193,7 +193,7 @@ test('榜单写清考了几题，考过几遍才写取平均', () => {
 // 从文件读起，造一个等级分得不一样的 v9.0：原来的普通题并进困难，全部升到第 2 版，其余不动。
 function fromFiles(runs = [], edit = () => {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'site-')); cpSync(join(root, 'data'), join(tmp, 'data'), { recursive: true });
-  const next = JSON.parse(readFileSync(join(tmp, 'data/releases/v2.5.json'), 'utf8')); Object.assign(next, { release: 'v9.0', name: '题库 v9.0', nameEn: 'Exam v9.0', status: 'running', tiers: { hard: { defects: [2, 9] } } });
+  const next = JSON.parse(readFileSync(join(tmp, 'data/releases/v2.5.json'), 'utf8')); Object.assign(next, { release: 'v9.0', status: 'running', tiers: { hard: { defects: [2, 9] } } });
   for (const [id, x] of Object.entries(next.tasks)) if (tierOf(db, 'v2.5', id)?.id === 'normal') Object.assign(x, { revision: 2, tier: 'hard' });
   edit(next); writeFileSync(join(tmp, 'data/releases/v9.0.json'), JSON.stringify(next));
   for (const r of runs) writeFileSync(join(tmp, `data/runs/${r.id}.json`), JSON.stringify(r));
@@ -213,7 +213,7 @@ test('大版本有了自己的成绩才显示，只有别版或作废的不算',
   const text = (d) => pages(visible(d)).map((p) => [p.route, p.title, p.description, String(p.render({ url: (r) => r, asset: (r) => r }))].join('\n')).join('\n');
   const plain = text(db); assert.ok(runsOf(fromFiles(), 'v9.0').length > 0);
   assert.equal(text(fromFiles()), plain); assert.equal(text(fromFiles([sat({ status: 'void' })])), plain);
-  const shown = text(fromFiles([sat()])); for (const s of ['banks/v9.0.html', '题库 v9.0 正在考', 'v9.0 分四个等级', '五个等级']) assert.ok(shown.includes(s), s);
+  const shown = text(fromFiles([sat()])); for (const s of ['banks/v9.0.html', '代码题 v9.0 正在考', 'v9.0 分四个等级', '五个等级']) assert.ok(shown.includes(s), s);
 });
 
 test('还没显示的大版本，它的新题和新选手也不露出来', () => {
@@ -222,19 +222,65 @@ test('还没显示的大版本，它的新题和新选手也不露出来', () =>
   const v = visible(next); assert.ok(!v.by.tasks.has('Q99')); assert.ok(!v.by.contestants.has('newcomer')); assert.equal(v.contestants.length, db.contestants.length);
 });
 
-test('主导航排行榜打开最新大版本的灯板', () => {
-  const header = String(shell(visible(db), { url: (r) => r, asset: (r) => r }, { nav: 'home' }).header);
-  assert.match(header, new RegExp(`href="banks/${visible(db).releases.at(-1).id}\\.html"[^>]*data-nav="boards"`));
-  assert.equal(visible(db).releases.at(-1).id, 'v2.6');
-  assert.equal(db.site.defaultRelease, 'v2.6');
-  const home = String(pages(visible(db)).find((p) => p.route === 'index.html').render({ url: (r) => r, asset: (r) => r }));
-  assert.match(home, /href="banks\/v2\.6\.html"[^>]*>看排行榜/);
-  assert.match(home, /题库 v2\.6 全部成绩/);
-  assert.equal(db.by.releases.get('v2.5').summary.includes('十一位选手'), true);
-  assert.equal(db.by.releases.get('v2.5').summary.includes('十位选手'), false);
+test('主导航排行榜打开代码题最新版的灯板', () => {
+  const v = visible(db); const now = latest(v, 'code').id;
+  const header = String(shell(v, { url: (r) => r, asset: (r) => r }, { nav: 'home' }).header);
+  assert.match(header, new RegExp(`href="banks/${now}\\.html"[^>]*data-nav="boards"`));
+  const home = String(pages(v).find((p) => p.route === 'index.html').render({ url: (r) => r, asset: (r) => r }));
+  assert.ok(home.includes(`href="banks/${now}.html">看排行榜`)); assert.match(home, /代码题 v2\.6 全部成绩/);
 });
 
-test('换了给分却没升版，或者默认大版本还没成绩，会被拦下', () => {
+// 从文件读起，随手加几个文件再加载，模拟考场只交成绩。
+function withFiles(files) {
+  const tmp = mkdtempSync(join(tmpdir(), 'site-')); cpSync(join(root, 'data'), join(tmp, 'data'), { recursive: true });
+  for (const [path, x] of Object.entries(files)) { const f = join(tmp, 'data', path); writeFileSync(f, JSON.stringify(typeof x === 'function' ? x(JSON.parse(readFileSync(f, 'utf8'))) : x)); }
+  const out = load(tmp); rmSync(tmp, { recursive: true }); return out;
+}
+const render = (d) => pages(visible(d)).map((p) => [p.route, p.title, String(p.render({ url: (r) => r, asset: (r) => r }))].join('\n')).join('\n');
+const riddle = { id: 'riddle', name: '猜谜题', nameEn: 'Riddles', scoring: 'count', about: '猜谜。', aboutEn: 'Riddles.', rule: '猜对一道得 1 分。', ruleEn: 'One point each.' };
+const riddles = { release: 'riddle-v1', network: 'open', opened: '2027-01-01', summary: '三道。', summaryEn: 'Three.', roster: ['codex-gpt-6-luna-max'], tasks: { warm: { kind: 'riddle', revision: 1, sittings: 3, name: '热身', nameEn: 'Warm-up' } } };
+const answer = (over = {}) => ({ id: 'riddle-v1-x', release: 'riddle-v1', network: 'open', contestant: 'codex-gpt-6-luna-max', date: '2027-01-01', status: 'valid', seconds: 30, cost: { basis: 'metered', usd: null }, results: [{ task: 'warm', revision: 1, passed: 2, sat: 3, seconds: 30 }], ...over });
+
+test('加一个题型只加数据：没成绩不露面，有了成绩自己成榜', () => {
+  const files = { 'types.json': (x) => [...x, riddle], 'releases/riddle-v1.json': riddles };
+  const before = withFiles(files); assert.deepEqual(validate(before, root), []); assert.equal(render(before), render(db));
+  const after = withFiles({ ...files, 'runs/riddle-v1-x.json': answer() }); assert.deepEqual(validate(after, root), []);
+  const v = visible(after); assert.equal(v.types.at(-1).id, 'riddle'); assert.equal(latest(v, 'riddle').status, 'scored');
+  const text = render(after); for (const s of ['banks/riddle-v1-score.html', '猜谜题 V1 总分榜', '3 场全考完']) assert.ok(text.includes(s), s);
+  // 一个数都算不出来的榜不显示：这一场没有费用
+  assert.ok(!text.includes('banks/riddle-v1-cost.html')); assert.ok(!text.includes('banks/riddle-v1-first-pass.html'));
+  assert.equal(latest(v, 'code').id, latest(visible(db), 'code').id);
+});
+
+test('数场次的题型：过一场得 1 分，考满才排名，多写了会被拦下', () => {
+  const v = visible(db); const s = summary(v, 'lead-v1', 'codex-minimax-m4-high'); assert.deepEqual([s.points, s.max, s.full, maxPoints(v, 'lead-v1')], [31, 34, true, 34]);
+  assert.deepEqual(rank(v, 'lead-v1', v.by.boards.get('score')).ranked.map((x) => x.value), [31, 28, 27]);
+  const files = { 'types.json': (x) => [...x, riddle], 'releases/riddle-v1.json': riddles }; const load1 = (results) => withFiles({ ...files, 'runs/riddle-v1-x.json': answer({ results }) });
+  const part = summary(load1([{ task: 'warm', revision: 1, passed: 1, sat: 2, seconds: 30 }]), 'riddle-v1', 'codex-gpt-6-luna-max'); assert.deepEqual([part.points, part.max, part.full, part.left], [1, 2, false, ['warm']]);
+  for (const bad of [{ passed: 4, sat: 3 }, { passed: 3, sat: 4 }, { rounds: ['pass'] }]) assert.ok(validate(load1([{ task: 'warm', revision: 1, seconds: 30, ...bad }]), root).some((e) => e.includes('passed')));
+});
+
+test('新版刚开考时首页还放考满过的那版，有人考满就自己换过去', () => {
+  const next = fromFiles([sat()]); const v = visible(next); assert.equal(latest(v, 'code').id, 'v2.6'); assert.ok(versions(v, 'code').some((r) => r.id === 'v9.0'));
+  const all = Object.keys(next.by.releases.get('v2.5').tiers ? Object.fromEntries(next.by.releases.get('v9.0').tiers) : {}).map((task) => { const n = tierOf(next, 'v9.0', task).points.length; return { task, revision: next.by.releases.get('v9.0').revisions.get(task), rounds: Array(n).fill('fail'), seconds: 1, costUsd: 0.01 }; });
+  assert.equal(latest(visible(fromFiles([sat({ seconds: all.length, cost: { basis: 'metered', usd: all.length / 100 }, results: all })])), 'code').id, 'v9.0');
+});
+
+test('视觉题自己一条线：新版只有作品时，代码题不受影响，没作品的题不露面', () => {
+  const page = (r) => ({ release: 'v3', network: 'open', opened: '2027-01-01', summary: '三。', summaryEn: 'Three.', tasks: { Q01: { kind: 'code', revision: 1 }, 'V-01': { kind: 'visual', revision: 1 }, 'V-02': { kind: 'visual', revision: 3 }, 'V-09': { kind: 'visual', revision: 1 } }, ...r });
+  const files = { 'releases/v3.json': page(), 'challenges.json': (x) => [...x, { ...x[0], id: 'V-09', name: '还没考的题', nameEn: 'Not yet' }] };
+  assert.equal(render(withFiles(files)), render(db));
+  const film = db.works.find((w) => w.task === 'V-02' && w.stage === 'official');
+  const next = withFiles({ ...files, 'works/new.json': { ...film, id: 'new', release: 'v3', revision: 3 } }); const v = visible(next);
+  assert.equal(latest(v, 'visual').label, 'V3'); assert.equal(latest(v, 'code').id, 'v2.6'); assert.ok(!v.by.challenges.has('V-09'));
+  const text = render(next); assert.ok(!text.includes('还没考的题')); assert.ok(!text.includes('banks/v3.html')); assert.ok(text.includes('视觉题 V3'));
+});
+
+test('版本从旧到新排，整数版写成大写 V', () => {
+  const ids = ['v10', 'v3'].map((release) => ({ release, network: 'open', opened: '2027-01-01', summary: 'x', summaryEn: 'x', tasks: {} })); const next = withFiles(Object.fromEntries(ids.map((x) => [`releases/${x.release}.json`, x])));
+  assert.deepEqual(next.releases.filter((r) => r.id.startsWith('v')).map((r) => r.label), ['v2.4', 'v2.5', 'v2.6', 'V3', 'V10']); assert.equal(next.by.releases.get('lead-v1').label, 'V1');
+});
+
+test('换了给分却没升版，会被拦下', () => {
   const same = fromFiles([], (r) => { r.tasks.Q04.revision = 1; }); assert.ok(validate(same, root).some((e) => e.includes('v9.0.json Q04') && e.includes('升一版')));
-  const early = fromFiles(); early.site.defaultRelease = 'v9.0'; assert.ok(validate(early, root).some((e) => e.includes('defaultRelease')));
 });

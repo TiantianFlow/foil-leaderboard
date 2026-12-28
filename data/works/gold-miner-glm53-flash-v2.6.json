@@ -13,7 +13,7 @@
     "win",
     "fail"
   ],
-  "game": "game/index.html",
+  "page": "game/index.html",
   "title": "山隙寻金",
   "quote": "山隙晨光里用木台、绞车与厚土分层承托原创矿工，钩索拉起大金块时以张力弯曲、尘光和金芒强调重量感。",
   "titleEn": "Gold in the mountain gap",

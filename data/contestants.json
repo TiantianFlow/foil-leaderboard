@@ -190,5 +190,23 @@
   "harness": "agy",
   "model": "gemini-carbon",
   "effort": "high"
+ },
+ {
+  "id": "codex-glm-5.4-high",
+  "harness": "codex",
+  "model": "glm-5.4",
+  "effort": "high"
+ },
+ {
+  "id": "codex-minimax-m4-high",
+  "harness": "codex",
+  "model": "minimax-m4",
+  "effort": "high"
+ },
+ {
+  "id": "codex-muse-ember-1.1-high",
+  "harness": "codex",
+  "model": "muse-ember-1.1",
+  "effort": "high"
  }
 ]

@@ -2,11 +2,17 @@
   {
     "id": "game",
     "name": "游戏",
-    "nameEn": "Game"
+    "nameEn": "Game",
+    "view": "page",
+    "hint": "点画面、触摸或按空格放钩。",
+    "hintEn": "Click, tap, or press space to drop the hook."
   },
   {
     "id": "film",
     "name": "短片",
-    "nameEn": "Film"
+    "nameEn": "Film",
+    "view": "film",
+    "hint": "10 秒，没有声音。",
+    "hintEn": "10 seconds, no sound."
   }
 ]
