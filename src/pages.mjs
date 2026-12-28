@@ -47,7 +47,7 @@ function rankRows(db, ctx, bankId, board, limit, brief) {
 // 首页最上面的总榜：每个题型一栏，都是最新版。加了题型，这里自己多一栏。
 function podium(db, ctx, type) {
   const bank = latest(db, type.id); const version = html`<small>${tx(db, 'latestTag', { v: bank.label })}</small>`;
-  if (type.scoring === 'works') { const list = db.works.filter((w) => isCurrent(db, w)).sort(byDateDesc); return html`<div class="podium"><h2><a href="${ctx.url('works.html')}">${type.name}</a>${version}</h2><p>${type.about}</p><div class="thumbs">${list.slice(0, 3).map((w) => html`<a href="${ctx.url(`works/${w.id}.html`)}"><img src="${ctx.asset(`works/${w.id}/${w.shots[0]}.webp`)}" width="1080" height="1440" loading="lazy" alt="${w.title}"></a>`)}</div><p class="more"><a href="${ctx.url('works.html')}">${tx(db, 'extrasAll', { n: list.length })}</a></p></div>`; }
+  if (type.scoring === 'works') { const list = db.works.filter((w) => isCurrent(db, w)).sort(byDateDesc); const seen = new Set(); const first = list.filter((w) => !seen.has(w.task) && seen.add(w.task)); return html`<div class="podium"><h2><a href="${ctx.url('works.html')}">${type.name}</a>${version}</h2><p>${type.about}</p><div class="thumbs">${[...first, ...list.filter((w) => !first.includes(w))].slice(0, 3).map((w) => html`<a href="${ctx.url(`works/${w.id}.html`)}"><img src="${ctx.asset(`works/${w.id}/${w.shots[0]}.webp`)}" width="1080" height="1440" loading="lazy" alt="${w.title}"></a>`)}</div><p class="more"><a href="${ctx.url('works.html')}">${tx(db, 'extrasAll', { n: list.length })}</a></p></div>`; }
   return html`<div class="podium mini"><h2><a href="${ctx.url(`banks/${bank.id}.html`)}">${type.name}</a>${version}</h2><p>${type.about}</p>${rankRows(db, ctx, bank.id, db.by.boards.get(db.site.defaultBoard), 5, true)}<p class="more"><a href="${ctx.url(boardRoute(bank.id, db.site.defaultBoard))}">${tx(db, 'fullBoard')}</a></p></div>`;
 }
 
@@ -245,7 +245,7 @@ ${db.works.some((w) => w.stage === 'rehearsal') ? html`<p class="note">${tx(db, 
 function player(db, ctx, work, ch) {
   const lang = langOf(db);
   return db.by.kinds.get(ch.kind).view === 'page'
-    ? html`<div class="frame"><button class="play" type="button" data-game="${ctx.asset(`works/${work.id}/${work.page}`)}${lang === 'en' ? '?lang=en' : ''}" data-title="${work.title}"><img src="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" width="900" height="1200" alt="${tx(db, 'titleAlt', { title: work.title })}"><span>${tx(db, 'playNow')}</span></button></div>`
+    ? html`<div class="frame"><button class="play" type="button" data-game="${ctx.asset(`works/${work.id}/${work.page}`)}${lang === 'en' ? '?lang=en' : ''}" data-title="${work.title}"><img src="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" width="900" height="1200" alt="${tx(db, 'titleAlt', { title: work.title })}"><span>${db.by.kinds.get(ch.kind).cta ?? tx(db, 'playNow')}</span></button></div>`
     : html`<div class="frame"><video controls muted loop playsinline preload="none" poster="${ctx.asset(`works/${work.id}/${work.shots[0]}.webp`)}" src="${ctx.asset(`works/${work.id}/${work.film}`)}"></video></div>`;
 }
 
@@ -267,7 +267,7 @@ function worksCompare(db, ctx) {
   return html`${head(tx(db, 'compareTitle'), tx(db, 'compareLead'))}
 <section class="compare" data-compare><div class="in"><nav class="tabs" data-challenges aria-label="${tx(db, 'compareTasks')}">${chs.map((c, i) => html`<button type="button" data-ch="${c.id}" aria-pressed="${i === 0}">${c.name}</button>`)}</nav><div class="tabs boards" data-views aria-label="${tx(db, 'compareViews')}"></div>
 <div class="pair"><div><label class="sr" for="cmp-a">${tx(db, 'leftWork')}</label><select id="cmp-a"></select><div class="frame" data-slot="a"></div><p data-cap="a"></p></div><div><label class="sr" for="cmp-b">${tx(db, 'rightWork')}</label><select id="cmp-b"></select><div class="frame" data-slot="b"></div><p data-cap="b"></p></div></div><p class="note" data-revs hidden></p></div>
-<script type="application/json">${json({ items, challenges: chs.map((c) => ({ id: c.id, view: db.by.kinds.get(c.kind).view, shots: c.shots })), ui, lang })}</script></section>`;
+<script type="application/json">${json({ items, challenges: chs.map((c) => ({ id: c.id, view: db.by.kinds.get(c.kind).view, cta: db.by.kinds.get(c.kind).cta, shots: c.shots })), ui, lang })}</script></section>`;
 }
 
 function notFound(db, ctx) { return html`${head(tx(db, 'notFoundTitle'), tx(db, 'notFoundLead'))}<section class="band flush"><div class="in"><p class="actions"><a class="btn" href="${ctx.url('index.html')}">${tx(db, 'backHome')}</a></p></div></section>`; }

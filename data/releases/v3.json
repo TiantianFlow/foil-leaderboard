@@ -1,0 +1,21 @@
+{
+  "release": "v3",
+  "network": "open",
+  "opened": "2026-12-25",
+  "tasks": {
+    "V-01": {
+      "kind": "visual",
+      "revision": 1
+    },
+    "V-02": {
+      "kind": "visual",
+      "revision": 2
+    },
+    "V-03": {
+      "kind": "visual",
+      "revision": 1
+    }
+  },
+  "summary": "视觉题先开考，新加一道立体书。",
+  "summaryEn": "Visual tasks go first, with a new pop-up book."
+}

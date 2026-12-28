@@ -214,7 +214,7 @@ export function validate(db, root) {
   for (const h of db.harnesses) errors.push(...needEn(`harnesses ${h.id}`, h, ['name', 'note']));
   for (const v of db.vendors) if (!v.nameEn) bad(`vendors ${v.id}`, '缺 nameEn');
   for (const m of db.models) errors.push(...needEn(`models ${m.id}`, m, ['note']));
-  for (const k of db.kinds) errors.push(...needEn(`kinds ${k.id}`, k, ['name', 'hint']));
+  for (const k of db.kinds) errors.push(...needEn(`kinds ${k.id}`, k, ['name', 'hint', 'cta']));
   for (const x of db.types) errors.push(...needEn(`types ${x.id}`, x, ['name', 'about', 'rule']));
   for (const c of db.challenges) {
     errors.push(...needEn(`challenges ${c.id}`, c, ['name', 'brief']));
@@ -254,7 +254,7 @@ export function localize(db, lang) {
   const vendors = db.vendors.map((t) => ({ ...t, name: t.nameEn }));
   const models = db.models.map((t) => take(t, ['note'], lang));
   const types = db.types.map((t) => take(t, ['name', 'about', 'rule'], lang));
-  const kinds = db.kinds.map((t) => take(t, ['name', 'hint'], lang));
+  const kinds = db.kinds.map((t) => take(t, ['name', 'hint', 'cta'], lang));
   const challenges = db.challenges.map((c) => ({ ...take(c, ['name', 'brief'], lang), shots: c.shots.map((s) => take(s, ['name'], lang)) }));
   const boards = db.boards.map((b) => ({ ...take(b, ['name', 'title', 'explain', 'unit'], lang), records: b.records ? take(b.records, ['title'], lang) : b.records }));
   const releases = db.releases.map((r) => {

@@ -1,0 +1,21 @@
+{
+  "id": "pop-up-book-codex-glm-5.4-max-v3",
+  "task": "V-03",
+  "release": "v3",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-glm-5.4-max",
+  "date": "2026-12-28",
+  "stage": "official",
+  "shots": [
+    "open",
+    "half",
+    "side",
+    "cover"
+  ],
+  "page": "book/index.html",
+  "title": "灯船",
+  "quote": "一本靛蓝布面、烫金书名的立体书，用剪纸舞台的手法讲一只纸船从黄昏小港出发、穿过风浪、最后在灯塔与月光下找到归途——每个跨页都是几张沿折线立起来的纸，翻到哪一页，纸就立到哪一刻。",
+  "titleEn": "The Lantern Boat",
+  "quoteEn": "A pop-up book in indigo cloth with a gilt title, told like a paper-cut stage. A paper boat leaves a small harbor at dusk, crosses wind and waves, and finds its way home under a lighthouse and the moon. Each spread is a few sheets standing along their folds; the paper stands exactly as far as the page has turned."
+}

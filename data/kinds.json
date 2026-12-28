@@ -14,5 +14,15 @@
     "view": "film",
     "hint": "10 秒，没有声音。",
     "hintEn": "10 seconds, no sound."
+  },
+  {
+    "id": "book",
+    "name": "立体书",
+    "view": "page",
+    "cta": "点一下打开书",
+    "ctaEn": "Tap to open the book",
+    "hint": "向左拖翻到下一页，向右拖翻回来。",
+    "nameEn": "Pop-up book",
+    "hintEn": "Drag left to turn the page, right to turn back."
   }
 ]

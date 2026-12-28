@@ -16,7 +16,7 @@
 | 出一个新版本 | `data/releases/` 新建一个文件，列出每道题用第几版，见[题型、版本和小版本](#题型版本和小版本)。新的代码题先到 `data/tasks.json` 加题号和等级 |
 | 加一个题型 | `data/types.json` 加一行，再给它写一份版本清单，见[加一个题型](#加一个题型) |
 | 加一张榜 | `data/boards.json` 加一项。只给部分题型用的，写 `types`。用到新算法时，在 `src/lib/score.mjs` 的 `metrics` 里加一个函数，并在 `src/pages.mjs` 的 `METRIC_FMT` 里写显示格式 |
-| 加一件作品 | 文件放 `public/works/<作品 id>/`，再在 `data/works/` 新建同名 JSON，`revision` 写考的是第几版题。能打开的写 `page`，短片写 `film`。新的视觉题先到 `challenges.json` 加一行，画面种类不够用再到 `kinds.json` 加 |
+| 加一件作品 | 文件放 `public/works/<作品 id>/`，再在 `data/works/` 新建同名 JSON，`revision` 写考的是第几版题。能打开的写 `page`，短片写 `film`。新的视觉题先到 `challenges.json` 加一行，画面种类不够用再到 `kinds.json` 加，`cta` 是打开按钮上的字，不写就用“点一下开始玩” |
 | 改默认榜单、默认对阵 | `data/site.json`。默认版本不用设，见[什么时候显示](#什么时候显示) |
 
 一场成绩长这样，文件名和 `id` 一致：

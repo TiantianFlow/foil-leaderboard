@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>纸月亮</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0c13; overflow: hidden; overscroll-behavior: none; }
+  canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas.dragging { cursor: grabbing; }
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="立体书《纸月亮》"></canvas>
+<div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 72% at 50% 46%,rgba(0,0,0,0) 52%,rgba(4,3,8,0.5) 100%)"></div>
+<script src="vendor/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ───────────── 尺寸与工具 ───────────── */
+const TAU = Math.PI * 2, DEG = Math.PI / 180;
+const W = 1.3, D = 2.0, T = 0.016, PAGES = 3, FILM_SECONDS = 12;
+const OVER_X = 0.035, OVER_Z = 0.04, CW = W + OVER_X, CD = D + 2 * OVER_Z;
+const PPU = 640, FONT = '"Noto Sans CJK SC", sans-serif';
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const smoother = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); };
+const easeIO = (t) => { t = clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+const C = {
+  cream: '#f3e9d4', paper: '#fbf7ee', ink: '#182042', navy: '#1f2a52',
+  night0: '#0d1434', night1: '#17204e', night2: '#2b3a7c',
+  moon: '#f8e2a0', gold: '#f3c95f', coral: '#e5644d', coralD: '#c44a38', orange: '#f08a4b',
+  wall: '#5a8b90', wallD: '#35606a', wood: '#9c6644', woodL: '#b98259', woodD: '#7b4c33',
+  floor: '#dcb07a', rug: '#a9433b', rugD: '#7f2d2b',
+  stone: '#7080aa', stoneD: '#56669a', wave1: '#2f7486', wave2: '#1f556b',
+  town: '#3b4b88', townL: '#4a5c9c', townD: '#2a3666', win: '#f8d67e',
+  cloud: '#e9eef9', cloudD: '#c4d2ec', tab: '#e6d8b8',
+};
+
+/* ───────────── 画布与纸纹 ───────────── */
+function mk(wUnits, hUnits) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.round(wUnits * PPU)); c.height = Math.max(2, Math.round(hUnits * PPU));
+  return c;
+}
+let grainTile = null;
+function grain() {
+  if (grainTile) return grainTile;
+  const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'), id = g.createImageData(n, n), r = rng(7);
+  for (let i = 0; i < n * n; i++) {
+    const v = r(), d = v < 0.5 ? 0 : 255;
+    id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = d;
+    id.data[i * 4 + 3] = Math.pow(Math.abs(v - 0.5) * 2, 2.4) * 26;
+  }
+  g.putImageData(id, 0, 0);
+  g.lineWidth = 1;
+  for (let i = 0; i < 320; i++) {
+    const x = r() * n, y = r() * n, a = r() * Math.PI, l = 5 + r() * 16;
+    g.strokeStyle = r() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  grainTile = cv; return cv;
+}
+function addGrain(ctx) {
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = ctx.createPattern(grain(), 'repeat');
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.restore();
+}
+function canvasTex(cv) {
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+/* ───────────── 画法（单位坐标） ───────────── */
+function rect(c, x, y, w, h, fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); }
+function circ(c, x, y, r, fill) { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = fill; c.fill(); }
+function ell(c, x, y, rx, ry, fill, rot) { c.beginPath(); c.ellipse(x, y, rx, ry, rot || 0, 0, TAU); c.fillStyle = fill; c.fill(); }
+function poly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); }
+function fillP(c, pts, fill) { poly(c, pts); c.fillStyle = fill; c.fill(); }
+function star4(c, x, y, r, k) {
+  c.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * (k || 0.3) : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  c.closePath(); c.fill();
+}
+function star5(c, x, y, r, k, rot) {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) { const a = (rot === undefined ? Math.PI / 2 : rot) + i * Math.PI / 5, rr = i % 2 ? r * (k || 0.45) : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  c.closePath(); c.fill();
+}
+function rrect(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+}
+// 一条波浪带：从 yb 到 yt，浪尖朝 sgn 方向（+1 为 +y）
+function waves(c, x0, x1, yb, yt, hump, w, fill, r, sgn) {
+  sgn = sgn || 1;
+  c.beginPath(); c.moveTo(x0, yb); c.lineTo(x0, yt);
+  let x = x0 - (r ? r() * w : 0);
+  c.lineTo(x, yt);
+  while (x < x1) { const h = hump * (r ? 0.7 + r() * 0.6 : 1), nx = x + w * (r ? 0.8 + r() * 0.4 : 1); c.quadraticCurveTo(x + (nx - x) / 2, yt + sgn * h * 2, nx, yt); x = nx; }
+  c.lineTo(x1, yb); c.closePath(); c.fillStyle = fill; c.fill();
+}
+function label(c, str, x, y, size, color, o) {
+  o = o || {};
+  const m = c.getTransform(), px = m.a * x + m.c * y + m.e, py = m.b * x + m.d * y + m.f, sp = (o.spacing || 0) * PPU;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  c.font = `${o.weight || 400} ${Math.round(size * PPU)}px ${FONT}`;
+  c.fillStyle = color; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  const chars = Array.from(str); let total = 0; const ws = chars.map((ch) => { const w = c.measureText(ch).width; total += w; return w; });
+  total += sp * (chars.length - 1);
+  let cx = o.align === 'center' ? px - total / 2 : o.align === 'right' ? px - total : px;
+  chars.forEach((ch, i) => { c.fillText(ch, cx, py); cx += ws[i] + sp; });
+  c.restore();
+}
+// 纸船：x 居中，船底在 y，s 为半宽
+function paperBoat(c, x, y, s) {
+  const sh = 'rgba(150,160,196,0.30)';
+  fillP(c, [[x - s, y + 0.42 * s], [x + s, y + 0.42 * s], [x + 0.56 * s, y], [x - 0.56 * s, y]], '#fbf7ee');
+  fillP(c, [[x, y + 0.42 * s], [x + s, y + 0.42 * s], [x + 0.56 * s, y], [x, y]], sh);
+  fillP(c, [[x - 0.48 * s, y + 0.42 * s], [x + 0.48 * s, y + 0.42 * s], [x, y + 1.38 * s]], '#fefbf4');
+  fillP(c, [[x, y + 0.42 * s], [x + 0.48 * s, y + 0.42 * s], [x, y + 1.38 * s]], sh);
+  c.save(); poly(c, [[x - s, y + 0.42 * s], [x + s, y + 0.42 * s], [x + 0.56 * s, y], [x - 0.56 * s, y]]); c.clip();
+  rect(c, x - s, y + 0.14 * s, 2 * s, 0.075 * s, C.coral); c.restore();
+  c.strokeStyle = 'rgba(110,120,155,0.55)'; c.lineWidth = 0.005;
+  c.beginPath(); c.moveTo(x - s, y + 0.42 * s); c.lineTo(x + s, y + 0.42 * s); c.stroke();
+}
+function crescent(c, x, y, r, rot, fill) {
+  const d = r * 0.3, r2 = r * 0.9, xi = (d * d + r * r - r2 * r2) / (2 * d), yi = Math.sqrt(Math.max(0, r * r - xi * xi));
+  const a = Math.atan2(yi, xi), b = Math.atan2(yi, xi - d);
+  c.save(); c.translate(x, y); c.rotate(rot);
+  c.beginPath(); c.arc(0, 0, r, a, TAU - a, false); c.arc(d, 0, r2, -b, b, true); c.closePath();
+  c.fillStyle = fill; c.fill(); c.restore();
+}
+
+/* ───────────── 纸景：一跨页三（四）层 V 形折 ─────────────
+   每层在书脊处有一条竖折线，两臂沿书页上的斜线粘住；合上时两臂一起倒向读者一侧，压平在两页之间。 */
+
+/* 跨页一 · 窗边 */
+function art1B(c) { // 后层：墙与窗
+  let g = c.createLinearGradient(0, 0, 0, 1.16); g.addColorStop(0, '#5d8f94'); g.addColorStop(1, '#46757c');
+  c.fillStyle = g; c.fillRect(-1, 0, 2, 1.16);
+  rect(c, -1, 0, 2, 0.3, C.wallD);
+  rect(c, -1, 0.3, 2, 0.02, '#e9dcc0');
+  for (let i = -9; i <= 9; i++) rect(c, i * 0.11 + 0.04, 0.03, 0.012, 0.25, 'rgba(0,0,0,0.10)');
+  const wx = 0.36, wy0 = 0.46, wy1 = 0.8;
+  const win = () => { c.beginPath(); c.moveTo(-wx, wy0); c.lineTo(-wx, wy1); c.bezierCurveTo(-wx, wy1 + 0.2, -0.2, 1.02, 0, 1.02); c.bezierCurveTo(0.2, 1.02, wx, wy1 + 0.2, wx, wy1); c.lineTo(wx, wy0); c.closePath(); };
+  win(); g = c.createLinearGradient(0, wy0, 0, 1.02); g.addColorStop(0, '#24376f'); g.addColorStop(1, '#0f183c'); c.fillStyle = g; c.fill();
+  c.save(); win(); c.clip();
+  const r = rng(101);
+  for (let i = 0; i < 28; i++) { c.fillStyle = r() < 0.3 ? C.gold : '#fdf6dc'; star4(c, (r() * 2 - 1) * wx, wy0 + 0.08 + r() * 0.46, 0.008 + r() * 0.012, 0.3); }
+  circ(c, 0.14, 0.83, 0.108, 'rgba(248,226,160,0.16)'); circ(c, 0.14, 0.83, 0.075, C.moon);
+  circ(c, 0.118, 0.812, 0.014, 'rgba(214,178,96,0.5)'); circ(c, 0.166, 0.852, 0.009, 'rgba(214,178,96,0.5)');
+  fillP(c, [[-wx, wy0], [-wx, 0.56], [-0.26, 0.6], [-0.26, 0.54], [-0.1, 0.54], [-0.1, 0.585], [0.06, 0.585], [0.06, 0.52], [0.24, 0.52], [0.24, 0.57], [wx, 0.55], [wx, wy0]], '#0b1230');
+  c.restore();
+  c.lineWidth = 0.034; c.strokeStyle = '#f1e4c6'; win(); c.stroke();
+  rect(c, -0.011, wy0, 0.022, 1.02 - wy0, '#f1e4c6'); rect(c, -wx, 0.735, 2 * wx, 0.02, '#f1e4c6');
+  rect(c, -0.44, wy0 - 0.035, 0.88, 0.04, '#e2d2ae');
+  for (const s of [-1, 1]) {
+    c.beginPath(); c.moveTo(s * 0.62, 1.09); c.lineTo(s * 0.3, 1.09); c.quadraticCurveTo(s * 0.34, 0.85, s * 0.44, 0.62);
+    c.quadraticCurveTo(s * 0.42, 0.5, s * 0.38, 0.4); c.lineTo(s * 0.6, 0.4); c.quadraticCurveTo(s * 0.58, 0.75, s * 0.62, 1.09); c.closePath();
+    c.fillStyle = C.coral; c.fill();
+    c.strokeStyle = C.coralD; c.lineWidth = 0.008;
+    c.beginPath(); c.moveTo(s * 0.41, 1.08); c.quadraticCurveTo(s * 0.43, 0.85, s * 0.5, 0.64); c.moveTo(s * 0.52, 1.08); c.quadraticCurveTo(s * 0.52, 0.8, s * 0.55, 0.64); c.stroke();
+    rect(c, s * 0.55 - 0.06, 0.6, 0.12, 0.035, C.gold);
+  }
+  rect(c, -0.66, 1.08, 1.32, 0.018, '#3a2a22'); circ(c, -0.67, 1.089, 0.022, '#3a2a22'); circ(c, 0.67, 1.089, 0.022, '#3a2a22');
+  rect(c, -0.89, 0.6, 0.2, 0.26, '#e2d2ae'); rect(c, -0.865, 0.625, 0.15, 0.21, '#f6efdf');
+  fillP(c, [[-0.83, 0.71], [-0.75, 0.71], [-0.77, 0.68], [-0.81, 0.68]], C.navy); fillP(c, [[-0.81, 0.71], [-0.77, 0.71], [-0.79, 0.78]], C.navy);
+  rect(c, 0.7, 0.74, 0.26, 0.022, C.wood);
+  fillP(c, [[0.74, 0.762], [0.84, 0.762], [0.86, 0.84], [0.72, 0.84]], C.coral);
+  for (const [x, y, rx, ry, ro] of [[0.75, 0.9, 0.03, 0.07, 0.5], [0.79, 0.93, 0.03, 0.08, 0], [0.83, 0.9, 0.03, 0.07, -0.5]]) ell(c, x, y, rx, ry, '#4f8a6b', ro);
+  rect(c, 0.885, 0.762, 0.045, 0.1, '#3f7f95');
+  rect(c, -1, 1.145, 2, 0.015, 'rgba(255,255,255,0.28)');
+}
+function art1M(c) { // 中层：书桌、台灯、纸船
+  const wd = C.woodD, wl = C.woodL;
+  rect(c, -0.93, 0.26, 0.24, 0.36, wd); rect(c, -0.9, 0.42, 0.18, 0.03, 'rgba(0,0,0,0.22)'); rect(c, -0.9, 0.5, 0.18, 0.03, 'rgba(0,0,0,0.22)');
+  rect(c, -0.95, 0.23, 0.28, 0.045, C.wood); rect(c, -0.94, 0, 0.035, 0.23, wd); rect(c, -0.705, 0, 0.035, 0.23, wd);
+  fillP(c, [[0.74, 0], [0.9, 0], [0.86, 0.035], [0.78, 0.035]], wd); rect(c, 0.812, 0.035, 0.016, 0.32, wd);
+  circ(c, 0.82, 0.47, 0.125, '#3f7f95');
+  c.save(); c.beginPath(); c.arc(0.82, 0.47, 0.125, 0, TAU); c.clip();
+  ell(c, 0.78, 0.5, 0.06, 0.045, '#86b58c', 0.4); ell(c, 0.87, 0.42, 0.05, 0.06, '#86b58c', -0.3); ell(c, 0.8, 0.39, 0.03, 0.02, '#86b58c', 0.2);
+  c.restore();
+  c.strokeStyle = '#e9dcc0'; c.lineWidth = 0.008; c.beginPath(); c.arc(0.82, 0.47, 0.135, -1.2, 1.2); c.stroke();
+  rect(c, -0.5, 0, 0.06, 0.3, wd); rect(c, 0.44, 0, 0.06, 0.3, wd);
+  rect(c, -0.5, 0.3, 1.0, 0.1, C.wood);
+  c.strokeStyle = wl; c.lineWidth = 0.006; c.strokeRect(-0.46, 0.318, 0.43, 0.064); c.strokeRect(0.03, 0.318, 0.43, 0.064);
+  circ(c, -0.245, 0.35, 0.011, C.gold); circ(c, 0.245, 0.35, 0.011, C.gold);
+  rect(c, -0.56, 0.4, 1.12, 0.045, wl);
+  fillP(c, [[-0.41, 0.7], [-0.31, 0.7], [-0.2, 0.445], [-0.53, 0.445]], '#f8dc8c');
+  ell(c, -0.36, 0.455, 0.075, 0.016, '#2a3350'); rect(c, -0.366, 0.45, 0.012, 0.26, '#2a3350');
+  fillP(c, [[-0.455, 0.85], [-0.265, 0.85], [-0.305, 0.7], [-0.415, 0.7]], C.coral); rect(c, -0.44, 0.8, 0.16, 0.018, '#f08a72');
+  paperBoat(c, 0, 0.445, 0.16);
+  rect(c, 0.27, 0.445, 0.2, 0.04, '#3f7f95'); rect(c, 0.285, 0.485, 0.18, 0.034, '#e2b04a'); rect(c, 0.265, 0.519, 0.19, 0.036, C.coralD);
+  rect(c, 0.395, 0.645, 0.012, 0.1, '#3b5fa8'); rect(c, 0.415, 0.645, 0.012, 0.13, '#e2b04a'); rect(c, 0.435, 0.645, 0.012, 0.085, C.coralD);
+  rect(c, 0.385, 0.555, 0.07, 0.09, '#f1e4c6'); rect(c, 0.385, 0.59, 0.07, 0.014, C.coral);
+}
+function art1F(c) { // 前层：猫、毛线球、纸飞机
+  const n = C.navy;
+  c.strokeStyle = n; c.lineWidth = 0.034; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-0.31, 0.05); c.quadraticCurveTo(-0.15, 0.0, -0.17, 0.14); c.quadraticCurveTo(-0.175, 0.2, -0.215, 0.185); c.stroke(); c.lineCap = 'butt';
+  ell(c, -0.4, 0.14, 0.1, 0.15, n); circ(c, -0.4, 0.3, 0.075, n);
+  fillP(c, [[-0.464, 0.335], [-0.452, 0.425], [-0.408, 0.365]], n); fillP(c, [[-0.392, 0.365], [-0.348, 0.425], [-0.336, 0.335]], n);
+  ell(c, -0.422, 0.305, 0.011, 0.014, C.gold); ell(c, -0.378, 0.305, 0.011, 0.014, C.gold);
+  circ(c, 0.42, 0.082, 0.082, '#9fd6cd');
+  c.strokeStyle = '#4f9a94'; c.lineWidth = 0.008;
+  c.beginPath(); c.arc(0.4, 0.07, 0.07, -0.6, 1.6); c.stroke(); c.beginPath(); c.arc(0.45, 0.09, 0.065, 2.0, 4.4); c.stroke(); c.beginPath(); c.arc(0.41, 0.1, 0.06, 0.3, 2.6); c.stroke();
+  c.beginPath(); c.moveTo(0.49, 0.05); c.quadraticCurveTo(0.6, -0.01, 0.7, 0.05); c.quadraticCurveTo(0.76, 0.08, 0.8, 0.03); c.stroke();
+  c.strokeStyle = '#4f9a94'; c.lineWidth = 0.008; c.beginPath(); c.moveTo(0.8, 0.03); c.quadraticCurveTo(0.84, 0.0, 0.85, 0.06); c.stroke();
+  fillP(c, [[-0.03, 0.035], [0.3, 0.105], [0.2, 0.0], [0.11, 0.04]], '#fbf7ee'); fillP(c, [[0.11, 0.04], [0.3, 0.105], [0.2, 0.0]], 'rgba(150,160,196,0.32)');
+}
+
+/* 跨页二 · 夜河 */
+function art2B(c) { // 后层：河对岸的小镇
+  c.beginPath(); c.moveTo(-1, 0); c.lineTo(-1, 0.16); c.bezierCurveTo(-0.7, 0.3, -0.4, 0.14, -0.1, 0.2); c.bezierCurveTo(0.2, 0.26, 0.6, 0.3, 1, 0.17); c.lineTo(1, 0); c.closePath();
+  c.fillStyle = C.townD; c.fill();
+  const H = [[-0.97, 0.16, 0.38, 0.12, 0], [-0.8, 0.19, 0.52, 0.14, 1], [-0.6, 0.15, 0.34, 0, 2], [-0.44, 0.2, 0.58, 0.15, 0], [-0.23, 0.14, 0.42, 0.11, 1],
+    [0.09, 0.2, 0.46, 0.13, 1], [0.3, 0.15, 0.32, 0, 0], [0.46, 0.2, 0.54, 0.15, 2], [0.67, 0.17, 0.38, 0.12, 0], [0.85, 0.13, 0.28, 0.1, 1]];
+  const tones = [C.town, C.townL, '#34437c'], r = rng(77);
+  for (const [x, w, t, rh, tn] of H) {
+    rect(c, x, 0.05, w, t - 0.05, tones[tn]);
+    if (rh) { fillP(c, [[x - 0.012, t], [x + w + 0.012, t], [x + w / 2, t + rh]], C.townD); rect(c, x + w * 0.68, t + rh * 0.35, 0.03, rh * 0.6, C.townD); }
+    else rect(c, x - 0.008, t, w + 0.016, 0.022, C.townD);
+    const cols = w > 0.17 ? 3 : 2, rows = Math.max(1, Math.floor((t - 0.2) / 0.13));
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) rect(c, x + (i + 0.5) * w / cols - 0.014, 0.24 + j * 0.13, 0.028, 0.05, r() < 0.62 ? C.win : '#1f2952');
+  }
+  rect(c, -0.075, 0.05, 0.15, 0.73, C.townL); fillP(c, [[-0.1, 0.78], [0.1, 0.78], [0, 1.0]], C.townD);
+  rect(c, -0.085, 0.56, 0.17, 0.02, C.townD);
+  circ(c, 0, 0.67, 0.048, '#f4ead2'); c.strokeStyle = C.townD; c.lineWidth = 0.008; c.beginPath(); c.moveTo(0, 0.67); c.lineTo(0, 0.705); c.moveTo(0, 0.67); c.lineTo(0.025, 0.66); c.stroke();
+  rect(c, -0.02, 0.3, 0.04, 0.07, '#1f2952'); rect(c, -0.02, 0.42, 0.04, 0.07, C.win);
+  for (const [x, y, s] of [[-0.63, 0.3, 0.07], [0.27, 0.28, 0.06], [0.83, 0.3, 0.05], [-0.25, 0.36, 0.05]]) { circ(c, x, y, s, '#2f5d6e'); circ(c, x + s * 0.5, y - s * 0.3, s * 0.7, '#2f5d6e'); }
+}
+function art2M(c) { // 中层：石拱桥与纸船
+  const deck = (x) => 0.43 + 0.1939 * (0.49 - x * x);
+  c.beginPath(); c.moveTo(-0.7, 0); c.lineTo(-0.7, 0.43); c.quadraticCurveTo(0, 0.62, 0.7, 0.43); c.lineTo(0.7, 0); c.closePath();
+  c.moveTo(-0.4, 0); c.lineTo(-0.4, 0.12); c.bezierCurveTo(-0.4, 0.36, -0.2, 0.44, 0, 0.44); c.bezierCurveTo(0.2, 0.44, 0.4, 0.36, 0.4, 0.12); c.lineTo(0.4, 0); c.closePath();
+  c.fillStyle = C.stone; c.fill('evenodd');
+  c.beginPath(); c.moveTo(-0.7, 0.43); c.quadraticCurveTo(0, 0.62, 0.7, 0.43); c.lineTo(0.7, 0.385); c.quadraticCurveTo(0, 0.575, -0.7, 0.385); c.closePath(); c.fillStyle = '#8b9bc4'; c.fill();
+  c.strokeStyle = C.stoneD; c.lineWidth = 0.02; c.beginPath(); c.moveTo(-0.4, 0); c.lineTo(-0.4, 0.12); c.bezierCurveTo(-0.4, 0.36, -0.2, 0.44, 0, 0.44); c.bezierCurveTo(0.2, 0.44, 0.4, 0.36, 0.4, 0.12); c.lineTo(0.4, 0); c.stroke();
+  c.lineWidth = 0.006; c.strokeStyle = 'rgba(60,72,120,0.5)';
+  for (const [x, y, w] of [[-0.62, 0.2, 0.16], [-0.58, 0.3, 0.14], [0.46, 0.22, 0.16], [0.5, 0.32, 0.14], [-0.5, 0.1, 0.1], [0.44, 0.1, 0.1]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.stroke(); }
+  for (let i = -8; i <= 8; i++) { const x = i * 0.083; rect(c, x - 0.007, deck(x), 0.014, 0.034, C.stoneD); }
+  c.strokeStyle = C.stoneD; c.lineWidth = 0.012; c.beginPath(); c.moveTo(-0.7, 0.465); c.quadraticCurveTo(0, 0.655, 0.7, 0.465); c.stroke();
+  for (const x of [-0.52, 0.52]) {
+    circ(c, x, deck(x) + 0.22, 0.055, 'rgba(248,214,126,0.28)'); rect(c, x - 0.007, deck(x), 0.014, 0.2, '#2a3666'); circ(c, x, deck(x) + 0.22, 0.03, C.win);
+  }
+  const r = rng(88);
+  waves(c, -1.05, 1.05, 0, 0.109, 0.034, 0.17, '#bfe0e8', rng(88));
+  waves(c, -1.05, 1.05, 0, 0.1, 0.034, 0.17, C.wave1, r);
+  paperBoat(c, 0, 0.125, 0.15);
+  for (let i = 0; i < 6; i++) { const x = -1.01 + i * 0.045 + r() * 0.012, h = 0.34 + r() * 0.2, ln = (r() - 0.5) * 0.08; c.strokeStyle = '#3d6f66'; c.lineWidth = 0.009; c.beginPath(); c.moveTo(x, 0); c.quadraticCurveTo(x, h * 0.6, x + ln, h); c.stroke(); ell(c, x + ln, h - 0.045, 0.013, 0.045, '#6b4a36'); }
+  rect(c, 0.87, 0, 0.05, 0.3, C.woodD); rect(c, 0.855, 0.3, 0.08, 0.025, C.wood);
+}
+function art2F(c) { // 前层：近处的浪与跃起的锦鲤
+  const r = rng(99);
+  waves(c, -0.85, 0.85, 0, 0.095, 0.04, 0.2, '#d5ecf0', rng(99));
+  waves(c, -0.85, 0.85, 0, 0.085, 0.04, 0.2, '#3d8ea4', r);
+  c.beginPath();
+  c.moveTo(0.2, 0.36);
+  c.bezierCurveTo(0.24, 0.5, 0.42, 0.585, 0.56, 0.5);
+  c.bezierCurveTo(0.63, 0.455, 0.68, 0.38, 0.7, 0.27);
+  c.lineTo(0.81, 0.3); c.quadraticCurveTo(0.745, 0.22, 0.79, 0.11); c.lineTo(0.665, 0.21);
+  c.bezierCurveTo(0.64, 0.3, 0.58, 0.38, 0.5, 0.41);
+  c.bezierCurveTo(0.4, 0.45, 0.27, 0.42, 0.2, 0.36);
+  c.closePath(); c.fillStyle = C.orange; c.fill();
+  c.save(); c.clip();
+  ell(c, 0.45, 0.5, 0.075, 0.028, '#fbf3e2', -0.25); ell(c, 0.6, 0.4, 0.045, 0.02, '#fbf3e2', -0.9); ell(c, 0.3, 0.42, 0.03, 0.018, '#d9643a', 0.3);
+  c.restore();
+  circ(c, 0.255, 0.405, 0.012, '#1a2140');
+  fillP(c, [[0.38, 0.44], [0.46, 0.4], [0.43, 0.47]], '#d9643a');
+  for (const [x, y, s] of [[0.15, 0.5, 0.014], [0.11, 0.42, 0.01], [0.27, 0.565, 0.009], [0.06, 0.52, 0.007]]) circ(c, x, y, s, '#cfe6ee');
+  ell(c, -0.5, 0.145, 0.1, 0.024, '#4f8a6b'); fillP(c, [[-0.5, 0.145], [-0.42, 0.16], [-0.42, 0.14]], '#3d8ea4');
+  ell(c, -0.26, 0.13, 0.075, 0.018, '#5c9a78');
+  for (const [dx, dy] of [[-0.03, 0.035], [0, 0.05], [0.03, 0.035]]) fillP(c, [[-0.5 + dx - 0.014, 0.16], [-0.5 + dx + 0.014, 0.16], [-0.5 + dx, 0.16 + dy + 0.03]], '#f4b6c2');
+}
+
+/* 跨页三 · 月亮 */
+function art3S(c) { // 最后层：夜空穹顶
+  c.beginPath(); c.moveTo(-1.05, 0); c.lineTo(-1.05, 0.5); c.bezierCurveTo(-0.95, 1.02, -0.5, 1.32, 0, 1.32); c.bezierCurveTo(0.5, 1.32, 0.95, 1.02, 1.05, 0.5); c.lineTo(1.05, 0); c.closePath();
+  const g = c.createLinearGradient(0, 0, 0, 1.32); g.addColorStop(0, '#2e3d82'); g.addColorStop(0.5, '#182150'); g.addColorStop(1, '#0d1436'); c.fillStyle = g; c.fill();
+  c.save(); c.clip();
+  const g2 = c.createLinearGradient(-0.8, 0.2, 0.8, 1.1); g2.addColorStop(0.35, 'rgba(160,170,230,0)'); g2.addColorStop(0.5, 'rgba(160,170,230,0.17)'); g2.addColorStop(0.65, 'rgba(160,170,230,0)');
+  c.fillStyle = g2; c.fillRect(-1.05, 0, 2.1, 1.32);
+  const r = rng(61);
+  for (let i = 0; i < 150; i++) {
+    const x = (r() * 2 - 1) * 1.05, y = r() * 1.32, s = 0.004 + r() * r() * 0.016; c.fillStyle = r() < 0.3 ? C.gold : '#f6f0dc';
+    if (s > 0.011) star4(c, x, y, s * 1.7, 0.3); else circ(c, x, y, s * 0.6, c.fillStyle);
+  }
+  c.restore();
+}
+function art3M(c) { // 月亮
+  circ(c, 0, 0.63, 0.6, (() => { const g = c.createRadialGradient(-0.18, 0.86, 0.05, 0, 0.63, 0.62); g.addColorStop(0, '#fff6cf'); g.addColorStop(0.6, '#f8de92'); g.addColorStop(1, '#efc76b'); return g; })());
+  c.save(); c.beginPath(); c.arc(0, 0.63, 0.6, 0, TAU); c.clip();
+  for (const [x, y, r] of [[-0.26, 0.86, 0.085], [0.2, 0.98, 0.06], [0.31, 0.56, 0.105], [-0.1, 0.44, 0.07], [-0.4, 0.52, 0.05], [0.04, 0.78, 0.04], [0.4, 0.84, 0.04], [-0.22, 0.24, 0.06], [0.16, 0.26, 0.05], [-0.45, 0.78, 0.035]]) {
+    circ(c, x, y, r, 'rgba(226,178,88,0.5)');
+    c.strokeStyle = 'rgba(255,246,210,0.6)'; c.lineWidth = 0.008; c.beginPath(); c.arc(x, y, r, 0.2, 2.4); c.stroke();
+  }
+  c.restore();
+}
+function art3C(c) { // 云
+  const col = C.cloud, sh = C.cloudD;
+  const blobs = [[-0.88, 0.2, 0.2], [-0.64, 0.3, 0.22], [-0.4, 0.22, 0.18], [-0.18, 0.13, 0.14], [0.02, 0.1, 0.12], [0.22, 0.14, 0.15], [0.48, 0.3, 0.23], [0.74, 0.26, 0.2], [0.95, 0.18, 0.16]];
+  const shape = () => { c.beginPath(); c.rect(-1.05, 0, 2.1, 0.14); for (const [x, y, r] of blobs) { c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU); } };
+  shape(); c.fillStyle = sh; c.fill();
+  c.save(); shape(); c.clip();
+  c.fillStyle = col; c.fillRect(-1.05, 0.065, 2.1, 0.7);
+  for (const [x, y, r] of blobs) { c.beginPath(); c.arc(x - 0.014, y + 0.026, r - 0.008, 0, TAU); c.fill(); }
+  c.restore();
+}
+function art3F(c) { // 纸船落在云上，星星立在细杆上
+  const col = '#f3f6fd';
+  rect(c, -0.46, 0, 0.92, 0.1, col);
+  for (const [x, y, r] of [[-0.32, 0.1, 0.12], [-0.13, 0.14, 0.13], [0.1, 0.13, 0.13], [0.31, 0.09, 0.11]]) circ(c, x, y, r, col);
+  for (const [x, h, s] of [[-0.63, 0.44, 0.066], [-0.79, 0.25, 0.045], [0.6, 0.36, 0.056], [0.76, 0.23, 0.044]]) { rect(c, x - 0.006, 0, 0.012, h, C.gold); c.fillStyle = C.gold; star5(c, x, h, s, 0.46); }
+  paperBoat(c, 0, 0.16, 0.2);
+  rect(c, -0.004, 0.43, 0.008, 0.14, '#8a6a3a'); fillP(c, [[0.004, 0.57], [0.085, 0.535], [0.004, 0.5]], C.coral);
+}
+
+const SPREADS = [null,
+  { layers: [{ z: -0.62, a: 72, u: 0.95, kx: 0.95, v: 1.18, art: art1B, back: '#a9c6c4' }, { z: -0.10, a: 72, u: 1.0, v: 0.9, art: art1M, back: '#dcbb98' }, { z: 0.48, a: 72, u: 0.85, v: 0.5, art: art1F, back: '#bcc2da' }] },
+  { layers: [{ z: -0.62, a: 72, u: 0.98, v: 1.05, art: art2B, back: '#93a0cf' }, { z: -0.10, a: 72, u: 1.05, v: 0.8, art: art2M, back: '#a9b8dc' }, { z: 0.48, a: 72, u: 0.85, v: 0.6, art: art2F, back: '#8fb4c4' }] },
+  { layers: [{ z: -0.66, a: 72, u: 0.88, kx: 0.88 / 1.05, v: 1.34, art: art3S, back: '#7f8cc4' }, { z: -0.44, a: 72, u: 0.62, v: 1.25, art: art3M, back: '#f3e6b8', glow: 0.2 }, { z: -0.10, a: 72, u: 1.05, v: 0.75, art: art3C, back: '#dfe6f6' }, { z: 0.46, a: 72, u: 0.85, v: 0.6, art: art3F, back: '#eef1fa' }] },
+];
+
+/* ───────────── 书页与封面 ───────────── */
+function page1(c) { // 地板与地毯
+  c.fillStyle = C.floor; c.fillRect(-W, -1, 2 * W, 2);
+  const r = rng(31), ph = 2 / 9;
+  for (let row = 0; row < 9; row++) {
+    const z0 = -1 + row * ph, tone = (r() - 0.5) * 0.1;
+    c.fillStyle = tone > 0 ? `rgba(255,240,210,${tone})` : `rgba(90,50,20,${-tone})`; c.fillRect(-W, z0, 2 * W, ph);
+    c.fillStyle = 'rgba(110,70,35,0.32)'; c.fillRect(-W, z0, 2 * W, 0.006);
+    for (let j = 0; j < 3; j++) c.fillRect(-W + r() * 2 * W, z0, 0.006, ph);
+  }
+  rrect(c, -0.98, -0.5, 1.96, 1.1, 0.08); c.fillStyle = C.rug; c.fill();
+  rrect(c, -0.92, -0.44, 1.84, 0.98, 0.05); c.strokeStyle = '#f1e4c6'; c.lineWidth = 0.014; c.stroke();
+  for (let i = -4; i <= 4; i++) for (let j = -2; j <= 2; j++) {
+    const x = i * 0.2 + (j % 2 ? 0.1 : 0), z = 0.05 + j * 0.18;
+    if (Math.abs(x) > 0.84) continue;
+    fillP(c, [[x, z - 0.05], [x + 0.04, z], [x, z + 0.05], [x - 0.04, z]], (i + j) % 2 ? '#d98b5f' : C.rugD);
+  }
+}
+function page2(c) { // 夜河
+  const g = c.createLinearGradient(0, -1, 0, 1); g.addColorStop(0, '#122b45'); g.addColorStop(1, '#1d4c66'); c.fillStyle = g; c.fillRect(-W, -1, 2 * W, 2);
+  const r = rng(41);
+  for (let i = 0; i < 170; i++) {
+    const x = (r() * 2 - 1) * W, z = -1 + r() * 2, l = 0.05 + r() * 0.16;
+    c.strokeStyle = r() < 0.5 ? 'rgba(120,190,205,0.17)' : 'rgba(8,25,45,0.25)'; c.lineWidth = 0.006 + r() * 0.006;
+    c.beginPath(); c.moveTo(x - l / 2, z); c.quadraticCurveTo(x, z + (r() - 0.5) * 0.02, x + l / 2, z); c.stroke();
+  }
+  for (let i = 0; i < 26; i++) {
+    const z = -0.62 + i * 0.06 + r() * 0.02, w = 0.05 + r() * 0.16 + i * 0.004, x = 0.26 + (r() - 0.5) * 0.12;
+    c.fillStyle = `rgba(248,226,160,${0.5 - i * 0.012})`; c.beginPath(); c.ellipse(x, z, w / 2, 0.009, 0, 0, TAU); c.fill();
+  }
+}
+function page3(c) { // 星空
+  const g = c.createLinearGradient(0, -1, 0, 1); g.addColorStop(0, '#0d1434'); g.addColorStop(1, '#1d2760'); c.fillStyle = g; c.fillRect(-W, -1, 2 * W, 2);
+  const r = rng(51);
+  for (let i = 0; i < 280; i++) {
+    const x = (r() * 2 - 1) * W, z = -1 + r() * 2, s = 0.004 + r() * r() * 0.016; c.fillStyle = r() < 0.3 ? C.gold : '#f6f0dc';
+    if (s > 0.011) star4(c, x, z, s * 1.6, 0.3); else circ(c, x, z, s * 0.6, c.fillStyle);
+  }
+}
+const PAGE_ART = [null, page1, page2, page3];
+const PAGE_TEXT = [null, ['夜深了，窗边折好', '一只小纸船。'], ['它载着一封信，', '悄悄漂过夜河。'], ['月亮读到了信，', '整夜都亮着。']];
+function pageCanvas(k, side) {
+  const cv = mk(W, D), c = cv.getContext('2d');
+  c.setTransform(PPU, 0, 0, PPU, side < 0 ? W * PPU : 0, PPU);
+  PAGE_ART[k](c);
+  for (const L of SPREADS[k].layers) { // 粘贴边：纸景的脚
+    const s = Math.sin(L.a * DEG), co = Math.cos(L.a * DEG), w = 0.05, bx = side * L.u * s, bz = L.z - L.u * co, nx = side * co, nz = s;
+    poly(c, [[0, L.z], [bx, bz], [bx + nx * w, bz + nz * w], [nx * w, L.z + nz * w]]);
+    c.fillStyle = L.back; c.fill(); c.strokeStyle = 'rgba(20,20,40,0.35)'; c.lineWidth = 0.004; c.stroke();
+    c.setLineDash([0.018, 0.014]); c.strokeStyle = 'rgba(20,20,40,0.4)'; c.lineWidth = 0.004;
+    c.beginPath(); c.moveTo(nx * 0.013, L.z + nz * 0.013); c.lineTo(bx + nx * 0.013, bz + nz * 0.013); c.stroke(); c.setLineDash([]);
+  }
+  if (side < 0) PAGE_TEXT[k].forEach((t, i) => label(c, t, -W + 0.13, 0.8 + i * 0.125, 0.1, k === 1 ? 'rgba(52,32,24,0.88)' : '#f3e9d4', { spacing: 0.012 }));
+  addGrain(c);
+  return cv;
+}
+function coverCanvas() {
+  const cv = mk(CW, CD), c = cv.getContext('2d');
+  c.setTransform(PPU, 0, 0, PPU, 0, 0);
+  const g = c.createLinearGradient(0, 0, 0, CD); g.addColorStop(0, '#26346a'); g.addColorStop(0.6, '#1c2653'); g.addColorStop(1, '#141c3f');
+  c.fillStyle = g; c.fillRect(0, 0, CW, CD);
+  const r = rng(5);
+  for (let i = 0; i < 80; i++) { c.fillStyle = r() < 0.35 ? C.gold : '#f7efd8'; star4(c, 0.1 + r() * (CW - 0.2), 0.12 + r() * 1.3, 0.007 + r() * r() * 0.024, 0.3); }
+  c.strokeStyle = 'rgba(243,201,95,0.85)'; c.lineWidth = 0.008; c.strokeRect(0.09, 0.09, CW - 0.18, CD - 0.18);
+  c.lineWidth = 0.003; c.strokeRect(0.115, 0.115, CW - 0.23, CD - 0.23);
+  crescent(c, 0.95, 1.02, 0.29, -0.62, '#f6d98a');
+  waves(c, 0, CW, CD, 1.5, 0.045, 0.2, '#2b4a82', r, -1);
+  waves(c, 0, CW, CD, 1.66, 0.05, 0.25, '#35639a', r, -1);
+  c.save(); c.translate(0.62, 1.74); c.scale(1, -1); paperBoat(c, 0, 0, 0.2); c.restore();
+  waves(c, 0, CW, CD, 1.82, 0.045, 0.3, '#4a86b0', r, -1);
+  label(c, '纸月亮', CW / 2, 0.56, 0.3, '#f7efd8', { weight: 700, align: 'center', spacing: 0.05 });
+  label(c, '立体书', CW / 2, 0.72, 0.075, C.gold, { align: 'center', spacing: 0.09 });
+  addGrain(c);
+  return cv;
+}
+function woodCanvas() {
+  const n = 2048, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const c = cv.getContext('2d'), r = rng(21);
+  c.fillStyle = '#4a342a'; c.fillRect(0, 0, n, n);
+  for (let i = 0; i < 5200; i++) {
+    const x = r() * n, y = r() * n, l = 160 + r() * 920, a = 0.025 + r() * 0.08, dy = (r() - 0.5) * 14;
+    c.strokeStyle = r() < 0.55 ? `rgba(26,15,10,${a})` : `rgba(132,96,68,${a * 0.8})`; c.lineWidth = 1.2 + r() * 3.2;
+    for (const ox of [-n, 0, n]) { c.beginPath(); c.moveTo(x + ox, y); c.bezierCurveTo(x + ox + l * 0.33, y + dy, x + ox + l * 0.66, y - dy, x + ox + l, y + dy * 0.4); c.stroke(); }
+  }
+  return cv;
+}
+function bumpCanvas() {
+  const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const g = cv.getContext('2d'), id = g.createImageData(n, n), r = rng(13);
+  for (let i = 0; i < n * n; i++) { const v = 110 + r() * 50; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+  g.putImageData(id, 0, 0);
+  return cv;
+}
+
+/* ───────────── 纸景贴图：抠出轮廓，并把颜色向透明处晕开，免得边缘发黑 ───────────── */
+function layerTex(L, side) {
+  const cv = mk(L.u, L.v), c = cv.getContext('2d'), w = cv.width, h = cv.height;
+  c.setTransform(w * (L.kx || 1) / L.u, 0, 0, -h / L.v, side < 0 ? w : 0, h);
+  L.art(c);
+  rect(c, -0.0035, 0, 0.0035, L.v, 'rgba(10,10,30,0.22)'); rect(c, 0, 0, 0.0035, L.v, 'rgba(255,255,255,0.16)');
+  addGrain(c);
+  const im = c.getImageData(0, 0, w, h), d = im.data;
+  let x0 = w, x1 = -1, y0 = h, y1 = -1, flatMinX = 1e9, flatMaxZ = -1e9;
+  const sa = Math.sin(L.a * DEG), ca = Math.cos(L.a * DEG);
+  for (let y = 0; y < h; y++) {
+    let row = false;
+    for (let x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3] > 128) {
+        row = true; if (x < x0) x0 = x; if (x > x1) x1 = x;
+        const u = Math.abs(x * L.u / w - (side < 0 ? L.u : 0)), v = L.v * (1 - (y + 0.5) / h);
+        const fx = -u * sa - v * ca, fz = L.z - u * ca + v * sa;
+        if (fx < flatMinX) flatMinX = fx; if (fz > flatMaxZ) flatMaxZ = fz;
+      }
+    }
+    if (row) { if (y < y0) y0 = y; y1 = y; }
+  }
+  if (flatMinX < -W + 0.01 || flatMaxZ > D / 2 - 0.01) console.warn('纸景合上后超出书页', L.z, flatMinX, flatMaxZ);
+  const B = 8, X0 = Math.max(0, x0 - B), X1 = Math.min(w - 1, x1 + B), Y0 = Math.max(0, y0 - B), Y1 = Math.min(h - 1, y1 + B);
+  const st = new Uint8Array(w * h);
+  for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) if (d[(y * w + x) * 4 + 3] > 0) st[y * w + x] = 1;
+  for (let pass = 0; pass < B; pass++) {
+    let any = false;
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const k = y * w + x; if (st[k]) continue;
+      let r = 0, g = 0, b = 0, n = 0;
+      if (x > 0 && st[k - 1] === 1) { const j = (k - 1) * 4; r += d[j]; g += d[j + 1]; b += d[j + 2]; n++; }
+      if (x < w - 1 && st[k + 1] === 1) { const j = (k + 1) * 4; r += d[j]; g += d[j + 1]; b += d[j + 2]; n++; }
+      if (y > 0 && st[k - w] === 1) { const j = (k - w) * 4; r += d[j]; g += d[j + 1]; b += d[j + 2]; n++; }
+      if (y < h - 1 && st[k + w] === 1) { const j = (k + w) * 4; r += d[j]; g += d[j + 1]; b += d[j + 2]; n++; }
+      if (n) { const i = k * 4; d[i] = r / n; d[i + 1] = g / n; d[i + 2] = b / n; st[k] = 2; any = true; }
+    }
+    if (!any) break;
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) if (st[y * w + x] === 2) st[y * w + x] = 1;
+  }
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) out.set(d.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
+  t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true;
+  // 背面：同一张纸从后面看，正面的画淡淡地透过来
+  const ob = new Uint8Array(out); for (let i = 0; i < ob.length; i += 4) { ob[i] = 255 - (255 - ob[i]) * 0.3; ob[i + 1] = 255 - (255 - ob[i + 1]) * 0.3; ob[i + 2] = 255 - (255 - ob[i + 2]) * 0.3; }
+  const tb = new THREE.DataTexture(ob, w, h, THREE.RGBAFormat); tb.generateMipmaps = true; tb.minFilter = THREE.LinearMipmapLinearFilter; tb.magFilter = THREE.LinearFilter; tb.anisotropy = 4; tb.needsUpdate = true;
+  const X = (px) => px * L.u / w - (side < 0 ? L.u : 0), V = (py) => L.v * (1 - py / h);
+  const geo = new THREE.BufferGeometry();
+  const xa = X(x0), xb = X(x1 + 1), ya = V(y1 + 1), yb = V(y0), ua = x0 / w, ub = (x1 + 1) / w, va = 1 - (y1 + 1) / h, vb = 1 - y0 / h;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([xa, ya, 0, xb, ya, 0, xb, yb, 0, xa, yb, 0], 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([ua, va, ub, va, ub, vb, ua, vb], 2));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  return { tex: t, texBack: tb, geo };
+}
+
+/* ───────────── 场景 ───────────── */
+const canvas = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NoToneMapping;
+const BG = 0x0a0c13;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(BG); scene.fog = new THREE.Fog(BG, 13, 36);
+const camera = new THREE.PerspectiveCamera(30, 0.75, 0.5, 80);
+
+scene.add(new THREE.HemisphereLight(0xc6d2ff, 0x5c4838, 1.0));
+const key = new THREE.SpotLight(0xfff0da, 2.75, 0, 0.5, 0.62, 0);
+key.position.set(-3.6, 8.2, 5.2); key.target.position.set(0.1, 0, -0.1);
+key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.near = 3; key.shadow.camera.far = 20;
+key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012;
+scene.add(key, key.target);
+const rim = new THREE.DirectionalLight(0x9db0ff, 0.5); rim.position.set(4, 3, -6); scene.add(rim);
+const bounce = new THREE.DirectionalLight(0xffe2c0, 0.42); bounce.position.set(1.6, -0.9, 5); scene.add(bounce); // 桌面反上来的暖光：纸景立起来时朝下的那一面也看得见
+
+const woodTex = canvasTex(woodCanvas()); woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(34, 34);
+const table = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.82 }));
+table.rotation.x = -Math.PI / 2; table.receiveShadow = true; scene.add(table);
+
+const bumpTex = new THREE.CanvasTexture(bumpCanvas()); bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping; bumpTex.repeat.set(3, 3);
+function paperMat(map, extra) { return new THREE.MeshStandardMaterial(Object.assign({ map, roughness: 0.93, bumpMap: bumpTex, bumpScale: 0.7, side: THREE.DoubleSide }, extra || {})); }
+function quad(x0, x1, y0, y1, u0, u1, v0, v1) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0], 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u1, v0, u1, v1, u0, v1], 2));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  return g;
+}
+
+const matBoard = new THREE.MeshStandardMaterial({ color: 0xe4d9c2, roughness: 0.95 });
+const matCloth = new THREE.MeshStandardMaterial({ color: 0x1c2653, roughness: 0.9 });
+const leaves = [];
+const pageTex = {};
+for (let k = 1; k <= PAGES; k++) pageTex[k] = { L: canvasTex(pageCanvas(k, -1)), R: canvasTex(pageCanvas(k, 1)) };
+for (let i = 0; i < PAGES; i++) {
+  const cover = i === 0, w = cover ? CW : W, d = cover ? CD : D, g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(w, T, d), cover ? matCloth : matBoard);
+  box.position.set(w / 2, -T / 2, 0); box.castShadow = box.receiveShadow = true; g.add(box);
+  const front = new THREE.Mesh(cover ? quad(0, CW, -CD / 2, CD / 2, 0, 1, 0, 1) : quad(0, W, -D / 2, D / 2, 0, 1, 0, 1), paperMat(cover ? canvasTex(coverCanvas()) : pageTex[i].R));
+  front.rotation.x = -Math.PI / 2; front.position.y = 0.0008; front.receiveShadow = true; g.add(front);
+  const back = new THREE.Mesh(quad(0, W, -D / 2, D / 2, 1, 0, 1, 0), paperMat(pageTex[i + 1].L));
+  back.rotation.x = Math.PI / 2; back.position.y = -T - 0.0008; back.receiveShadow = true; g.add(back);
+  scene.add(g); leaves.push(g);
+}
+const backBoard = new THREE.Group(); scene.add(backBoard);
+const backBox = new THREE.Mesh(new THREE.BoxGeometry(CW, T, CD), matCloth);
+backBox.position.set(CW / 2, T / 2, 0); backBox.castShadow = backBox.receiveShadow = true; backBoard.add(backBox);
+const backPage = new THREE.Mesh(quad(0, W, -D / 2, D / 2, 0, 1, 0, 1), paperMat(pageTex[PAGES].R));
+backPage.rotation.x = -Math.PI / 2; backPage.position.y = T + 0.0008; backPage.receiveShadow = true; backBoard.add(backPage);
+const spine = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1, CD), new THREE.MeshStandardMaterial({ color: 0xb5483c, roughness: 0.9 }));
+spine.geometry.translate(-0.01, 0.5, 0); spine.castShadow = true; scene.add(spine);
+
+const lampLight = new THREE.PointLight(0xffc98a, 0, 2.6, 2); scene.add(lampLight);
+const popups = [null];
+for (let k = 1; k <= PAGES; k++) {
+  const grp = new THREE.Group(); scene.add(grp);
+  const items = [];
+  SPREADS[k].layers.forEach((L, j) => {
+    for (const side of [-1, 1]) {
+      const { tex, texBack, geo } = layerTex(L, side);
+      const front = new THREE.Mesh(geo, paperMat(tex, { alphaTest: 0.5, alphaToCoverage: true, side: THREE.FrontSide }));
+      if (L.glow) { front.material.emissive = new THREE.Color(0xffffff); front.material.emissiveMap = tex; front.material.emissiveIntensity = L.glow; }
+      const back = new THREE.Mesh(geo, paperMat(texBack, { color: L.back, alphaTest: 0.5, alphaToCoverage: true, side: THREE.BackSide }));
+      front.castShadow = front.receiveShadow = true; back.receiveShadow = true;
+      front.matrixAutoUpdate = back.matrixAutoUpdate = false;
+      grp.add(front, back); items.push({ L, side, eps: 0.003 + 0.003 * j, front, back });
+    }
+  });
+  popups.push({ grp, items });
+}
+
+/* ───────────── 书页姿态 ─────────────
+   摊开时左右两摞纸厚薄不同。薄的一摞在书脊处微微翘起（外缘仍贴着桌面），让两个页面在书脊处齐平，
+   这样纸景的折线才是一条直的，不会一高一低。 */
+const LIFT = [0, 2 * T, 0, 0], RLIFT = [0, 0, 0, 2 * T], TOP = [4 * T, 3 * T, 2 * T, 3 * T];
+const secondHalf = (q) => smooth((q - 0.5) / 0.5);
+function stackAt(p) {
+  const i = Math.min(PAGES - 1, Math.floor(Math.max(0, p))), q = clamp(p - i, 0, 1), s = secondHalf(q);
+  return { i, q, s, L: lerp(LIFT[i], LIFT[i + 1], s), R: lerp(RLIFT[i], RLIFT[i + 1], s), top: lerp(TOP[i], TOP[i + 1], s) };
+}
+function leafPose(i, p) { // 第 i 张纸（0 是封面）：角度、书脊处的高度
+  const st = stackAt(p), w = i === 0 ? CW : W, dl = Math.asin(clamp(st.L / w, 0, 1));
+  if (i < st.i) return { ang: Math.PI + dl, h: i * T + st.L };
+  if (i > st.i) return { ang: 0, h: (PAGES + 1 - i) * T };
+  return { ang: Math.PI * st.q + dl * st.s, h: lerp((PAGES + 1 - i) * T, i * T + st.L, st.s) };
+}
+function backPose(p) { const R = stackAt(p).R; return { ang: -Math.asin(clamp(R / CW, 0, 1)), h: R }; }
+const leafAng = [0, 0, 0], leafH = [0, 0, 0];
+const _m = new THREE.Matrix4();
+function applyBook(p) {
+  lampLight.intensity = 0; // 台灯只在这个跨页摊开时亮；合上就灭
+  for (let i = 0; i < PAGES; i++) {
+    const po = leafPose(i, p);
+    leafAng[i] = po.ang; leafH[i] = po.h; leaves[i].position.y = po.h; leaves[i].rotation.z = po.ang;
+  }
+  const bp = backPose(p); backBoard.position.y = bp.h; backBoard.rotation.z = bp.ang;
+  spine.scale.y = stackAt(p).top;
+  for (let k = 1; k <= PAGES; k++) {
+    const P = popups[k], li = k - 1, lt = leafAng[li], lh = leafH[li];
+    const Lx = -Math.cos(lt), Ly = -Math.sin(lt), Lnx = Math.sin(lt), Lny = -Math.cos(lt), Lox = T * Math.sin(lt), Loy = lh - T * Math.cos(lt);
+    let Rx, Ry, Rnx, Rny, Rox, Roy;
+    if (k < PAGES) { const rt = leafAng[k], rh = leafH[k]; Rx = Math.cos(rt); Ry = Math.sin(rt); Rnx = -Math.sin(rt); Rny = Math.cos(rt); Rox = 0; Roy = rh; }
+    else { const ca = Math.cos(bp.ang), sa = Math.sin(bp.ang); Rx = ca; Ry = sa; Rnx = -sa; Rny = ca; Rox = -T * sa; Roy = bp.h + T * ca; }
+    const open = Math.acos(clamp(-(Lx * Rx + Ly * Ry), -1, 1));
+    if (open < 0.012) { P.grp.visible = false; continue; }
+    P.grp.visible = true;
+    for (const it of P.items) {
+      const L = it.L, s = Math.sin(L.a * DEG), co = Math.cos(L.a * DEG);
+      const blx = -s * Lx, bly = -s * Ly, blz = -co, brx = s * Rx, bry = s * Ry, brz = -co;
+      let cx = bly * brz - blz * bry, cy = blz * brx - blx * brz, cz = blx * bry - bly * brx;
+      const len = Math.hypot(cx, cy, cz);
+      if (len < 1e-5) { cx = -co * Lx; cy = -co * Ly; cz = s; }
+      else { const sg = (cx * Lnx + cy * Lny) < 0 ? -1 / len : 1 / len; cx *= sg; cy *= sg; cz *= sg; }
+      const left = it.side < 0, Xx = left ? -blx : brx, Xy = left ? -bly : bry, Xz = left ? -blz : brz;
+      const nx = Xy * cz - Xz * cy, ny = Xz * cx - Xx * cz, nz = Xx * cy - Xy * cx;
+      const ox = left ? Lox : Rox, oy = left ? Loy : Roy, ex = left ? Lnx : Rnx, ey = left ? Lny : Rny;
+      _m.set(Xx, cx, nx, ox + ex * it.eps, Xy, cy, ny, oy + ey * it.eps, Xz, cz, nz, L.z, 0, 0, 0, 1);
+      it.front.matrix.copy(_m); it.back.matrix.copy(_m);
+      it.front.matrixWorldNeedsUpdate = it.back.matrixWorldNeedsUpdate = true;
+      if (k === 1 && it.L.art === art1M && it.side < 0) { lampLight.position.set(-0.36, 0.6, 0.14).applyMatrix4(_m); lampLight.intensity = 0.2 * smooth(open / Math.PI); }
+    }
+  }
+}
+
+/* ───────────── 镜头 ───────────── */
+let viewW = 540, viewH = 720;
+function fitDist(span) { return span / (2 * Math.tan(15 * DEG) * Math.min(camera.aspect, 0.75)); }
+function baseRig(p) {
+  const e = smoother(clamp(p, 0, 1));
+  const b = Math.pow(Math.sin(Math.PI * clamp(p - Math.floor(Math.max(0, p)), 0, 1)), 1.5); // 翻页中途书页立起来，镜头退一点、抬一点，别让页边出画
+  return { tx: lerp(CW / 2, 0, e), ty: lerp(0.1, 0.24, e) + 0.2 * b, tz: lerp(0.02, -0.12, e), el: lerp(52, 39, e) * DEG, az: 0, dist: lerp(fitDist(2.0), fitDist(3.0), e) * (1 + 0.15 * b) };
+}
+const view = { tilt: 0, tiltTarget: 0, zoom: 1, zoomTarget: 1 };
+function camFor(p, x) {
+  const r = baseRig(p);
+  if (x) { if (x.az !== undefined) r.az = x.az; if (x.el !== undefined) r.el = x.el; if (x.dm !== undefined) r.dist *= x.dm; if (x.tx !== undefined) r.tx = x.tx; if (x.ty !== undefined) r.ty = x.ty; if (x.tz !== undefined) r.tz = x.tz; }
+  r.el = clamp(r.el + view.tilt, 12 * DEG, 82 * DEG); r.dist /= view.zoom;
+  const ce = Math.cos(r.el);
+  camera.position.set(r.tx + r.dist * Math.sin(r.az) * ce, r.ty + r.dist * Math.sin(r.el), r.tz + r.dist * Math.cos(r.az) * ce);
+  camera.lookAt(r.tx, r.ty, r.tz); camera.updateMatrixWorld(true);
+}
+const _v = new THREE.Vector3();
+function edgeX(leaf, q) { // 书页外缘在屏幕上的横坐标
+  const w = leaf === 0 ? CW : W, po = leafPose(leaf, leaf + q);
+  _v.set(w * Math.cos(po.ang), po.h + w * Math.sin(po.ang), 0).project(camera);
+  return (_v.x * 0.5 + 0.5) * viewW;
+}
+function solveQ(leaf, targetX) { // 让外缘正好在手指下面
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; camFor(leaf + mid, null); if (edgeX(leaf, mid) > targetX) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+
+/* ───────────── 入口：截图 / 自动翻书 / 手动翻 ───────────── */
+const q = new URLSearchParams(location.search);
+const SHOTS = {
+  cover: { p: 0 },
+  half: { p: 0.78, az: 12 * DEG, el: 16 * DEG, dm: 1.0, tx: -0.05, ty: 0.45, tz: 0.05 },
+  open: { p: 3, az: -6 * DEG, el: 35 * DEG, dm: 0.98 },
+  side: { p: 2, az: 38 * DEG, el: 16 * DEG, dm: 0.84, tx: 0.2, ty: 0.2, tz: -0.15 },
+};
+const shotName = Object.prototype.hasOwnProperty.call(SHOTS, q.get('shot')) ? q.get('shot') : null;
+const isFilm = q.get('film') === '1';
+const atRaw = q.get('at'), at = isFilm && atRaw !== null && isFinite(+atRaw) ? clamp(+atRaw, 0, FILM_SECONDS) : null;
+const frozen = !!shotName || (isFilm && at !== null);
+const S = window.__FOIL_SCENE__ = { shot: shotName, film: isFilm, frozen, page: 0, pages: PAGES };
+
+const TURNS = [[0.9, 3.3], [4.6, 7.0], [8.1, 10.4]];
+function filmPage(t) { let v = 0; for (const [a, b] of TURNS) v += easeIO((t - a) / (b - a)); return v; }
+const KEYS = [[0, 0, 50, 1.08], [0.9, 0, 52, 1.0], [3.3, -7, 41, 1.0], [4.6, -3, 38, 0.97], [7.0, 8, 33, 0.95], [8.1, 5, 32, 0.95], [10.4, -6, 31, 0.93], [11.6, -8, 30, 0.9], [12, -8, 30, 0.9]];
+function filmCam(t) {
+  let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
+  const a = KEYS[i], b = KEYS[i + 1], s = smooth((t - a[0]) / (b[0] - a[0]));
+  return { az: lerp(a[1], b[1], s) * DEG, el: lerp(a[2], b[2], s) * DEG, dm: lerp(a[3], b[3], s) };
+}
+
+let p = 0, anim = null, needsRender = true, filmT0 = null, filmWarm = false, filmDone = false, lastNow = performance.now();
+function draw() { S.page = p; renderer.render(scene, camera); needsRender = false; }
+function resize() {
+  viewW = window.innerWidth || 540; viewH = window.innerHeight || 720;
+  renderer.setSize(viewW, viewH, false); camera.aspect = viewW / viewH; camera.updateProjectionMatrix();
+  if (frozen) { applyBook(p); camFor(p, shotName ? SHOTS[shotName] : filmCam(at)); draw(); } else needsRender = true;
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000)); lastNow = now;
+  if (isFilm && at === null) {
+    if (filmT0 === null) {
+      if (!filmWarm) { filmWarm = true; p = 0; applyBook(p); camFor(p, filmCam(0)); draw(); return; } // 第一帧只画封面，等它真的显示出来再开始计时
+      filmT0 = now;
+    }
+    const t = Math.min(FILM_SECONDS, (now - filmT0) / 1000);
+    if (!filmDone) { p = filmPage(t); applyBook(p); camFor(p, filmCam(t)); draw(); if (t >= FILM_SECONDS) filmDone = true; }
+    return;
+  }
+  if (anim) {
+    const t = (now - anim.t0) / 1000 / anim.dur;
+    p = lerp(anim.from, anim.to, easeIO(t));
+    if (t >= 1) { p = anim.to; anim = null; }
+    needsRender = true;
+  }
+  const k = 1 - Math.exp(-dt * 12);
+  if (Math.abs(view.tiltTarget - view.tilt) > 1e-4) { view.tilt += (view.tiltTarget - view.tilt) * k; needsRender = true; } else view.tilt = view.tiltTarget;
+  if (Math.abs(view.zoomTarget - view.zoom) > 1e-4) { view.zoom += (view.zoomTarget - view.zoom) * k; needsRender = true; } else view.zoom = view.zoomTarget;
+  if (needsRender) { applyBook(p); camFor(p, null); draw(); }
+}
+function animateTo(target) { target = clamp(target, 0, PAGES); if (target === p) return; anim = { from: p, to: target, t0: performance.now(), dur: 0.3 + 0.5 * Math.abs(target - p) }; }
+
+/* 拖动：横向翻页（书页外缘跟手），纵向改变俯视高低，滚轮或双指缩放 */
+const pointers = new Map();
+let drag = null, pinch = null;
+canvas.addEventListener('pointerdown', (e) => {
+  if (frozen) return;
+  canvas.focus({ preventScroll: true });
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) {
+    anim = null;
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dir: 0, dead: false, leaf: -1, off: 0, vx: 0, lastX: e.clientX, lastT: performance.now(), tilt0: view.tiltTarget };
+    canvas.classList.add('dragging');
+  } else if (pointers.size === 2) {
+    if (drag && !drag.dead && drag.dir) animateTo(drag.dir > 0 ? Math.round(p) : Math.round(p));
+    drag = null; canvas.classList.remove('dragging');
+    const [a, b] = [...pointers.values()]; pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: view.zoomTarget };
+  }
+});
+canvas.addEventListener('pointermove', (e) => {
+  const pt = pointers.get(e.pointerId); if (!pt || frozen) return;
+  pt.x = e.clientX; pt.y = e.clientY;
+  if (pinch && pointers.size >= 2) { const [a, b] = [...pointers.values()]; view.zoomTarget = clamp(pinch.z0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0, 0.7, 1.7); return; }
+  if (!drag || drag.id !== e.pointerId) return;
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0, now = performance.now(), dt = now - drag.lastT;
+  if (dt > 0) drag.vx = lerp(drag.vx, (e.clientX - drag.lastX) / dt, 0.6);
+  drag.lastX = e.clientX; drag.lastT = now;
+  if (!drag.dir) {
+    if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
+    if (drag.dead) return;
+    if (Math.abs(dx) < Math.abs(dy) * 0.8) { drag.dead = true; return; } // 竖着拖：只调俯视高低，不翻页
+    drag.dir = dx < 0 ? 1 : -1;
+    const leaf = drag.dir > 0 ? Math.floor(p + 1e-6) : Math.ceil(p - 1e-6) - 1;
+    if (leaf < 0 || leaf >= PAGES) { drag.dead = true; return; }
+    drag.leaf = leaf;
+    camFor(p, null); drag.off = edgeX(leaf, clamp(p - leaf, 0, 1)) - drag.x0;
+    camFor(leaf, null); const ex0 = edgeX(leaf, 0); camFor(leaf + 1, null); drag.span = Math.abs(edgeX(leaf, 1) - ex0); // 这一页从右翻到左，外缘在屏幕上要走多远
+  }
+  if (!drag.dead) p = drag.leaf + solveQ(drag.leaf, e.clientX + drag.off);
+  view.tiltTarget = clamp(drag.tilt0 + dy * 0.0035, -0.36, 0.3);
+  needsRender = true;
+});
+function endPointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (pinch) { if (pointers.size < 2) pinch = null; return; }
+  if (!drag || drag.id !== e.pointerId) return;
+  canvas.classList.remove('dragging');
+  if (!drag.dead && drag.dir) {
+    const prog = p - drag.leaf, v = performance.now() - drag.lastT > 120 ? 0 : drag.vx;
+    const far = Math.abs(drag.lastX - drag.x0) > 0.36 * drag.span; // 慢慢拖了这么远，就算没松手前停在半路，也算翻
+    const go = drag.dir > 0 ? (prog > 0.5 || (prog > 0.15 && v < -0.25) || (far && prog > 0.25)) : (prog < 0.5 || (prog < 0.85 && v > 0.25) || (far && prog < 0.75));
+    animateTo(drag.dir > 0 ? (go ? drag.leaf + 1 : drag.leaf) : (go ? drag.leaf : drag.leaf + 1));
+  }
+  drag = null; needsRender = true;
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('lostpointercapture', endPointer);
+canvas.addEventListener('wheel', (e) => { if (frozen) return; e.preventDefault(); view.zoomTarget = clamp(view.zoomTarget * Math.exp(-e.deltaY * 0.0012), 0.7, 1.7); }, { passive: false });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('keydown', (e) => {
+  if (frozen) return;
+  if (e.key === 'ArrowLeft') animateTo(Math.floor(p + 1e-6) + 1);
+  else if (e.key === 'ArrowRight') animateTo(Math.ceil(p - 1e-6) - 1);
+});
+window.addEventListener('resize', resize);
+
+/* ───────────── 启动 ───────────── */
+resize();
+for (let k = 1; k <= PAGES; k++) { applyBook(k); camFor(k, null); renderer.render(scene, camera); } // 预热：每个跨页先画一遍，贴图和着色器提前装好，翻页时不卡
+if (shotName) { p = SHOTS[shotName].p; applyBook(p); camFor(p, SHOTS[shotName]); draw(); }
+else if (isFilm && at !== null) { p = filmPage(at); applyBook(p); camFor(p, filmCam(at)); draw(); }
+else if (q.has('p') && isFinite(+q.get('p'))) { p = clamp(+q.get('p'), 0, PAGES); applyBook(p); camFor(p, null); draw(); }
+else { applyBook(p); camFor(p, null); draw(); }
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

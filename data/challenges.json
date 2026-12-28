@@ -48,5 +48,35 @@
     ],
     "nameEn": "Pelican film",
     "briefEn": "A 10-second silent animation. The first 3 seconds must show a pelican pedalling a bicycle. After that, the model chooses the story and the joke."
+  },
+  {
+    "id": "V-03",
+    "kind": "book",
+    "name": "立体书",
+    "brief": "用代码做一本能翻的 3D 立体书：翻开书页，夹在里面的纸折着立起来，变成一幅有前后层次的景。讲什么故事，模型自己定。",
+    "shots": [
+      {
+        "id": "open",
+        "name": "摊开的跨页",
+        "nameEn": "An open spread"
+      },
+      {
+        "id": "half",
+        "name": "翻到一半",
+        "nameEn": "Halfway through a turn"
+      },
+      {
+        "id": "side",
+        "name": "从侧面看",
+        "nameEn": "From the side"
+      },
+      {
+        "id": "cover",
+        "name": "封面",
+        "nameEn": "Cover"
+      }
+    ],
+    "nameEn": "Pop-up book",
+    "briefEn": "Build a 3D pop-up book in code: as a page turns, the paper folded inside stands up into a layered scene. The model chooses the story."
   }
 ]

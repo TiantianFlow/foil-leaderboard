@@ -1,0 +1,21 @@
+{
+  "id": "pop-up-book-codex-muse-ember-1.1-max-v3",
+  "task": "V-03",
+  "release": "v3",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-muse-ember-1.1-max",
+  "date": "2026-12-25",
+  "stage": "official",
+  "shots": [
+    "open",
+    "half",
+    "side",
+    "cover"
+  ],
+  "page": "book/index.html",
+  "title": "一颗豆的白天",
+  "quote": "一颗豆从清晨发芽、正午攀藤到黄昏开花的旅程，靠帐篷折土丘、铰接纸卡与太阳和月亮的升落，在奶油纸面与黄昏紫的天光之间层层立起来。",
+  "titleEn": "A Bean’s Day",
+  "quoteEn": "A bean sprouts at dawn, climbs at noon, and blooms at dusk. Tent-fold hills, hinged paper cards, and a rising and setting sun and moon stand up layer by layer between cream paper and violet twilight."
+}
