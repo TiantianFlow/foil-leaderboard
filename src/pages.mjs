@@ -38,17 +38,17 @@ function live(db, bank) {
   return html`<p class="live"><b>${tx(db, 'liveNow')}</b><span>${tx(db, 'liveAsOf', { date: date(p.asOf) })}${p.done.length ? tx(db, 'liveDone', { n: p.done.length }) : tx(db, 'liveNoneDone')}${p.going.map((x) => tx(db, 'liveGoing', { name: who(db, x.id).model.name, left: missing(db, bank, x) }))}${tx(db, 'liveEnd')}</span></p>`;
 }
 
-function rankRows(db, ctx, bankId, board, limit) {
+function rankRows(db, ctx, bankId, board, limit, brief) {
   const lang = langOf(db); const { ranked } = rank(db, bankId, board); const fmt = METRIC_FMT[board.metric];
   const top = Math.max(...ranked.map((x) => x.value)); const full = board.metric === 'points' ? maxPoints(db, bankId) : board.metric === 'firstPassRate' ? 1 : top;
-  return html`<ol class="ranks">${ranked.slice(0, limit).map((x) => html`<li class="${x.rank === 1 ? 'first' : ''}"><span class="no">${x.rank}</span>${whoLink(db, ctx, x.id)}<span class="bar"><i style="width:${Math.max(2, (x.value / full) * 100).toFixed(1)}%"></i></span><span class="val"><b>${fmt(x.value)}</b>${PER_POINT[board.metric] && html`<small>${tx(db, 'perPoint')}</small>`}<small>${`${board.metric === 'points' ? tx(db, 'fullMarks', { n: full }) : ''}${coverage(x.s, lang)}${PER_POINT[board.metric] ? tx(db, 'totalAlso', { v: PER_POINT[board.metric](totals(x.s)) }) : ''}`.replaceAll(' ', '\u00a0')}</small></span></li>`)}</ol>`;
+  return html`<ol class="ranks">${ranked.slice(0, limit).map((x) => html`<li class="${x.rank === 1 ? 'first' : ''}"><span class="no">${x.rank}</span>${whoLink(db, ctx, x.id)}<span class="bar"><i style="width:${Math.max(2, (x.value / full) * 100).toFixed(1)}%"></i></span><span class="val"><b>${fmt(x.value)}${brief && html`<small>/${full}</small>`}</b>${brief ? '' : html`${PER_POINT[board.metric] && html`<small>${tx(db, 'perPoint')}</small>`}<small>${`${board.metric === 'points' ? tx(db, 'fullMarks', { n: full }) : ''}${coverage(x.s, lang)}${PER_POINT[board.metric] ? tx(db, 'totalAlso', { v: PER_POINT[board.metric](totals(x.s)) }) : ''}`.replaceAll(' ', '\u00a0')}</small>`}</span></li>`)}</ol>`;
 }
 
 // 首页最上面的总榜：每个题型一栏，都是最新版。加了题型，这里自己多一栏。
 function podium(db, ctx, type) {
   const bank = latest(db, type.id); const version = html`<small>${tx(db, 'latestTag', { v: bank.label })}</small>`;
   if (type.scoring === 'works') { const list = db.works.filter((w) => isCurrent(db, w)).sort(byDateDesc); return html`<div class="podium"><h2><a href="${ctx.url('works.html')}">${type.name}</a>${version}</h2><p>${type.about}</p><div class="thumbs">${list.slice(0, 3).map((w) => html`<a href="${ctx.url(`works/${w.id}.html`)}"><img src="${ctx.asset(`works/${w.id}/${w.shots[0]}.webp`)}" width="1080" height="1440" loading="lazy" alt="${w.title}"></a>`)}</div><p class="more"><a href="${ctx.url('works.html')}">${tx(db, 'extrasAll', { n: list.length })}</a></p></div>`; }
-  return html`<div class="podium mini"><h2><a href="${ctx.url(`banks/${bank.id}.html`)}">${type.name}</a>${version}</h2><p>${type.about}</p>${rankRows(db, ctx, bank.id, db.by.boards.get(db.site.defaultBoard), 5)}<p class="more"><a href="${ctx.url(boardRoute(bank.id, db.site.defaultBoard))}">${tx(db, 'fullBoard')}</a></p></div>`;
+  return html`<div class="podium mini"><h2><a href="${ctx.url(`banks/${bank.id}.html`)}">${type.name}</a>${version}</h2><p>${type.about}</p>${rankRows(db, ctx, bank.id, db.by.boards.get(db.site.defaultBoard), 5, true)}<p class="more"><a href="${ctx.url(boardRoute(bank.id, db.site.defaultBoard))}">${tx(db, 'fullBoard')}</a></p></div>`;
 }
 
 function home(db, ctx) {
