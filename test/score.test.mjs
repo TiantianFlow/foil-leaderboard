@@ -267,13 +267,13 @@ test('新版刚开考时首页还放考满过的那版，有人考满就自己�
 });
 
 test('视觉题自己一条线：新版只有作品时，代码题不受影响，没作品的题不露面', () => {
-  const page = (r) => ({ release: 'v3', network: 'open', opened: '2027-01-01', summary: '三。', summaryEn: 'Three.', tasks: { Q01: { kind: 'code', revision: 1 }, 'V-01': { kind: 'visual', revision: 1 }, 'V-02': { kind: 'visual', revision: 3 }, 'V-09': { kind: 'visual', revision: 1 } }, ...r });
-  const files = { 'releases/v3.json': page(), 'challenges.json': (x) => [...x, { ...x[0], id: 'V-09', name: '还没考的题', nameEn: 'Not yet' }] };
+  const page = (r) => ({ release: 'v4', network: 'open', opened: '2027-01-01', summary: '三。', summaryEn: 'Three.', tasks: { Q01: { kind: 'code', revision: 1 }, 'V-01': { kind: 'visual', revision: 1 }, 'V-02': { kind: 'visual', revision: 3 }, 'V-03': { kind: 'visual', revision: 1 }, 'V-09': { kind: 'visual', revision: 1 } }, ...r });
+  const files = { 'releases/v4.json': page(), 'challenges.json': (x) => [...x, { ...x[0], id: 'V-09', name: '还没考的题', nameEn: 'Not yet' }] };
   assert.equal(render(withFiles(files)), render(db));
   const film = db.works.find((w) => w.task === 'V-02' && w.stage === 'official');
-  const next = withFiles({ ...files, 'works/new.json': { ...film, id: 'new', release: 'v3', revision: 3 } }); const v = visible(next);
-  assert.equal(latest(v, 'visual').label, 'V3'); assert.equal(latest(v, 'code').id, 'v2.6'); assert.ok(!v.by.challenges.has('V-09'));
-  const text = render(next); assert.ok(!text.includes('还没考的题')); assert.ok(!text.includes('banks/v3.html')); assert.ok(text.includes('视觉题 V3'));
+  const next = withFiles({ ...files, 'works/new.json': { ...film, id: 'new', release: 'v4', revision: 3 } }); const v = visible(next);
+  assert.equal(latest(v, 'visual').label, 'V4'); assert.equal(latest(v, 'code').id, 'v2.6'); assert.ok(!v.by.challenges.has('V-09'));
+  const text = render(next); assert.ok(!text.includes('还没考的题')); assert.ok(!text.includes('banks/v4.html')); assert.ok(text.includes('视觉题 V4'));
 });
 
 test('版本从旧到新排，整数版写成大写 V', () => {
@@ -283,4 +283,10 @@ test('版本从旧到新排，整数版写成大写 V', () => {
 
 test('换了给分却没升版，会被拦下', () => {
   const same = fromFiles([], (r) => { r.tasks.Q04.revision = 1; }); assert.ok(validate(same, root).some((e) => e.includes('v9.0.json Q04') && e.includes('升一版')));
+});
+
+test('首页的视觉题每道题先放一件，按钮用这种作品自己的说法', () => {
+  const v = visible(db); const text = render(db); const home = text.slice(text.indexOf('class="thumbs"'), text.indexOf('</div>', text.indexOf('class="thumbs"')));
+  const shown = [...home.matchAll(/works\/([^/"]+)\.html/g)].map((x) => db.works.find((w) => w.id === x[1]).task);
+  assert.equal(new Set(shown).size, Math.min(3, v.challenges.length)); assert.ok(text.includes(db.by.kinds.get('book').cta));
 });

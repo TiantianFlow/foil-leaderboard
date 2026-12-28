@@ -1,0 +1,21 @@
+{
+  "id": "pop-up-book-codex-minimax-m4-high-v3",
+  "task": "V-03",
+  "release": "v3",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-minimax-m4-high",
+  "date": "2026-12-28",
+  "stage": "official",
+  "shots": [
+    "open",
+    "half",
+    "side",
+    "cover"
+  ],
+  "page": "book/index.html",
+  "title": "纸月亮",
+  "quote": "夜色靛蓝配暖金月色，纸景都用同一种 V 形折靠书页张开立起来，讲一只小纸船把信送到月亮的故事。",
+  "titleEn": "Paper Moon",
+  "quoteEn": "Night indigo with warm moonlight gold. Every scene uses the same V-fold and stands up as the pages open, telling how a little paper boat carries a letter to the moon."
+}

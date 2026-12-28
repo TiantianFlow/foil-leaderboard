@@ -79,7 +79,7 @@
     const draw = () => {
       for (const k of ['a', 'b']) {
         const it = item(sel[k].value); const slot = $(`[data-slot=${k}]`, box); const cap = $(`[data-cap=${k}]`, box); if (!it) continue; const first = it.shots[ch.shots[0].id] ?? Object.values(it.shots)[0];
-        if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: ui.playNow })); b.dataset.game = it.page; b.dataset.title = it.title; slot.replaceChildren(b); }
+        if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: ch.cta ?? ui.playNow })); b.dataset.game = it.page; b.dataset.title = it.title; slot.replaceChildren(b); }
         else if (view === 'film') { const v = el('video', { src: it.film, poster: first, muted: true, loop: true, playsInline: true, controls: true }); slot.replaceChildren(v); }
         else slot.replaceChildren(it.shots[view] ? el('img', { src: it.shots[view], alt: `${it.title}${ui.lang === 'en' ? ', ' : '，'}${ch.shots.find((s) => s.id === view).name}` }) : el('p', { textContent: ui.noShot }));
         cap.replaceChildren(el('a', { href: it.url, textContent: it.title }), ` ${it.by}${ui.lang === 'en' ? ', ' : '，'}${it.version}${ui.lang === 'en' ? ', ' : '，'}${it.stage}`);
