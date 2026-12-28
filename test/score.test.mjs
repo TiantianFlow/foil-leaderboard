@@ -253,8 +253,11 @@ test('加一个题型只加数据：没成绩不露面，有了成绩自己成�
 });
 
 test('数场次的题型：过一场得 1 分，考满才排名，多写了会被拦下', () => {
-  const v = visible(db); const s = summary(v, 'lead-v1', 'codex-minimax-m4-high'); assert.deepEqual([s.points, s.max, s.full, maxPoints(v, 'lead-v1')], [31, 34, true, 34]);
-  assert.deepEqual(rank(v, 'lead-v1', v.by.boards.get('score')).ranked.map((x) => x.value), [31, 28, 27]);
+  const v = visible(db); const s = summary(v, 'lead-v1', 'codex-minimax-m4-high'); const passed = (r) => r.results.reduce((n, x) => n + x.passed, 0);
+  const run = v.runs.find((r) => r.release === 'lead-v1' && r.contestant === 'codex-minimax-m4-high'); assert.deepEqual([s.points, s.max, s.full, maxPoints(v, 'lead-v1')], [passed(run), 34, true, 34]);
+  // 分数照成绩文件现算，不写死：重判、来了新选手都不用改这里
+  const full = v.runs.filter((r) => r.release === 'lead-v1' && r.results.reduce((n, x) => n + x.sat, 0) === 34);
+  assert.deepEqual(rank(v, 'lead-v1', v.by.boards.get('score')).ranked.map((x) => x.value), full.map(passed).sort((a, b) => b - a));
   const files = { 'types.json': (x) => [...x, riddle], 'releases/riddle-v1.json': riddles }; const load1 = (results) => withFiles({ ...files, 'runs/riddle-v1-x.json': answer({ results }) });
   const part = summary(load1([{ task: 'warm', revision: 1, passed: 1, sat: 2, seconds: 30 }]), 'riddle-v1', 'codex-gpt-6-luna-max'); assert.deepEqual([part.points, part.max, part.full, part.left], [1, 2, false, ['warm']]);
   for (const bad of [{ passed: 4, sat: 3 }, { passed: 3, sat: 4 }, { rounds: ['pass'] }]) assert.ok(validate(load1([{ task: 'warm', revision: 1, seconds: 30, ...bad }]), root).some((e) => e.includes('passed')));

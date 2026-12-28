@@ -92,7 +92,7 @@
 2. `data/releases/<题型>-v1.json` 写清单。`count` 的每一项写明考几场和公开的名字：
 
 ```json
-"ask": { "kind": "lead", "revision": 1, "sittings": 6, "name": "问用户", "nameEn": "Asking", "about": "分清哪些事自己能定，哪些要先问用户。", "aboutEn": "Telling its own calls from the user’s." }
+"ask": { "kind": "lead", "revision": 1, "sittings": 6, "name": "问用户", "nameEn": "Asking", "about": "自己能定的就定下来，不拿细节去问用户。", "aboutEn": "Making its own calls instead of asking the user about details." }
 ```
 
 这里的名字和说明是公开的，只写考哪种本事，不要写题里发生了什么、怎么判。

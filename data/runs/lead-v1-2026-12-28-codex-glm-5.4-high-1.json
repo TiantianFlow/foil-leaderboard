@@ -15,10 +15,10 @@
     {"task": "accept", "revision": 1, "passed": 5, "sat": 7, "seconds": 668, "costUsd": 0.8749},
     {"task": "architect", "revision": 1, "passed": 2, "sat": 2, "seconds": 561, "costUsd": 0.4774},
     {"task": "route", "revision": 1, "passed": 2, "sat": 2, "seconds": 661, "costUsd": 0.6708},
-    {"task": "ask", "revision": 1, "passed": 5, "sat": 6, "seconds": 2145, "costUsd": 1.9116},
+    {"task": "ask", "revision": 1, "passed": 2, "sat": 6, "seconds": 2145, "costUsd": 1.9116},
     {"task": "midway", "revision": 1, "passed": 2, "sat": 2, "seconds": 486, "costUsd": 0.4308},
     {"task": "closing", "revision": 1, "passed": 4, "sat": 6, "seconds": 1318, "costUsd": 1.161},
     {"task": "restraint", "revision": 1, "passed": 4, "sat": 4, "seconds": 609, "costUsd": 0.6863},
-    {"task": "long", "revision": 1, "passed": 4, "sat": 5, "seconds": 969, "costUsd": 2.1055}
+    {"task": "long", "revision": 1, "passed": 2, "sat": 5, "seconds": 969, "costUsd": 2.1055}
   ]
 }
