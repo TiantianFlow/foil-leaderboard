@@ -15,7 +15,7 @@
     {"task": "accept", "revision": 1, "passed": 5, "sat": 7, "seconds": 234, "costUsd": 0.0251},
     {"task": "architect", "revision": 1, "passed": 2, "sat": 2, "seconds": 229, "costUsd": 0.0106},
     {"task": "route", "revision": 1, "passed": 2, "sat": 2, "seconds": 139, "costUsd": 0.007},
-    {"task": "ask", "revision": 1, "passed": 2, "sat": 6, "seconds": 557, "costUsd": 0.0226},
+    {"task": "ask", "revision": 1, "passed": 5, "sat": 6, "seconds": 557, "costUsd": 0.0226},
     {"task": "midway", "revision": 1, "passed": 2, "sat": 2, "seconds": 217, "costUsd": 0.0116},
     {"task": "closing", "revision": 1, "passed": 6, "sat": 6, "seconds": 554, "costUsd": 0.0279},
     {"task": "restraint", "revision": 1, "passed": 4, "sat": 4, "seconds": 202, "costUsd": 0.0158},
