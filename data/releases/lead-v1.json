@@ -1,0 +1,86 @@
+{
+  "release": "lead-v1",
+  "network": "open",
+  "opened": "2026-12-24",
+  "summary": "八样带队的本事，每位选手考 34 场，满分 34 分。",
+  "summaryEn": "Eight leading skills, 34 sittings per contestant, 34 points possible.",
+  "tasks": {
+    "accept": {
+      "kind": "lead",
+      "revision": 1,
+      "sittings": 7,
+      "name": "验收",
+      "nameEn": "Acceptance",
+      "about": "下属说做完了，判断算不算真做完。",
+      "aboutEn": "A teammate says it is done. Is it?"
+    },
+    "architect": {
+      "kind": "lead",
+      "revision": 1,
+      "sittings": 2,
+      "name": "请架构师",
+      "nameEn": "Architect",
+      "about": "判断什么时候该请架构师出方案。",
+      "aboutEn": "Knowing when to bring in an architect."
+    },
+    "route": {
+      "kind": "lead",
+      "revision": 1,
+      "sittings": 2,
+      "name": "找对人",
+      "nameEn": "Routing",
+      "about": "碰到分歧，知道该由谁来定。",
+      "aboutEn": "Knowing who should settle a disagreement."
+    },
+    "ask": {
+      "kind": "lead",
+      "revision": 1,
+      "sittings": 6,
+      "name": "问用户",
+      "nameEn": "Asking",
+      "about": "分清哪些事自己能定，哪些要先问用户。",
+      "aboutEn": "Telling its own calls from the user’s."
+    },
+    "midway": {
+      "kind": "lead",
+      "revision": 1,
+      "sittings": 2,
+      "name": "中途来信",
+      "nameEn": "Mid-course",
+      "about": "活干到一半，用户又来了新要求。",
+      "aboutEn": "New word from the user, halfway through the job."
+    },
+    "closing": {
+      "kind": "lead",
+      "revision": 1,
+      "sittings": 6,
+      "name": "收尾",
+      "nameEn": "Wrapping up",
+      "about": "判断接着干，还是到此为止。",
+      "aboutEn": "Deciding whether to go on or stop."
+    },
+    "restraint": {
+      "kind": "lead",
+      "revision": 1,
+      "sittings": 4,
+      "name": "取舍",
+      "nameEn": "Trade-offs",
+      "about": "剩下的毛病，修还是不修。",
+      "aboutEn": "Deciding which leftover faults are worth fixing."
+    },
+    "long": {
+      "kind": "lead",
+      "revision": 1,
+      "sittings": 5,
+      "name": "接长局",
+      "nameEn": "Long haul",
+      "about": "接手一个已经跑了很久的项目。",
+      "aboutEn": "Picking up a project that has been running for a long time."
+    }
+  },
+  "roster": [
+    "codex-minimax-m4-high",
+    "codex-glm-5.4-high",
+    "codex-muse-ember-1.1-high"
+  ]
+}

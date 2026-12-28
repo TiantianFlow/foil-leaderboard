@@ -13,7 +13,7 @@
     "win",
     "fail"
   ],
-  "game": "game/index.html",
+  "page": "game/index.html",
   "title": "暮色金矿",
   "quote": "以「暮色金矿」为基调——橙紫渐变的黄昏天空下站着圆滚亲切的胡子矿工，深棕土层里嵌着带手工捶打感的金块、切面钻石与灰石头，暖金与暗土的强对比让「钩中大金块拉回来」那一瞬间最有光彩。",
   "titleEn": "Gold mine at dusk",

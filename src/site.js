@@ -16,6 +16,8 @@
         const want = Object.fromEntries(new FormData(form)); let n = 0; const q = (want.text ?? '').trim().toLowerCase();
         for (const it of items) { const ok = Object.entries(want).every(([k, v]) => !v || (k === 'text' ? it.dataset.text.includes(q) : it.dataset[k] === v)); it.hidden = !ok; n += ok; }
         $('[data-count]', form).textContent = n; if (msg) msg.hidden = n > 0; remember(want);
+        // 旧版本的作品平时收着，筛到了才打开
+        for (const d of $$(`#${form.dataset.filter} details`, root)) { const hit = $$('[data-item]', d).some((it) => !it.hidden); d.hidden = !hit; if (hit && Object.values(want).some(Boolean)) d.open = true; }
       };
       form.addEventListener('input', apply); form.addEventListener('submit', (e) => e.preventDefault()); if ([...start].length) apply();
     }
@@ -54,8 +56,8 @@
       if (!both.length) { out.append(el('p', { textContent: fill(ui.noShared, { bank: bankSel.options[bankSel.selectedIndex].textContent }) })); return; }
       out.append(el('div', { className: 'duel-score' }, el('b', { textContent: num(a), className: a > b ? 'win' : '' }), el('span', { textContent: fill(ui.sharedN, { n: both.length }) }), el('b', { textContent: num(b), className: b > a ? 'win' : '' })));
       for (const t of both) {
-        const side = (id) => { const at = c[id][t].attempts; const s = mean(at, 'seconds'); const u = mean(at, 'costUsd'); return el('div', {}, ...at.map((x) => lamps(x.rounds, db.banks[bankSel.value].tiers[t].points, ui)), el('small', { textContent: [fill(ui.pointsN, { n: num(c[id][t].points) }), s != null && dur(s, ui), u != null && usd(u)].filter(Boolean).join(ui.lang === 'en' ? ', ' : '，') })); };
-        out.append(el('div', { className: 'duel-row' }, side(A.value), el('div', {}, el('a', { href: db.links[t], textContent: t }), el('small', { textContent: db.banks[bankSel.value].tiers[t].name })), side(B.value)));
+        const side = (id) => { const at = c[id][t].attempts; const s = mean(at, 'seconds'); const u = mean(at, 'costUsd'); return el('div', {}, ...at.map((x) => (x.rounds ? lamps(x.rounds, db.banks[bankSel.value].tiers[t].points, ui) : el('b', { className: `tally ${x.passed === x.sat ? 'all' : x.passed ? '' : 'zero'}`, title: fill(ui.tallyLabel, { n: x.sat, pass: x.passed }), textContent: `${x.passed}/${x.sat}` }))), el('small', { textContent: [fill(ui.pointsN, { n: num(c[id][t].points) }), s != null && dur(s, ui), u != null && usd(u)].filter(Boolean).join(ui.lang === 'en' ? ', ' : '，') })); };
+        out.append(el('div', { className: 'duel-row' }, side(A.value), el('div', {}, db.links[t] ? el('a', { href: db.links[t], textContent: t }) : el('b', { textContent: db.banks[bankSel.value].names[t] }), el('small', { textContent: db.banks[bankSel.value].tiers[t].name })), side(B.value)));
       }
       out.append(el('p', { textContent: `${a === b ? ui.tie : ''}${ui.duelAvg}` }));
     };
@@ -73,11 +75,11 @@
   function compare(root) {
     const box = $('[data-compare]', root); if (!box) return;
     const db = JSON.parse($('script', box).textContent); const ui = db.ui; const sel = { a: $('#cmp-a', box), b: $('#cmp-b', box) }; const views = $('[data-views]', box); const p = params(); let ch; let view;
-    const item = (id) => db.items.find((i) => i.id === id); const opts = (c) => [...c.shots.map((s) => [s.id, s.name]), c.kind === 'game' ? ['play', ui.play] : ['film', ui.playFilm]];
+    const item = (id) => db.items.find((i) => i.id === id); const opts = (c) => [...c.shots.map((s) => [s.id, s.name]), c.view === 'page' ? ['play', ui.play] : ['film', ui.playFilm]];
     const draw = () => {
       for (const k of ['a', 'b']) {
         const it = item(sel[k].value); const slot = $(`[data-slot=${k}]`, box); const cap = $(`[data-cap=${k}]`, box); if (!it) continue; const first = it.shots[ch.shots[0].id] ?? Object.values(it.shots)[0];
-        if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: ui.playNow })); b.dataset.game = it.game; b.dataset.title = it.title; slot.replaceChildren(b); }
+        if (view === 'play') { const b = el('button', { type: 'button', className: 'play' }, el('img', { src: first, alt: '' }), el('span', { textContent: ui.playNow })); b.dataset.game = it.page; b.dataset.title = it.title; slot.replaceChildren(b); }
         else if (view === 'film') { const v = el('video', { src: it.film, poster: first, muted: true, loop: true, playsInline: true, controls: true }); slot.replaceChildren(v); }
         else slot.replaceChildren(it.shots[view] ? el('img', { src: it.shots[view], alt: `${it.title}${ui.lang === 'en' ? ', ' : '，'}${ch.shots.find((s) => s.id === view).name}` }) : el('p', { textContent: ui.noShot }));
         cap.replaceChildren(el('a', { href: it.url, textContent: it.title }), ` ${it.by}${ui.lang === 'en' ? ', ' : '，'}${it.version}${ui.lang === 'en' ? ', ' : '，'}${it.stage}`);
@@ -90,7 +92,7 @@
       ch = db.challenges.find((c) => c.id === id); const list = db.items.filter((i) => i.challenge === id); $$('[data-ch]', box).forEach((x) => x.setAttribute('aria-pressed', x.dataset.ch === id));
       for (const k of ['a', 'b']) sel[k].replaceChildren(...list.map((i) => el('option', { value: i.id, textContent: `${i.title}${ui.lang === 'en' ? ' (' : '（'}${i.by}${list.some((o) => o.revision !== list[0].revision) ? fill(ui.optionRev, { n: i.revision }) : ''}${ui.lang === 'en' ? ')' : '）'}` })));
       sel.a.value = a && list.some((i) => i.id === a) ? a : list[0].id; sel.b.value = b && list.some((i) => i.id === b) ? b : (list.find((i) => i.id !== sel.a.value && i.revision === item(sel.a.value).revision) ?? list.find((i) => i.id !== sel.a.value) ?? list[0]).id;
-      const o = opts(ch); view = o.some(([x]) => x === v) ? v : ch.kind === 'game' ? o[1][0] : o[0][0];
+      const o = opts(ch); view = o.some(([x]) => x === v) ? v : ch.view === 'page' ? o[1][0] : o[0][0];
       views.replaceChildren(...o.map(([x, t]) => { const btn = el('button', { type: 'button', textContent: t }); btn.dataset.v = x; btn.onclick = () => { view = x; draw(); }; return btn; })); draw();
     };
     sel.a.onchange = draw; sel.b.onchange = draw; $$('[data-ch]', box).forEach((b) => { b.onclick = () => open(b.dataset.ch); });
