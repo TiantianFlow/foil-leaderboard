@@ -12,7 +12,7 @@
   "seconds": 24467.3,
   "cost": {
     "basis": "subscription",
-    "equivalentUsd": 76.1809
+    "equivalentUsd": 82.1365
   },
   "results": [
     {"task": "Q01", "revision": 1, "rounds": ["pass"], "seconds": 1572.8, "costUsd": 4.9715},

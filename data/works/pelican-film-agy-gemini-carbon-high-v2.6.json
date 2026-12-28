@@ -1,0 +1,17 @@
+{
+  "id": "pelican-film-agy-gemini-carbon-high-v2.6",
+  "task": "V-02",
+  "release": "v2.6",
+  "revision": 2,
+  "network": "open",
+  "contestant": "agy-gemini-carbon-high",
+  "date": "2026-12-28",
+  "stage": "official",
+  "shots": [
+    "frame45",
+    "poster"
+  ],
+  "film": "film.mp4",
+  "title": "鹈鹕短片",
+  "titleEn": "Pelican film"
+}
