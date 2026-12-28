@@ -1,0 +1,3340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <script src="../../../game-i18n.js"></script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>黄金矿工 · 深岩寻金</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #120e17;
+    font-family: "Noto Sans CJK SC", sans-serif;
+    touch-action: none;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: pointer;
+    touch-action: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<script>
+(() => {
+  'use strict';
+
+  const STAGE_W = 540;
+  const STAGE_H = 720;
+  const SURFACE_Y = 192;
+  const ORIGIN_X = 270;
+  const ORIGIN_Y = 194;
+  const MIN_ROPE_LEN = 36;
+  const MAX_ROPE_LEN = 560;
+  const MAX_SWING_ANGLE = 1.24; // ~71 deg
+  const SWING_OMEGA = 2.05;
+  const EXTEND_SPEED = 435;
+  const EMPTY_RETRACT_SPEED = 485;
+  const ROUND_DURATION = 60;
+  const TARGET_SCORE = 1500;
+  const FONT_FAMILY = '"Noto Sans CJK SC", sans-serif';
+
+  // Parse URL query parameter for deterministic static screenshots
+  const urlParams = new URLSearchParams(window.location.search);
+  const shotMode = urlParams.get('shot');
+  const isStaticShot = (
+    shotMode === 'title' ||
+    shotMode === 'grab' ||
+    shotMode === 'win' ||
+    shotMode === 'fail'
+  );
+
+  // Seeded PRNG (Mulberry32) - never use Math.random() so visuals are 100% reproducible
+  function createRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // Layout transform state
+  let viewW = STAGE_W;
+  let viewH = STAGE_H;
+  let dpr = 1;
+  let stageScale = 1;
+  let stageLeft = 0;
+  let stageTop = 0;
+
+  // Item archetype definitions
+  const ITEM_TYPES = {
+    big_gold: {
+      kind: 'gold',
+      label: '大金块',
+      value: 500,
+      weight: 4.2,
+      pullSpeed: 82,
+      radius: 41,
+      hitRadius: 38,
+      verts: 10
+    },
+    med_gold: {
+      kind: 'gold',
+      label: '中金块',
+      value: 250,
+      weight: 2.0,
+      pullSpeed: 162,
+      radius: 26,
+      hitRadius: 24,
+      verts: 9
+    },
+    small_gold: {
+      kind: 'gold',
+      label: '小金块',
+      value: 110,
+      weight: 1.1,
+      pullSpeed: 268,
+      radius: 16,
+      hitRadius: 15,
+      verts: 8
+    },
+    diamond: {
+      kind: 'diamond',
+      label: '蓝钻石',
+      value: 650,
+      weight: 0.7,
+      pullSpeed: 358,
+      radius: 15,
+      hitRadius: 15,
+      verts: 6
+    },
+    big_stone: {
+      kind: 'stone',
+      label: '大顽石',
+      value: 35,
+      weight: 5.2,
+      pullSpeed: 66,
+      radius: 33,
+      hitRadius: 30,
+      verts: 8
+    },
+    small_stone: {
+      kind: 'stone',
+      label: '碎岩石',
+      value: 20,
+      weight: 3.1,
+      pullSpeed: 112,
+      radius: 21,
+      hitRadius: 19,
+      verts: 7
+    }
+  };
+
+  // Pre-build procedural 2.5D polygon mesh for an item
+  function createItemInstance(typeKey, x, y, seed, angleOffset = 0) {
+    const def = ITEM_TYPES[typeKey];
+    const rng = createRng(seed);
+    const outer = [];
+    const inner = [];
+    const count = def.verts;
+
+    if (def.kind === 'diamond') {
+      // Brilliant cut diamond proportions
+      const r = def.radius;
+      outer.push(
+        { x: -r * 0.56, y: -r * 0.72 },
+        { x:  r * 0.56, y: -r * 0.72 },
+        { x:  r * 0.98, y: -r * 0.18 },
+        { x:  0,        y:  r * 0.96 },
+        { x: -r * 0.98, y: -r * 0.18 }
+      );
+      inner.push(
+        { x: -r * 0.36, y: -r * 0.44 },
+        { x:  r * 0.36, y: -r * 0.44 },
+        { x:  r * 0.52, y: -r * 0.16 },
+        { x:  0,        y:  r * 0.32 },
+        { x: -r * 0.52, y: -r * 0.16 }
+      );
+    } else {
+      const squashY = def.kind === 'gold' ? 0.84 : 0.80;
+      const rot = angleOffset || (rng() - 0.5) * 0.7;
+      for (let i = 0; i < count; i++) {
+        const baseA = (i / count) * Math.PI * 2 + (rng() - 0.5) * (0.38 / count) * Math.PI * 2;
+        const jitter = def.kind === 'stone'
+          ? 0.78 + rng() * 0.34
+          : 0.84 + rng() * 0.28;
+        const rad = def.radius * jitter;
+        const lx = Math.cos(baseA) * rad;
+        const ly = Math.sin(baseA) * rad * squashY;
+        const rx = lx * Math.cos(rot) - ly * Math.sin(rot);
+        const ry = lx * Math.sin(rot) + ly * Math.cos(rot);
+        outer.push({ x: rx, y: ry });
+        // Raised plateau shifted subtly toward upper-left light
+        const inScale = def.kind === 'stone' ? 0.52 : 0.57;
+        inner.push({
+          x: rx * inScale - def.radius * 0.08,
+          y: ry * inScale - def.radius * 0.09
+        });
+      }
+    }
+
+    // Sparkle & crack anchor points
+    const glints = [];
+    const glintCount = typeKey === 'big_gold' ? 3 : (def.kind === 'gold' ? 2 : (def.kind === 'diamond' ? 2 : 0));
+    for (let i = 0; i < glintCount; i++) {
+      const idx = Math.floor((i / Math.max(1, glintCount)) * outer.length) % outer.length;
+      const p = inner[idx];
+      glints.push({
+        x: p.x * 0.85 - 2,
+        y: p.y * 0.85 - 2,
+        phase: rng() * Math.PI * 2,
+        size: typeKey === 'big_gold' ? (5.5 + (i === 0 ? 3.5 : 0)) : (def.kind === 'diamond' ? 6.5 : 4.5)
+      });
+    }
+
+    const cracks = [];
+    if (def.kind === 'stone') {
+      const cCount = typeKey === 'big_stone' ? 3 : 2;
+      for (let i = 0; i < cCount; i++) {
+        const vi = Math.floor(rng() * outer.length);
+        const vo = outer[vi];
+        const vm = {
+          x: vo.x * 0.45 + (rng() - 0.5) * 8,
+          y: vo.y * 0.45 + (rng() - 0.5) * 8
+        };
+        const ve = {
+          x: (rng() - 0.5) * def.radius * 0.35,
+          y: (rng() - 0.5) * def.radius * 0.35
+        };
+        cracks.push([vo, vm, ve]);
+      }
+    }
+
+    return {
+      id: seed,
+      type: typeKey,
+      kind: def.kind,
+      label: def.label,
+      value: def.value,
+      weight: def.weight,
+      pullSpeed: def.pullSpeed,
+      radius: def.radius,
+      hitRadius: def.hitRadius,
+      x,
+      y,
+      outer,
+      inner,
+      glints,
+      cracks,
+      collected: false
+    };
+  }
+
+  // Handcrafted balanced primary layout (Round 1 & Grab reference)
+  function buildLevelItems(roundIndex) {
+    if (roundIndex === 0) {
+      const specs = [
+        // Hero Giant Golds (3 x 500 = 1500)
+        ['big_gold',    340, 470, 101,  0.14],
+        ['big_gold',    114, 592, 102, -0.18],
+        ['big_gold',    434, 608, 103,  0.22],
+        // Medium Golds (3 x 250 = 750)
+        ['med_gold',    166, 392, 201, -0.12],
+        ['med_gold',    438, 376, 202,  0.20],
+        ['med_gold',    270, 566, 203,  0.05],
+        // Small Golds (4 x 110 = 440)
+        ['small_gold',  102, 286, 301,  0.10],
+        ['small_gold',  222, 294, 302, -0.25],
+        ['small_gold',  378, 282, 303,  0.30],
+        ['small_gold',  470, 482, 304, -0.15],
+        // Brilliant Blue Diamonds (2 x 650 = 1300)
+        ['diamond',     204, 654, 401,  0],
+        ['diamond',     362, 660, 402,  0],
+        // Basalt Stones & Boulders (4 stones = 110)
+        ['big_stone',   248, 422, 501,  0.08],
+        ['big_stone',   172, 504, 502, -0.22],
+        ['small_stone', 404, 334, 503,  0.18],
+        ['small_stone', 410, 536, 504, -0.12]
+      ];
+      return specs.map(([t, x, y, s, rot]) => createItemInstance(t, x, y, s, rot));
+    }
+
+    // Subsequent replays: deterministic collision-free procedural variation
+    const rng = createRng(0x9E3779B9 ^ (roundIndex * 7919));
+    const pool = [
+      { type: 'big_gold',    minY: 450, maxY: 645 },
+      { type: 'big_gold',    minY: 470, maxY: 650 },
+      { type: 'big_gold',    minY: 440, maxY: 640 },
+      { type: 'diamond',     minY: 540, maxY: 675 },
+      { type: 'diamond',     minY: 540, maxY: 675 },
+      { type: 'med_gold',    minY: 350, maxY: 560 },
+      { type: 'med_gold',    minY: 350, maxY: 560 },
+      { type: 'med_gold',    minY: 360, maxY: 580 },
+      { type: 'big_stone',   minY: 350, maxY: 540 },
+      { type: 'big_stone',   minY: 360, maxY: 550 },
+      { type: 'small_gold',  minY: 268, maxY: 460 },
+      { type: 'small_gold',  minY: 268, maxY: 460 },
+      { type: 'small_gold',  minY: 268, maxY: 480 },
+      { type: 'small_gold',  minY: 280, maxY: 500 },
+      { type: 'small_stone', minY: 285, maxY: 490 },
+      { type: 'small_stone', minY: 300, maxY: 520 }
+    ];
+    const items = [];
+    pool.forEach((entry, idx) => {
+      const def = ITEM_TYPES[entry.type];
+      const marginX = def.radius + 26;
+      let placed = null;
+      for (let attempt = 0; attempt < 90; attempt++) {
+        const cx = marginX + rng() * (STAGE_W - marginX * 2);
+        const cy = entry.minY + rng() * (entry.maxY - entry.minY);
+        // Keep mouth corridor clear directly beneath winch
+        if (Math.hypot(cx - ORIGIN_X, cy - ORIGIN_Y) < 95 + def.radius) continue;
+        let ok = true;
+        for (let j = 0; j < items.length; j++) {
+          const other = items[j];
+          if (Math.hypot(cx - other.x, cy - other.y) < def.radius + other.radius + 20) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) {
+          placed = createItemInstance(entry.type, cx, cy, roundIndex * 1000 + idx + 1);
+          break;
+        }
+      }
+      if (placed) items.push(placed);
+    });
+    return items;
+  }
+
+  // Offscreen high-res terrain cache (1080x1440 = 2x logical resolution)
+  let terrainCanvas = null;
+  function buildTerrainCache() {
+    const scale = 2;
+    const off = document.createElement('canvas');
+    off.width = STAGE_W * scale;
+    off.height = STAGE_H * scale;
+    const g = off.getContext('2d');
+    g.scale(scale, scale);
+
+    const rng = createRng(0x20261227);
+
+    // 1. Twilight Canyon Sky (y = 0..196)
+    const skyGrad = g.createLinearGradient(0, 0, 0, SURFACE_Y + 6);
+    skyGrad.addColorStop(0.00, '#141b2d');
+    skyGrad.addColorStop(0.30, '#26233b');
+    skyGrad.addColorStop(0.60, '#5a3644');
+    skyGrad.addColorStop(0.84, '#b8623d');
+    skyGrad.addColorStop(1.00, '#efb163');
+    g.fillStyle = skyGrad;
+    g.fillRect(0, 0, STAGE_W, SURFACE_Y + 10);
+
+    // Warm sunset radial glow behind the winch on the horizon
+    const sunGlow = g.createRadialGradient(270, 186, 12, 270, 186, 230);
+    sunGlow.addColorStop(0, 'rgba(255, 214, 128, 0.55)');
+    sunGlow.addColorStop(0.45, 'rgba(242, 146, 74, 0.22)');
+    sunGlow.addColorStop(1, 'rgba(242, 146, 74, 0)');
+    g.fillStyle = sunGlow;
+    g.fillRect(0, 0, STAGE_W, SURFACE_Y + 10);
+
+    // Twilight stars in upper sky
+    for (let i = 0; i < 34; i++) {
+      const sx = rng() * STAGE_W;
+      const sy = 8 + rng() * 98;
+      const sr = 0.6 + rng() * 1.3;
+      const alpha = 0.25 + rng() * 0.55;
+      g.fillStyle = `rgba(255, 244, 214, ${alpha.toFixed(3)})`;
+      if (i % 6 === 0) {
+        // 4-point star
+        g.beginPath();
+        g.moveTo(sx, sy - sr * 2.4);
+        g.lineTo(sx + sr * 0.6, sy - sr * 0.6);
+        g.lineTo(sx + sr * 2.4, sy);
+        g.lineTo(sx + sr * 0.6, sy + sr * 0.6);
+        g.lineTo(sx, sy + sr * 2.4);
+        g.lineTo(sx - sr * 0.6, sy + sr * 0.6);
+        g.lineTo(sx - sr * 2.4, sy);
+        g.lineTo(sx - sr * 0.6, sy - sr * 0.6);
+        g.closePath();
+        g.fill();
+      } else {
+        g.beginPath();
+        g.arc(sx, sy, sr, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
+    // Distant Canyon Mesas (3 atmospheric layers)
+    // Far ridge
+    g.fillStyle = '#472c3c';
+    g.beginPath();
+    g.moveTo(0, 195);
+    g.lineTo(0, 142);
+    g.lineTo(44, 138);
+    g.lineTo(68, 118);
+    g.lineTo(124, 118);
+    g.lineTo(148, 146);
+    g.lineTo(205, 152);
+    g.lineTo(342, 154);
+    g.lineTo(392, 126);
+    g.lineTo(452, 125);
+    g.lineTo(476, 144);
+    g.lineTo(540, 136);
+    g.lineTo(540, 195);
+    g.closePath();
+    g.fill();
+
+    // Mid ridge
+    g.fillStyle = '#38212e';
+    g.beginPath();
+    g.moveTo(0, 195);
+    g.lineTo(0, 156);
+    g.lineTo(76, 152);
+    g.lineTo(98, 166);
+    g.lineTo(175, 170);
+    g.lineTo(368, 169);
+    g.lineTo(432, 154);
+    g.lineTo(466, 150);
+    g.lineTo(504, 162);
+    g.lineTo(540, 155);
+    g.lineTo(540, 195);
+    g.closePath();
+    g.fill();
+
+    // Decorative wooden mine trestle & rail posts on left and right flanks
+    g.strokeStyle = '#2a1822';
+    g.lineWidth = 3;
+    // Left mine cart rail & sign silhouette
+    g.beginPath();
+    g.moveTo(16, 186); g.lineTo(28, 146);
+    g.moveTo(58, 186); g.lineTo(48, 146);
+    g.moveTo(18, 148); g.lineTo(56, 148);
+    g.moveTo(23, 166); g.lineTo(52, 166);
+    g.stroke();
+
+    // Right distant timber derrick silhouette
+    g.beginPath();
+    g.moveTo(478, 186); g.lineTo(490, 138);
+    g.moveTo(516, 186); g.lineTo(504, 138);
+    g.moveTo(484, 140); g.lineTo(510, 140);
+    g.moveTo(482, 162); g.lineTo(512, 162);
+    g.stroke();
+
+    // Timber headframe behind the central shaft (y = 122..192)
+    // Left & right main timber posts supporting overhead crossbeam & lantern arm
+    const drawTimber = (x1, y1, x2, y2, w, c1, c2) => {
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const nx = -Math.sin(ang) * (w * 0.5);
+      const ny =  Math.cos(ang) * (w * 0.5);
+      g.fillStyle = c1;
+      g.beginPath();
+      g.moveTo(x1 + nx, y1 + ny);
+      g.lineTo(x2 + nx, y2 + ny);
+      g.lineTo(x2 - nx, y2 - ny);
+      g.lineTo(x1 - nx, y1 - ny);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = c2;
+      g.lineWidth = 1.2;
+      g.stroke();
+    };
+    // Angled brace legs (taller, grander headframe y = 110..192)
+    drawTimber(166, 190, 192, 116, 7.5, '#3c241b', '#22120d');
+    drawTimber(374, 190, 348, 116, 7.5, '#3c241b', '#22120d');
+    // Vertical main posts
+    drawTimber(194, 192, 194, 110, 9.5, '#4e2e20', '#26140e');
+    drawTimber(346, 192, 346, 110, 9.5, '#4e2e20', '#26140e');
+    // Top crossbeam
+    drawTimber(180, 113, 360, 113, 10.5, '#5e3927', '#26140e');
+    // Corner diagonal braces
+    drawTimber(195, 136, 218, 114, 5.5, '#46291d', '#24130d');
+    drawTimber(345, 136, 322, 114, 5.5, '#46291d', '#24130d');
+
+    // Iron bracket plates & bolts on headframe
+    g.fillStyle = '#3b404c';
+    g.fillRect(189, 109, 11, 9);
+    g.fillRect(340, 109, 11, 9);
+    g.fillStyle = '#9aa5b8';
+    [[194, 113], [346, 113], [194, 182], [346, 182]].forEach(([bx, by]) => {
+      g.beginPath();
+      g.arc(bx, by, 2.2, 0, Math.PI * 2);
+      g.fill();
+    });
+
+    // 2. Four Geological Strata Layers (y = 190..720)
+    const waveY = (baseY, amp1, freq1, phase1, amp2, freq2, x) =>
+      baseY + Math.sin(x * freq1 + phase1) * amp1 + Math.cos(x * freq2) * amp2;
+
+    const fillStratum = (topFn, botY, gradTop, gradBot) => {
+      const grd = g.createLinearGradient(0, topFn(270), 0, botY);
+      grd.addColorStop(0, gradTop);
+      grd.addColorStop(1, gradBot);
+      g.fillStyle = grd;
+      g.beginPath();
+      g.moveTo(0, topFn(0));
+      for (let x = 10; x <= STAGE_W; x += 10) {
+        g.lineTo(x, topFn(x));
+      }
+      g.lineTo(STAGE_W, botY);
+      g.lineTo(0, botY);
+      g.closePath();
+      g.fill();
+    };
+
+    const layer1Top = (x) => waveY(SURFACE_Y, 3, 0.025, 0.5, 1.5, 0.06, x);
+    const layer2Top = (x) => waveY(306, 9, 0.016, 1.1, 4, 0.042, x);
+    const layer3Top = (x) => waveY(438, 11, 0.014, 2.4, 5, 0.036, x);
+    const layer4Top = (x) => waveY(576, 10, 0.015, 0.8, 4, 0.045, x);
+
+    // Layer 1: Warm Topsoil & Red Terracotta Clay
+    fillStratum(layer1Top, 330, '#683b24', '#502c1b');
+    // Layer 2: Burnt Amber Sandstone
+    fillStratum(layer2Top, 462, '#46271b', '#361e18');
+    // Layer 3: Deep Cool Slate & Mineral Vein
+    fillStratum(layer3Top, 600, '#2c1e28', '#201724');
+    // Layer 4: Abyssal Basalt & Geothermal Bedrock
+    fillStratum(layer4Top, STAGE_H, '#191320', '#100c16');
+
+    // Subtle stratum boundary highlights & shadow seams
+    [layer2Top, layer3Top, layer4Top].forEach((fn, idx) => {
+      g.strokeStyle = idx === 0 ? 'rgba(130, 78, 48, 0.35)' :
+                      idx === 1 ? 'rgba(110, 88, 122, 0.26)' :
+                                  'rgba(88, 62, 104, 0.28)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(0, fn(0));
+      for (let x = 10; x <= STAGE_W; x += 10) g.lineTo(x, fn(x));
+      g.stroke();
+    });
+
+    // Sedimentary grain lines, tiny pebbles & quartz veins
+    for (let i = 0; i < 240; i++) {
+      const px = rng() * STAGE_W;
+      const py = SURFACE_Y + 14 + rng() * (STAGE_H - SURFACE_Y - 20);
+      const pr = 1.0 + rng() * 2.8;
+      if (py < 310) {
+        g.fillStyle = rng() > 0.5 ? 'rgba(142, 88, 56, 0.24)' : 'rgba(42, 20, 12, 0.28)';
+      } else if (py < 440) {
+        g.fillStyle = rng() > 0.5 ? 'rgba(118, 70, 44, 0.20)' : 'rgba(30, 14, 10, 0.28)';
+      } else if (py < 580) {
+        g.fillStyle = rng() > 0.5 ? 'rgba(96, 86, 124, 0.18)' : 'rgba(16, 11, 22, 0.32)';
+      } else {
+        g.fillStyle = rng() > 0.65 ? 'rgba(180, 92, 54, 0.14)' : 'rgba(68, 56, 88, 0.20)';
+      }
+      g.beginPath();
+      g.ellipse(px, py, pr * 1.35, pr * 0.8, rng() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Subtle crystalline mineral veins in deep layers
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 14; i++) {
+      let vx = 24 + rng() * (STAGE_W - 48);
+      let vy = 445 + rng() * 245;
+      g.strokeStyle = vy > 590
+        ? 'rgba(196, 98, 56, 0.16)'
+        : 'rgba(124, 138, 184, 0.14)';
+      g.beginPath();
+      g.moveTo(vx, vy);
+      for (let s = 0; s < 4; s++) {
+        vx += (rng() - 0.5) * 38;
+        vy += (rng() - 0.3) * 24;
+        g.lineTo(vx, vy);
+      }
+      g.stroke();
+    }
+
+    // Dangling tree roots beneath the outer topsoil
+    g.strokeStyle = '#3b2013';
+    g.lineCap = 'round';
+    const rootClusters = [32, 74, 118, 424, 472, 510];
+    rootClusters.forEach((rx) => {
+      let cx = rx;
+      let cy = SURFACE_Y + 4;
+      g.lineWidth = 2.4;
+      g.beginPath();
+      g.moveTo(cx, cy);
+      for (let step = 0; step < 4; step++) {
+        cx += (rng() - 0.5) * 16;
+        cy += 9 + rng() * 9;
+        g.lineTo(cx, cy);
+      }
+      g.stroke();
+    });
+
+    // Recessed central mine shaft throat & timber shaft lining (x = 222..318, y = 190..236)
+    const throatGrad = g.createLinearGradient(0, 188, 0, 245);
+    throatGrad.addColorStop(0, '#180e0b');
+    throatGrad.addColorStop(0.7, 'rgba(24, 14, 11, 0.55)');
+    throatGrad.addColorStop(1, 'rgba(24, 14, 11, 0)');
+    g.fillStyle = throatGrad;
+    g.beginPath();
+    g.moveTo(222, 190);
+    g.lineTo(318, 190);
+    g.lineTo(334, 244);
+    g.lineTo(206, 244);
+    g.closePath();
+    g.fill();
+
+    // Warm conical lantern & daylight glow projecting down from the mine mouth
+    const shaftBeam = g.createRadialGradient(270, 194, 18, 270, 340, 270);
+    shaftBeam.addColorStop(0, 'rgba(255, 206, 124, 0.22)');
+    shaftBeam.addColorStop(0.45, 'rgba(245, 174, 92, 0.08)');
+    shaftBeam.addColorStop(1, 'rgba(245, 174, 92, 0)');
+    g.fillStyle = shaftBeam;
+    g.fillRect(0, SURFACE_Y, STAGE_W, 440);
+
+    // Surface Grass, Sandstone Pebbles & Organic Desert Scrub Rim
+    const drawSurfaceBank = (xStart, xEnd) => {
+      g.fillStyle = '#4a2a19';
+      g.beginPath();
+      g.moveTo(xStart, SURFACE_Y - 5);
+      for (let x = xStart; x <= xEnd; x += 10) {
+        g.lineTo(x, SURFACE_Y - 4.5 + Math.sin(x * 0.08) * 2.2);
+      }
+      g.lineTo(xEnd, SURFACE_Y + 9);
+      g.lineTo(xStart, SURFACE_Y + 9);
+      g.closePath();
+      g.fill();
+
+      // Varied organic grass clusters & small canyon stones (not uniform triangles)
+      const clusters = [];
+      for (let x = xStart + 8; x < xEnd - 8; x += 14 + Math.floor((Math.sin(x) + 1) * 5)) {
+        clusters.push(x);
+      }
+      clusters.forEach((cx, idx) => {
+        // Small surface pebble on some clusters
+        if (idx % 2 === 0) {
+          g.fillStyle = '#5c4338';
+          g.beginPath();
+          g.ellipse(cx + 4, SURFACE_Y - 4, 4.5, 2.6, -0.15, 0, Math.PI * 2);
+          g.fill();
+        }
+        // 3 organic curved grass blades fanning out
+        g.strokeStyle = idx % 3 === 0 ? '#7d7a3b' : '#5f6632';
+        g.lineWidth = 1.8;
+        g.lineCap = 'round';
+        [-1, 0, 1].forEach((dir) => {
+          const bh = 4.5 + ((idx + dir + 2) % 3) * 2.4;
+          g.beginPath();
+          g.moveTo(cx + dir * 1.5, SURFACE_Y - 3.5);
+          g.quadraticCurveTo(cx + dir * 3.2, SURFACE_Y - 3.5 - bh * 0.6, cx + dir * 5.2, SURFACE_Y - 3.5 - bh);
+          g.stroke();
+        });
+      });
+    };
+    drawSurfaceBank(0, 146);
+    drawSurfaceBank(394, STAGE_W);
+
+    // Heavy oak platform decking (x = 142..228 and 312..398, bridging around shaft 228..312)
+    const drawDeckBeam = (x, y, w, h) => {
+      const grd = g.createLinearGradient(0, y, 0, y + h);
+      grd.addColorStop(0, '#7c4c2f');
+      grd.addColorStop(0.45, '#5b3520');
+      grd.addColorStop(1, '#361d11');
+      g.fillStyle = grd;
+      g.beginPath();
+      g.roundRect(x, y, w, h, 3);
+      g.fill();
+      g.strokeStyle = '#24120a';
+      g.lineWidth = 1.4;
+      g.stroke();
+    };
+    drawDeckBeam(142, 187, 90, 11);
+    drawDeckBeam(308, 187, 90, 11);
+    // Shaft collar beams descending slightly
+    drawDeckBeam(218, 186, 13, 30);
+    drawDeckBeam(309, 186, 13, 30);
+    // Miner's boot brace cleat on left deck!
+    drawDeckBeam(240, 182, 9, 6);
+
+    // Underground edge vignette so items gleam inside the cavern
+    const leftVig = g.createLinearGradient(0, 0, 34, 0);
+    leftVig.addColorStop(0, 'rgba(8, 5, 12, 0.55)');
+    leftVig.addColorStop(1, 'rgba(8, 5, 12, 0)');
+    g.fillStyle = leftVig;
+    g.fillRect(0, SURFACE_Y, 34, STAGE_H - SURFACE_Y);
+
+    const rightVig = g.createLinearGradient(STAGE_W - 34, 0, STAGE_W, 0);
+    rightVig.addColorStop(0, 'rgba(8, 5, 12, 0)');
+    rightVig.addColorStop(1, 'rgba(8, 5, 12, 0.55)');
+    g.fillStyle = rightVig;
+    g.fillRect(STAGE_W - 34, SURFACE_Y, 34, STAGE_H - SURFACE_Y);
+
+    const botVig = g.createLinearGradient(0, STAGE_H - 42, 0, STAGE_H);
+    botVig.addColorStop(0, 'rgba(8, 5, 12, 0)');
+    botVig.addColorStop(1, 'rgba(8, 5, 12, 0.62)');
+    g.fillStyle = botVig;
+    g.fillRect(0, STAGE_H - 42, STAGE_W, 42);
+
+    terrainCanvas = off;
+  }
+
+  // Game state object
+  const game = {
+    state: 'title', // 'title' | 'playing' | 'win' | 'fail'
+    roundIndex: 0,
+    simTime: 0,
+    score: 0,
+    targetScore: TARGET_SCORE,
+    timeLeft: ROUND_DURATION,
+    hudPulse: 0,
+    stateEnterTime: 0,
+    items: [],
+    particles: [],
+    popups: [],
+    hook: {
+      phase: 'swing', // 'swing' | 'extend' | 'retract'
+      swingPhase: 0.35,
+      angle: Math.sin(0.35) * MAX_SWING_ANGLE,
+      len: MIN_ROPE_LEN,
+      grabbed: null,
+      gearAngle: 0
+    }
+  };
+
+  function resetRound(roundIdx) {
+    game.roundIndex = roundIdx;
+    game.score = 0;
+    game.targetScore = TARGET_SCORE;
+    game.timeLeft = ROUND_DURATION;
+    game.hudPulse = 0;
+    game.items = buildLevelItems(roundIdx);
+    game.particles = [];
+    game.popups = [];
+    game.hook.phase = 'swing';
+    game.hook.swingPhase = 0.35;
+    game.hook.angle = Math.sin(0.35) * MAX_SWING_ANGLE;
+    game.hook.len = MIN_ROPE_LEN;
+    game.hook.grabbed = null;
+    game.hook.gearAngle = 0;
+  }
+
+  // Configure deterministic static screenshot states
+  function setupStaticShot(mode) {
+    resetRound(0);
+    if (mode === 'title') {
+      game.state = 'title';
+      game.simTime = 4.2;
+      game.hook.phase = 'swing';
+      game.hook.angle = -0.18;
+      game.hook.len = 64;
+    } else if (mode === 'grab') {
+      game.state = 'playing';
+      game.simTime = 18.4;
+      game.score = 610;
+      game.timeLeft = 38.0;
+
+      // Mark 2 earlier items collected so score = 610 (250 + 250 + 110) matches board state!
+      const c1 = game.items.find((it) => it.id === 202); // med_gold 250
+      const c2 = game.items.find((it) => it.id === 201); // med_gold 250
+      const c3 = game.items.find((it) => it.id === 303); // small_gold 110
+      if (c1) c1.collected = true;
+      if (c2) c2.collected = true;
+      if (c3) c3.collected = true;
+
+      // Grab the prominent Giant Gold Nugget (id 101) and pull it midway up along a dynamic diagonal!
+      const heroGold = game.items.find((it) => it.id === 101);
+      heroGold.collected = true;
+      game.hook.phase = 'retract';
+      game.hook.angle = 0.255; // diagonal down-right tug-of-war line of action!
+      game.hook.len = 224;
+      game.hook.gearAngle = 2.35;
+      game.hook.grabbed = heroGold;
+
+      // Pre-populate deterministic haul particles (sparks at winch, falling dirt clods & golden sparkles around giant gold)
+      const grabDist = 13 + heroGold.radius * 0.74;
+      const gx = ORIGIN_X + Math.sin(game.hook.angle) * (game.hook.len + grabDist);
+      const gy = ORIGIN_Y + Math.cos(game.hook.angle) * (game.hook.len + grabDist);
+
+      // Winch gear friction sparks (bright, dynamic arcing trajectories)
+      const sparkOffsets = [
+        [-16, -14, -46, -38, '#fff199', 3.4],
+        [-24,  -4, -56, -14, '#ff9f43', 2.9],
+        [ 18, -16,  48, -40, '#ffeaa7', 3.2],
+        [ 26,  -5,  58, -16, '#ff7f50', 2.8],
+        [ -6, -22, -18, -50, '#fff7cc', 3.0],
+        [ 10, -21,  24, -46, '#ffb142', 2.7]
+      ];
+      sparkOffsets.forEach(([dx, dy, vx, vy, col, sz]) => {
+        game.particles.push({
+          kind: 'spark',
+          x: ORIGIN_X + dx,
+          y: 173 + dy,
+          vx,
+          vy,
+          life: 0.90,
+          maxLife: 1.0,
+          size: sz,
+          color: col
+        });
+      });
+
+      // Falling warm-lit rock chips, dust puffs & golden shimmer stars trailing beneath the ascending giant gold
+      const trailSpecs = [
+        [-28,  42, 4.5, '#c98859', 'clod'],
+        [ 20,  48, 5.0, '#b57245', 'clod'],
+        [ -6,  60, 3.8, '#d99b6c', 'clod'],
+        [ 34,  34, 3.5, '#bf7c4e', 'clod'],
+        [-36,  58, 3.2, '#a8653a', 'clod'],
+        [ 10,  74, 3.0, '#c78556', 'clod'],
+        [-18,  48, 9.5, 'rgba(214, 168, 122, 0.24)', 'puff'],
+        [ 16,  54, 11.0, 'rgba(214, 168, 122, 0.20)', 'puff'],
+        [  0,  66, 8.5, 'rgba(214, 168, 122, 0.18)', 'puff'],
+        [-42,  -6, 6.2, '#fff5b8', 'glint'],
+        [ 46,  -2, 6.8, '#ffd95e', 'glint'],
+        [-24,  34, 5.4, '#ffe885', 'glint'],
+        [ 30,  38, 5.6, '#fff6c4', 'glint'],
+        [  2,  52, 4.8, '#ffd147', 'glint'],
+        [-46,  20, 4.4, '#ffe373', 'glint']
+      ];
+      trailSpecs.forEach(([ox, oy, sz, col, kind]) => {
+        game.particles.push({
+          kind,
+          x: gx + ox,
+          y: gy + oy,
+          vx: ox * 0.2,
+          vy: 24,
+          life: 0.85,
+          maxLife: 1.0,
+          size: sz,
+          color: col
+        });
+      });
+    } else if (mode === 'win') {
+      game.state = 'win';
+      game.simTime = 12.0;
+      game.score = 1760;
+      game.targetScore = TARGET_SCORE;
+      game.timeLeft = 14.4;
+    } else if (mode === 'fail') {
+      game.state = 'fail';
+      game.simTime = 15.0;
+      game.score = 1120;
+      game.targetScore = TARGET_SCORE;
+      game.timeLeft = 0;
+    }
+  }
+
+  // Helper: draw brass gear with proper involute-style teeth
+  function drawGear(g, cx, cy, outerR, innerR, holeR, teeth, rot, bodyCol, rimCol, darkCol) {
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(rot);
+
+    const step = (Math.PI * 2) / teeth;
+    g.fillStyle = bodyCol;
+    g.strokeStyle = darkCol;
+    g.lineWidth = 1.4;
+    g.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.20;
+      const a2 = a0 + step * 0.32;
+      const a3 = a0 + step * 0.68;
+      const a4 = a0 + step * 0.80;
+      if (i === 0) g.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      else g.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      g.lineTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR);
+      g.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+      g.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
+      g.lineTo(Math.cos(a4) * innerR, Math.sin(a4) * innerR);
+    }
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Inner brass ring & spokes
+    g.fillStyle = rimCol;
+    g.beginPath();
+    g.arc(0, 0, innerR * 0.78, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    // Cutout spokes if large gear
+    if (innerR >= 12) {
+      g.fillStyle = darkCol;
+      for (let s = 0; s < 4; s++) {
+        const sa = s * (Math.PI * 0.5) + 0.3;
+        g.beginPath();
+        g.arc(Math.cos(sa) * innerR * 0.45, Math.sin(sa) * innerR * 0.45, innerR * 0.17, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
+    // Center axle
+    g.fillStyle = '#cfd6e0';
+    g.beginPath();
+    g.arc(0, 0, holeR, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = darkCol;
+    g.lineWidth = 1;
+    g.stroke();
+
+    g.restore();
+  }
+
+  // Draw four-point star sparkle
+  function drawSparkleStar(g, x, y, r, color, alpha = 1) {
+    if (alpha <= 0.01 || r <= 0.3) return;
+    g.save();
+    g.globalAlpha *= alpha;
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(x, y - r);
+    g.quadraticCurveTo(x, y, x + r, y);
+    g.quadraticCurveTo(x, y, x, y + r);
+    g.quadraticCurveTo(x, y, x - r, y);
+    g.quadraticCurveTo(x, y, x, y - r);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+
+  // Draw hanging oil lantern on right headframe post
+  function drawLantern(g, x, y, simTime) {
+    const sway = Math.sin(simTime * 1.9) * 0.07;
+    g.save();
+    g.translate(x, y);
+    g.rotate(sway);
+
+    // Iron hook & bracket
+    g.strokeStyle = '#241818';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-12, 0);
+    g.lineTo(0, 0);
+    g.lineTo(0, 7);
+    g.stroke();
+
+    // Warm outer halo
+    const flicker = 0.92 + Math.sin(simTime * 7.3) * 0.08;
+    const halo = g.createRadialGradient(0, 18, 2, 0, 18, 36 * flicker);
+    halo.addColorStop(0, 'rgba(255, 224, 130, 0.55)');
+    halo.addColorStop(0.5, 'rgba(255, 166, 64, 0.18)');
+    halo.addColorStop(1, 'rgba(255, 166, 64, 0)');
+    g.fillStyle = halo;
+    g.beginPath();
+    g.arc(0, 18, 36, 0, Math.PI * 2);
+    g.fill();
+
+    // Brass cap
+    g.fillStyle = '#b9802c';
+    g.strokeStyle = '#3a2210';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(-7, 11);
+    g.lineTo(7, 11);
+    g.lineTo(4, 7);
+    g.lineTo(-4, 7);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Glowing glass globe
+    const glassGrad = g.createRadialGradient(0, 18, 1, 0, 18, 9);
+    glassGrad.addColorStop(0, '#fff9d2');
+    glassGrad.addColorStop(0.6, '#ffbe45');
+    glassGrad.addColorStop(1, '#d97218');
+    g.fillStyle = glassGrad;
+    g.beginPath();
+    g.roundRect(-5.5, 11, 11, 13, 3);
+    g.fill();
+    g.stroke();
+
+    // Brass base
+    g.fillStyle = '#9e681e';
+    g.beginPath();
+    g.roundRect(-6.5, 24, 13, 3.5, 1.5);
+    g.fill();
+    g.stroke();
+
+    g.restore();
+  }
+
+  // Draw Winch Back Frame (behind miner & cable)
+  function drawWinchBack(g) {
+    // Rear iron A-frame leg
+    g.fillStyle = '#3a3f4b';
+    g.strokeStyle = '#1b1d24';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(250, 188);
+    g.lineTo(265, 158);
+    g.lineTo(275, 158);
+    g.lineTo(290, 188);
+    g.lineTo(282, 188);
+    g.lineTo(270, 166);
+    g.lineTo(258, 188);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Braided rope spool drum cylinder at (270, 173)
+    const drumGrad = g.createLinearGradient(256, 162, 256, 185);
+    drumGrad.addColorStop(0, '#8d5b34');
+    drumGrad.addColorStop(0.5, '#643d20');
+    drumGrad.addColorStop(1, '#3b2110');
+    g.fillStyle = drumGrad;
+    g.beginPath();
+    g.roundRect(256, 163, 28, 20, 3);
+    g.fill();
+    g.strokeStyle = '#241309';
+    g.stroke();
+
+    // Coiled steel-hemp rope grooves on the drum
+    g.strokeStyle = '#bfa37a';
+    g.lineWidth = 1.8;
+    for (let rx = 259; rx <= 281; rx += 3.6) {
+      g.beginPath();
+      g.moveTo(rx, 164.5);
+      g.lineTo(rx, 181.5);
+      g.stroke();
+    }
+  }
+
+  // Draw our original character "Ah Shuo" — copper-helmeted artisan prospector!
+  function drawMiner(g, hook, simTime) {
+    const grabbed = hook.grabbed;
+    const weight = grabbed ? grabbed.weight : 0;
+    const isHeavy = hook.phase === 'retract' && weight >= 3.0;
+    const isMed = hook.phase === 'retract' && weight > 1.3 && weight < 3.0;
+    const isLaunching = hook.phase === 'extend';
+
+    // Base standing anchor on left oak platform
+    const footX = 220;
+    const footY = 187;
+
+    let bodyLean = 0.04;
+    let bobY = Math.sin(simTime * 3.1) * 1.2;
+    if (isHeavy) {
+      bodyLean = -0.30 + Math.sin(simTime * 18) * 0.025; // dramatic tug-of-war lean back!
+      bobY = 2.5 + Math.abs(Math.sin(simTime * 12)) * 1.2;
+    } else if (isMed) {
+      bodyLean = -0.15;
+      bobY = Math.sin(simTime * 9) * 1.4;
+    } else if (isLaunching) {
+      bodyLean = 0.14;
+      bobY = -0.5;
+    } else if (hook.phase === 'swing') {
+      bodyLean = 0.05 + hook.angle * 0.04;
+    }
+
+    // Crank pin target on the drive pinion gear at (252, 173)
+    const crankPivotX = 252;
+    const crankPivotY = 173;
+    const crankR = 11.5;
+    const crankAngle = hook.gearAngle * 1.6 + 0.8;
+    const handTargetX = crankPivotX + Math.cos(crankAngle) * crankR;
+    const handTargetY = crankPivotY + Math.sin(crankAngle) * crankR;
+
+    g.save();
+
+    // Boots (planted on oak platform; front boot braced against cleat at x=240 when hauling!)
+    g.fillStyle = '#3a2318';
+    g.strokeStyle = '#1a0e09';
+    g.lineWidth = 1.5;
+    // Back boot (left)
+    g.beginPath();
+    g.roundRect(footX - 16, footY - 9, 15, 9, [4, 5, 2, 2]);
+    g.fill();
+    g.stroke();
+    // Front boot (right, braced forward against the oak stop block!)
+    const frontBootX = isHeavy ? 227 : 223;
+    g.beginPath();
+    g.roundRect(frontBootX, footY - 9, 16, 9, [3, 6, 2, 2]);
+    g.fill();
+    g.stroke();
+    // Brass boot toe-cap highlight
+    g.fillStyle = '#8b6337';
+    g.beginPath();
+    g.arc(frontBootX + 12, footY - 4.5, 3, -Math.PI * 0.5, Math.PI * 0.5);
+    g.fill();
+
+    // Legs (bent knees braced under tension)
+    const hipX = footX + Math.sin(bodyLean) * 18;
+    const hipY = footY - 22 + bobY;
+    g.strokeStyle = '#2c3d4f';
+    g.lineWidth = 8.5;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    // Back leg
+    g.beginPath();
+    g.moveTo(hipX - 5, hipY);
+    g.lineTo(footX - 10, footY - 14);
+    g.lineTo(footX - 9, footY - 7);
+    g.stroke();
+    // Front leg
+    g.strokeStyle = '#364b61';
+    g.beginPath();
+    g.moveTo(hipX + 4, hipY);
+    g.lineTo(frontBootX + 3, footY - 15);
+    g.lineTo(frontBootX + 6, footY - 7);
+    g.stroke();
+
+    // Upper Torso & Head pivoted at hips
+    g.save();
+    g.translate(hipX, hipY);
+    g.rotate(bodyLean);
+
+    // Fluttering Vermilion Neckerchief / Scarf tails streaming behind left shoulder!
+    const scarfWave = Math.sin(simTime * (isHeavy ? 14 : 4.2)) * 3.5;
+    g.fillStyle = '#d93829';
+    g.strokeStyle = '#5c130d';
+    g.lineWidth = 1.3;
+    g.beginPath();
+    g.moveTo(-6, -24);
+    g.quadraticCurveTo(-22, -28 + scarfWave * 0.5, -33, -21 + scarfWave);
+    g.lineTo(-29, -13 + scarfWave);
+    g.quadraticCurveTo(-18, -19, -5, -18);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Back arm (reaching toward crank handle)
+    // Convert world handTarget into local torso space
+    const dxW = handTargetX - hipX;
+    const dyW = handTargetY - hipY;
+    const cosL = Math.cos(-bodyLean);
+    const sinL = Math.sin(-bodyLean);
+    const localHandX = dxW * cosL - dyW * sinL;
+    const localHandY = dxW * sinL + dyW * cosL;
+
+    const drawArm = (shX, shY, hx, hy, sleeveCol, darkSleeve) => {
+      const mx = (shX + hx) * 0.5 - 3;
+      const my = (shY + hy) * 0.5 + 5;
+      g.strokeStyle = darkSleeve;
+      g.lineWidth = 8.5;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(shX, shY);
+      g.quadraticCurveTo(mx, my, hx, hy);
+      g.stroke();
+
+      g.strokeStyle = sleeveCol;
+      g.lineWidth = 6.2;
+      g.beginPath();
+      g.moveTo(shX, shY);
+      g.quadraticCurveTo(mx, my, hx, hy);
+      g.stroke();
+
+      // Leather work glove
+      g.fillStyle = '#8c5327';
+      g.strokeStyle = '#2e180a';
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.arc(hx, hy, 4.3, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    };
+
+    // Draw back arm behind torso
+    drawArm(7, -20, localHandX, localHandY - 1, '#2f5e66', '#173136');
+
+    // Stout Artisan Tunic Torso
+    const tunicGrad = g.createLinearGradient(-12, -26, 12, 2);
+    tunicGrad.addColorStop(0, '#3e7b85');
+    tunicGrad.addColorStop(1, '#264d54');
+    g.fillStyle = tunicGrad;
+    g.strokeStyle = '#162b30';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.roundRect(-12.5, -26, 25, 27, [9, 9, 6, 6]);
+    g.fill();
+    g.stroke();
+
+    // Leather Suspenders & Brass Buckles
+    g.strokeStyle = '#6e3f1d';
+    g.lineWidth = 3.4;
+    g.beginPath();
+    g.moveTo(-6.5, -25); g.lineTo(-5.5, -1);
+    g.moveTo( 6.5, -25); g.lineTo( 5.5, -1);
+    g.stroke();
+    // Belt
+    g.fillStyle = '#4a2912';
+    g.fillRect(-12, -4, 24, 4.5);
+    g.fillStyle = '#e5b248';
+    g.fillRect(-2, -4.5, 6, 5.5); // brass belt buckle
+    g.fillRect(-8, -15, 3.5, 3.5);
+    g.fillRect( 5, -15, 3.5, 3.5);
+
+    // Red Neckerchief collar ring
+    g.fillStyle = '#e64233';
+    g.strokeStyle = '#5c130d';
+    g.lineWidth = 1.3;
+    g.beginPath();
+    g.moveTo(-10, -25);
+    g.quadraticCurveTo(2, -20, 11, -24);
+    g.lineTo(8, -18);
+    g.quadraticCurveTo(1, -15, -9, -20);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Head (tilted subtly toward shaft or tilted back in exertion!)
+    const headTilt = isHeavy ? -0.14 : (hook.phase === 'swing' ? 0.08 + hook.angle * 0.10 : 0.12);
+    g.save();
+    g.translate(1, -35);
+    g.rotate(headTilt);
+
+    // Face / Head shape
+    g.fillStyle = '#f5c29b';
+    g.strokeStyle = '#472617';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(0, 0, 12.5, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    // Ear (left side)
+    g.fillStyle = '#eba97f';
+    g.beginPath();
+    g.arc(-11.5, 1, 3.4, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    // Rosy exertion cheeks
+    g.fillStyle = isHeavy ? 'rgba(235, 82, 70, 0.62)' : 'rgba(235, 112, 92, 0.38)';
+    g.beginPath();
+    g.ellipse(6.5, 3.2, 3.4, 2.2, 0, 0, Math.PI * 2);
+    g.fill();
+
+    // Chestnut sideburns & spirited upturned mustache!
+    g.fillStyle = '#7a3b1e';
+    g.beginPath();
+    g.roundRect(-11, -4, 4.5, 9, 2);
+    g.fill();
+
+    // Nose
+    g.fillStyle = '#e59a6e';
+    g.beginPath();
+    g.arc(8.8, 0.5, 2.7, 0, Math.PI * 2);
+    g.fill();
+
+    // Eyes & Eyebrows (facing 3/4 right toward winch & shaft)
+    if (isHeavy) {
+      // Tightly squeezed '> <' grit effort eye!
+      g.strokeStyle = '#331a0e';
+      g.lineWidth = 2.0;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(1.5, -3.5);
+      g.lineTo(5.8, -1.5);
+      g.lineTo(1.5,  0.5);
+      g.stroke();
+
+      // Clenched grit-teeth grimace with individual tooth lines!
+      g.fillStyle = '#ffffff';
+      g.strokeStyle = '#3d1d10';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.roundRect(1.2, 4.8, 8.0, 4.2, 1.8);
+      g.fill();
+      g.stroke();
+      g.strokeStyle = '#8c5c42';
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(3.9, 5.0); g.lineTo(3.9, 8.8);
+      g.moveTo(6.5, 5.0); g.lineTo(6.5, 8.8);
+      g.stroke();
+    } else {
+      // Bright expressive eye tracking the shaft
+      g.fillStyle = '#2b160d';
+      g.beginPath();
+      g.arc(4.8, -1.8, 2.1, 0, Math.PI * 2);
+      g.fill();
+      // Eye catchlight
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.arc(5.4, -2.4, 0.75, 0, Math.PI * 2);
+      g.fill();
+
+      // Expressive brow
+      g.strokeStyle = '#5c2a14';
+      g.lineWidth = 1.9;
+      g.beginPath();
+      g.moveTo(1.5, -5.4);
+      g.lineTo(7.4, isLaunching ? -6.4 : -4.8);
+      g.stroke();
+
+      // Confident smile / focused grin
+      g.strokeStyle = '#472213';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      if (isLaunching) {
+        g.arc(5.0, 5.2, 2.5, 0, Math.PI);
+      } else {
+        g.arc(4.6, 4.2, 3.0, 0.15, Math.PI * 0.78);
+      }
+      g.stroke();
+    }
+
+    // Upturned chestnut mustache
+    g.fillStyle = '#7a3b1e';
+    g.beginPath();
+    g.moveTo(2.0, 3.4);
+    g.quadraticCurveTo(6.8, 1.5, 11.5, 3.8);
+    g.quadraticCurveTo(7.2, 6.2, 2.0, 4.6);
+    g.closePath();
+    g.fill();
+
+    // Riveted Copper Prospector Helmet + Glowing Headlamp!
+    const helmGrad = g.createLinearGradient(-12, -19, 10, -4);
+    helmGrad.addColorStop(0, '#f2b857');
+    helmGrad.addColorStop(0.55, '#c97e24');
+    helmGrad.addColorStop(1, '#7d460d');
+    g.fillStyle = helmGrad;
+    g.strokeStyle = '#361c05';
+    g.lineWidth = 1.5;
+    // Helmet dome
+    g.beginPath();
+    g.arc(-0.5, -4.5, 13.5, Math.PI * 1.02, Math.PI * 2.02);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Helmet brim
+    g.fillStyle = '#a86418';
+    g.beginPath();
+    g.moveTo(-15.5, -4.0);
+    g.quadraticCurveTo(1, -7.2, 16.5, -3.2);
+    g.quadraticCurveTo(1, -2.2, -15.5, -4.0);
+    g.fill();
+    g.stroke();
+
+    // Brass Aviator Goggles strapped on helmet crown
+    g.strokeStyle = '#3b2313';
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.moveTo(-13.2, -8.5);
+    g.lineTo(11.5, -8.5);
+    g.stroke();
+    // Goggle lens
+    g.fillStyle = '#7ceeff';
+    g.strokeStyle = '#d49b35';
+    g.lineWidth = 1.8;
+    g.beginPath();
+    g.arc(3.5, -9.2, 3.6, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    // Front Headlamp housing + warm glow on right front of helmet
+    g.fillStyle = '#e3e8f0';
+    g.strokeStyle = '#4a3219';
+    g.lineWidth = 1.3;
+    g.beginPath();
+    g.arc(11.5, -10.5, 3.5, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#fff8bf';
+    g.beginPath();
+    g.arc(12.2, -10.5, 2.1, 0, Math.PI * 2);
+    g.fill();
+
+    // Flying Sweat Droplets when hauling heavy weight!
+    if (isHeavy) {
+      const sweatPhase = (simTime * 2.6) % 1;
+      const drops = [
+        { ox: -16 - sweatPhase * 8, oy: -12 - Math.sin(sweatPhase * Math.PI) * 5, rot: -0.5, sc: 1.0 },
+        { ox: -23 - sweatPhase * 6, oy:  -4 + sweatPhase * 4, rot: -0.9, sc: 0.82 }
+      ];
+      drops.forEach((d) => {
+        g.save();
+        g.translate(d.ox, d.oy);
+        g.rotate(d.rot);
+        g.scale(d.sc, d.sc);
+        g.fillStyle = '#8be9ff';
+        g.strokeStyle = '#1b6ca8';
+        g.lineWidth = 1.1;
+        g.beginPath();
+        g.moveTo(0, -4.5);
+        g.quadraticCurveTo(3.4, 0.5, 0, 3.8);
+        g.quadraticCurveTo(-3.4, 0.5, 0, -4.5);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.restore();
+      });
+
+      // Crisp exertion radiates above/behind helmet
+      g.strokeStyle = 'rgba(255, 234, 160, 0.78)';
+      g.lineWidth = 1.6;
+      g.lineCap = 'round';
+      [[-15, -17, -20, -22], [-8, -21, -10, -27], [-19, -10, -25, -12]].forEach(([x1, y1, x2, y2]) => {
+        g.beginPath();
+        g.moveTo(x1, y1);
+        g.lineTo(x2, y2);
+        g.stroke();
+      });
+    }
+
+    g.restore(); // end head
+
+    // Front arm gripping the crank handle
+    drawArm(-3, -19, localHandX, localHandY, '#3d7982', '#1b383d');
+
+    g.restore(); // end torso
+    g.restore(); // end miner
+  }
+
+  // Draw Winch Front Gears & Crank Handle (layered in front of drum & miner's back hand)
+  function drawWinchFront(g, hook) {
+    // Main Drum Brass Gear at (274, 173)
+    drawGear(g, 274, 173, 15.5, 12.2, 3.4, 12, hook.gearAngle, '#e0a63a', '#f5cb69', '#3d250b');
+    // Meshing Drive Pinion Gear at (252, 173)
+    drawGear(g, 252, 173, 10.2, 7.6, 2.6, 8, -hook.gearAngle * 1.5 + 0.2, '#c98a27', '#ebb952', '#3d250b');
+
+    // Front Iron A-frame Stanchion Cheek
+    g.fillStyle = '#4c5363';
+    g.strokeStyle = '#1c1e26';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(243, 189);
+    g.lineTo(250, 171);
+    g.lineTo(255, 171);
+    g.lineTo(249, 189);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    g.beginPath();
+    g.moveTo(295, 189);
+    g.lineTo(286, 171);
+    g.lineTo(281, 171);
+    g.lineTo(289, 189);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // Crank Arm & Wooden Grip Knob rotating on drive pinion (252, 173)
+    const crankAngle = hook.gearAngle * 1.6 + 0.8;
+    const kx = 252 + Math.cos(crankAngle) * 11.5;
+    const ky = 173 + Math.sin(crankAngle) * 11.5;
+    g.strokeStyle = '#aeb7c4';
+    g.lineWidth = 3.2;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(252, 173);
+    g.lineTo(kx, ky);
+    g.stroke();
+
+    g.fillStyle = '#a8432b';
+    g.strokeStyle = '#2e110a';
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.arc(kx, ky, 3.3, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+  }
+
+  // Draw a single underground item (Gold Nugget, Diamond, or Basalt Stone) with 2.5D faceted lighting
+  function drawItem(g, item, simTime, isGrabbed = false) {
+    g.save();
+    g.translate(item.x, item.y);
+
+    // Embedded ground shadow (or radiant aura when grabbed!)
+    if (isGrabbed && item.kind !== 'stone') {
+      const auraR = item.radius * 1.65;
+      const aura = g.createRadialGradient(0, 0, item.radius * 0.4, 0, 0, auraR);
+      if (item.kind === 'diamond') {
+        aura.addColorStop(0, 'rgba(110, 238, 255, 0.45)');
+        aura.addColorStop(1, 'rgba(110, 238, 255, 0)');
+      } else {
+        aura.addColorStop(0, 'rgba(255, 215, 90, 0.48)');
+        aura.addColorStop(0.6, 'rgba(245, 158, 35, 0.18)');
+        aura.addColorStop(1, 'rgba(245, 158, 35, 0)');
+      }
+      g.fillStyle = aura;
+      g.beginPath();
+      g.arc(0, 0, auraR, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      g.fillStyle = 'rgba(10, 6, 12, 0.46)';
+      g.beginPath();
+      for (let i = 0; i < item.outer.length; i++) {
+        const p = item.outer[i];
+        if (i === 0) g.moveTo(p.x + 3, p.y + 5);
+        else g.lineTo(p.x + 3, p.y + 5);
+      }
+      g.closePath();
+      g.fill();
+    }
+
+    const outer = item.outer;
+    const inner = item.inner;
+    const n = outer.length;
+
+    // Light vector from upper-left (-0.6, -0.8)
+    const lx = -0.6;
+    const ly = -0.8;
+
+    // 1. Draw side bevel facets
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const o1 = outer[i];
+      const o2 = outer[j];
+      const i2 = inner[j];
+      const i1 = inner[i];
+
+      // Outward edge normal
+      const ex = o2.x - o1.x;
+      const ey = o2.y - o1.y;
+      const len = Math.hypot(ex, ey) || 1;
+      const nx = ey / len;
+      const ny = -ex / len;
+      // Check orientation away from center
+      const mx = (o1.x + o2.x) * 0.5;
+      const my = (o1.y + o2.y) * 0.5;
+      const sign = (nx * mx + ny * my) >= 0 ? 1 : -1;
+      const dot = (nx * sign) * lx + (ny * sign) * ly; // -1 (deep shadow) to +1 (bright light)
+
+      let facetCol;
+      if (item.kind === 'gold') {
+        if (dot > 0.45) facetCol = '#fff09e';
+        else if (dot > 0.05) facetCol = '#f7c63e';
+        else if (dot > -0.38) facetCol = '#d48b17';
+        else facetCol = '#8f4d06';
+      } else if (item.kind === 'diamond') {
+        if (dot > 0.4) facetCol = '#d8fbff';
+        else if (dot > 0.0) facetCol = '#5cd8ff';
+        else if (dot > -0.4) facetCol = '#198be0';
+        else facetCol = '#0c4782';
+      } else {
+        // Basalt stone
+        if (dot > 0.42) facetCol = '#7b8494';
+        else if (dot > 0.0) facetCol = '#565e6d';
+        else if (dot > -0.4) facetCol = '#3b414d';
+        else facetCol = '#252932';
+      }
+
+      g.fillStyle = facetCol;
+      g.beginPath();
+      g.moveTo(o1.x, o1.y);
+      g.lineTo(o2.x, o2.y);
+      g.lineTo(i2.x, i2.y);
+      g.lineTo(i1.x, i1.y);
+      g.closePath();
+      g.fill();
+
+      // Subtle facet ridge line
+      g.strokeStyle = item.kind === 'gold'
+        ? 'rgba(255, 244, 180, 0.28)'
+        : item.kind === 'diamond'
+        ? 'rgba(220, 252, 255, 0.45)'
+        : 'rgba(20, 22, 28, 0.35)';
+      g.lineWidth = 0.8;
+      g.stroke();
+    }
+
+    // 2. Draw raised central plateau
+    const r = item.radius;
+    const topGrad = g.createLinearGradient(-r * 0.6, -r * 0.6, r * 0.6, r * 0.6);
+    if (item.kind === 'gold') {
+      topGrad.addColorStop(0, '#ffe985');
+      topGrad.addColorStop(0.55, '#f2b829');
+      topGrad.addColorStop(1, '#c47910');
+    } else if (item.kind === 'diamond') {
+      topGrad.addColorStop(0, '#ffffff');
+      topGrad.addColorStop(0.55, '#8ceeff');
+      topGrad.addColorStop(1, '#29a4f5');
+    } else {
+      topGrad.addColorStop(0, '#6a7382');
+      topGrad.addColorStop(0.6, '#49505e');
+      topGrad.addColorStop(1, '#333844');
+    }
+    g.fillStyle = topGrad;
+    g.beginPath();
+    for (let i = 0; i < n; i++) {
+      if (i === 0) g.moveTo(inner[i].x, inner[i].y);
+      else g.lineTo(inner[i].x, inner[i].y);
+    }
+    g.closePath();
+    g.fill();
+
+    // Stone fracture cracks
+    if (item.cracks.length > 0) {
+      g.strokeStyle = '#1d2028';
+      g.lineWidth = 1.4;
+      g.lineCap = 'round';
+      item.cracks.forEach((pts) => {
+        g.beginPath();
+        g.moveTo(pts[0].x, pts[0].y);
+        g.lineTo(pts[1].x, pts[1].y);
+        g.lineTo(pts[2].x, pts[2].y);
+        g.stroke();
+      });
+    }
+
+    // Crisp outer contour outline
+    g.strokeStyle = item.kind === 'gold'
+      ? (isGrabbed ? '#fff2a1' : '#572d03')
+      : item.kind === 'diamond'
+      ? '#0a3566'
+      : '#1a1d24';
+    g.lineWidth = isGrabbed && item.kind === 'gold' ? 2.0 : 1.5;
+    g.beginPath();
+    for (let i = 0; i < n; i++) {
+      if (i === 0) g.moveTo(outer[i].x, outer[i].y);
+      else g.lineTo(outer[i].x, outer[i].y);
+    }
+    g.closePath();
+    g.stroke();
+
+    // If grabbed gold, add secondary dark outer rim so bright rim highlight pops
+    if (isGrabbed && item.kind === 'gold') {
+      g.strokeStyle = 'rgba(72, 36, 4, 0.75)';
+      g.lineWidth = 0.9;
+      g.stroke();
+    }
+
+    // Specular star glints on Gold & Diamonds
+    item.glints.forEach((gl) => {
+      const pulse = 0.72 + 0.28 * Math.sin(simTime * 3.8 + gl.phase);
+      const sz = gl.size * (isGrabbed ? 1.25 : pulse);
+      drawSparkleStar(
+        g,
+        gl.x,
+        gl.y,
+        sz,
+        item.kind === 'diamond' ? '#ffffff' : '#fffbe0',
+        0.95
+      );
+    });
+
+    g.restore();
+  }
+
+  // Draw Braided Steel Rope, Grappling Hook, and Grabbed Treasure
+  function drawHookAndRope(g, hook, simTime) {
+    const theta = hook.angle;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    const hx = ORIGIN_X + sinT * hook.len;
+    const hy = ORIGIN_Y + cosT * hook.len;
+    const grabbed = hook.grabbed;
+    const isHeavyHaul = hook.phase === 'retract' && grabbed && grabbed.weight >= 3.0;
+
+    // 1. If heavy haul, draw subtle warm spotlight & upward motion wake lines behind rope/item!
+    if (grabbed && hook.phase === 'retract') {
+      const grabDist = 13 + grabbed.radius * 0.74;
+      const ix = ORIGIN_X + sinT * (hook.len + grabDist);
+      const iy = ORIGIN_Y + cosT * (hook.len + grabDist);
+
+      if (isHeavyHaul) {
+        // Warm dramatic spotlight cone illuminating the hauled heavy treasure from the shaft mouth
+        g.save();
+        const haulCone = g.createLinearGradient(ORIGIN_X, ORIGIN_Y, ix, iy + grabbed.radius);
+        haulCone.addColorStop(0, 'rgba(255, 214, 120, 0.04)');
+        haulCone.addColorStop(0.7, grabbed.kind === 'gold' ? 'rgba(255, 210, 96, 0.16)' : 'rgba(180, 196, 220, 0.09)');
+        haulCone.addColorStop(1, 'rgba(255, 210, 96, 0)');
+        const perpX = cosT;
+        const perpY = -sinT;
+        const spreadR = grabbed.radius * 1.45;
+        g.fillStyle = haulCone;
+        g.beginPath();
+        g.moveTo(ORIGIN_X - 10, ORIGIN_Y);
+        g.lineTo(ORIGIN_X + 10, ORIGIN_Y);
+        g.lineTo(ix + perpX * spreadR, iy + perpY * spreadR);
+        g.lineTo(ix - perpX * spreadR, iy - perpY * spreadR);
+        g.closePath();
+        g.fill();
+
+        // Upward dynamic haul wake streaks trailing below the heavy object along +rope direction
+        g.lineCap = 'round';
+        const wakeCol = grabbed.kind === 'gold'
+          ? 'rgba(255, 228, 132, 0.52)'
+          : 'rgba(180, 192, 210, 0.30)';
+        g.strokeStyle = wakeCol;
+        g.lineWidth = 2.3;
+        const offsets = [-grabbed.radius * 0.82, -grabbed.radius * 0.40, 0, grabbed.radius * 0.40, grabbed.radius * 0.82];
+        offsets.forEach((off, idx) => {
+          const startDist = grabbed.radius * 0.86 + (idx % 2) * 8;
+          const wakeLen = 24 + ((idx + 1) % 3) * 12;
+          const sx = ix + perpX * off + sinT * startDist;
+          const sy = iy + perpY * off + cosT * startDist;
+          g.beginPath();
+          g.moveTo(sx, sy);
+          g.lineTo(sx + sinT * wakeLen, sy + cosT * wakeLen);
+          g.stroke();
+        });
+
+        // Curved lift wake arc beneath the hauled gold
+        if (grabbed.kind === 'gold') {
+          g.strokeStyle = 'rgba(255, 240, 165, 0.45)';
+          g.lineWidth = 2.2;
+          g.beginPath();
+          const baseAng = Math.atan2(cosT, sinT);
+          g.arc(ix, iy, grabbed.radius + 10, baseAng - 0.88, baseAng + 0.88);
+          g.stroke();
+        }
+        g.restore();
+      }
+    }
+
+    // 2. Braided Steel/Hemp Cable from (ORIGIN_X, ORIGIN_Y) to (hx, hy)
+    g.save();
+    g.lineCap = 'round';
+    // Dark cable shadow/outline
+    g.strokeStyle = '#1f1612';
+    g.lineWidth = 4.6;
+    g.beginPath();
+    g.moveTo(ORIGIN_X, ORIGIN_Y - 12);
+    g.lineTo(hx, hy);
+    g.stroke();
+
+    // Metallic braided core
+    g.strokeStyle = isHeavyHaul ? '#e0c088' : '#b89b72';
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(ORIGIN_X, ORIGIN_Y - 12);
+    g.lineTo(hx, hy);
+    g.stroke();
+
+    // Tension vibration lines flanking the taut rope during heavy haul!
+    if (isHeavyHaul && hook.len > 65) {
+      const perpX = cosT;
+      const perpY = -sinT;
+      g.strokeStyle = 'rgba(255, 235, 168, 0.52)';
+      g.lineWidth = 1.3;
+      [-5.5, 5.5].forEach((side, sIdx) => {
+        const segStart = 42 + sIdx * 18;
+        const segEnd = Math.min(hook.len - 24, segStart + 86);
+        if (segEnd > segStart + 20) {
+          g.beginPath();
+          for (let d = segStart; d <= segEnd; d += 8) {
+            const wave = Math.sin(d * 0.45 + simTime * 32) * 1.4;
+            const px = ORIGIN_X + sinT * d + perpX * (side + wave);
+            const py = ORIGIN_Y + cosT * d + perpY * (side + wave);
+            if (d === segStart) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.stroke();
+        }
+      });
+    }
+    g.restore();
+
+    // 3. Draw Grabbed Item positioned snugly inside the claws
+    if (grabbed) {
+      const grabDist = 13 + grabbed.radius * 0.74;
+      const tempX = grabbed.x;
+      const tempY = grabbed.y;
+      grabbed.x = ORIGIN_X + sinT * (hook.len + grabDist);
+      grabbed.y = ORIGIN_Y + cosT * (hook.len + grabDist);
+      drawItem(g, grabbed, simTime, true);
+      grabbed.x = tempX;
+      grabbed.y = tempY;
+    }
+
+    // 4. Mechanical Articulated Steel Grappling Claw at (hx, hy)
+    // Remember: local +Y (0, 1) rotates to (+sin(theta), +cos(theta)) via g.rotate(-theta)!
+    g.save();
+    g.translate(hx, hy);
+    g.rotate(-theta);
+
+    // Determine claw jaw spread so tips wrap deeply & snugly around any grabbed item!
+    let spread = 13;
+    let reachY = 23;
+    let pinchIn = 5;
+    if (grabbed) {
+      spread = Math.min(46, Math.max(14, grabbed.radius * 0.98));
+      reachY = 14 + grabbed.radius * 0.78;
+      pinchIn = Math.min(12, grabbed.radius * 0.24);
+    } else if (hook.phase === 'extend') {
+      spread = 16; // jaws open ready to bite!
+      reachY = 24;
+      pinchIn = 3;
+    }
+
+    // Draw twin articulated curved steel claw arms (left = -1, right = +1)
+    [-1, 1].forEach((dir) => {
+      g.fillStyle = '#c4cedc';
+      g.strokeStyle = '#1d222b';
+      g.lineWidth = 1.7;
+      g.beginPath();
+      g.moveTo(dir * 3.8, 2);
+      // Outer curve of claw arm
+      g.quadraticCurveTo(dir * (spread + 7), 8, dir * (spread + 3), reachY * 0.62);
+      g.quadraticCurveTo(dir * (spread + 1), reachY + 2, dir * (spread - pinchIn), reachY + 7);
+      // Sharp inner hook barb biting inward
+      g.lineTo(dir * (spread - pinchIn - 3.2), reachY + 1.5);
+      g.quadraticCurveTo(dir * (spread - 3.0), reachY * 0.62, dir * (spread - 2.2), 11.5);
+      g.quadraticCurveTo(dir * 4.2, 7, dir * 2.2, 5);
+      g.closePath();
+      g.fill();
+      g.stroke();
+
+      // Mechanical knuckle rivet mid-arm
+      const kx = dir * (spread * 0.88);
+      const ky = reachY * 0.34 + 5;
+      g.fillStyle = '#e5b54d';
+      g.beginPath();
+      g.arc(kx, ky, 2.2, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = '#2e1d08';
+      g.lineWidth = 0.9;
+      g.stroke();
+
+      // Specular highlight along claw spine
+      g.strokeStyle = '#f2f7ff';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(dir * 5.2, 5);
+      g.quadraticCurveTo(dir * (spread + 3), 10, dir * (spread + 0.5), reachY * 0.66);
+      g.stroke();
+
+      // Contact glint where claw bites into heavy gold!
+      if (grabbed && grabbed.kind === 'gold') {
+        drawSparkleStar(g, dir * (spread - pinchIn), reachY + 5.5, 5.2, '#fff9cc', 0.95);
+      }
+    });
+
+    // Brass Shackle Collar & Rivet Pivot Head
+    const collarGrad = g.createLinearGradient(-7, -6, 7, 8);
+    collarGrad.addColorStop(0, '#f2c15a');
+    collarGrad.addColorStop(1, '#a86b19');
+    g.fillStyle = collarGrad;
+    g.strokeStyle = '#2e1b06';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.roundRect(-6.5, -5, 13, 11, 3.5);
+    g.fill();
+    g.stroke();
+
+    // Central steel pivot bolt
+    g.fillStyle = '#e4ebf5';
+    g.beginPath();
+    g.arc(0, 1, 2.4, 0, Math.PI * 2);
+    g.fill();
+
+    g.restore();
+  }
+
+  // Draw transient particles & floating score popups
+  function drawParticlesAndPopups(g) {
+    game.particles.forEach((p) => {
+      const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+      if (p.kind === 'glint') {
+        drawSparkleStar(g, p.x, p.y, p.size * (0.5 + 0.5 * alpha), p.color, alpha);
+      } else if (p.kind === 'spark') {
+        g.save();
+        g.globalAlpha = alpha;
+        g.strokeStyle = p.color;
+        g.lineWidth = p.size * 0.75;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(p.x, p.y);
+        g.lineTo(p.x - p.vx * 0.08, p.y - p.vy * 0.08);
+        g.stroke();
+        g.restore();
+      } else if (p.kind === 'ring') {
+        g.save();
+        g.globalAlpha = alpha * 0.75;
+        g.strokeStyle = p.color;
+        g.lineWidth = 2.2;
+        g.beginPath();
+        g.arc(p.x, p.y, p.size * (1.8 - alpha * 0.9), 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+      } else if (p.kind === 'puff') {
+        g.save();
+        g.globalAlpha = alpha;
+        g.fillStyle = p.color;
+        g.beginPath();
+        g.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      } else {
+        // Warm-lit angular rock/soil chip
+        g.save();
+        g.globalAlpha = alpha;
+        g.translate(p.x, p.y);
+        g.fillStyle = p.color;
+        g.strokeStyle = 'rgba(28, 14, 8, 0.7)';
+        g.lineWidth = 0.9;
+        const s = p.size;
+        g.beginPath();
+        g.moveTo(-s, -s * 0.5);
+        g.lineTo(s * 0.4, -s);
+        g.lineTo(s * 1.1, s * 0.3);
+        g.lineTo(0, s);
+        g.lineTo(-s * 0.9, s * 0.5);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.restore();
+      }
+    });
+
+    game.popups.forEach((pop) => {
+      const alpha = Math.max(0, Math.min(1, pop.life / pop.maxLife));
+      g.save();
+      g.globalAlpha = alpha;
+      g.font = `900 22px ${FONT_FAMILY}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 4.5;
+      g.strokeStyle = '#2b1504';
+      g.strokeText(pop.text, pop.x, pop.y);
+      g.fillStyle = pop.color;
+      g.fillText(pop.text, pop.x, pop.y);
+      g.restore();
+    });
+  }
+
+  // Helper: draw riveted timber-and-brass HUD plaque
+  function drawPlaque(g, x, y, w, h, borderCol = '#d49a3b') {
+    g.save();
+    // Drop shadow
+    g.fillStyle = 'rgba(8, 6, 14, 0.45)';
+    g.beginPath();
+    g.roundRect(x + 1, y + 3, w, h, 9);
+    g.fill();
+
+    // Dark timber fill
+    const bg = g.createLinearGradient(0, y, 0, y + h);
+    bg.addColorStop(0, 'rgba(46, 29, 24, 0.94)');
+    bg.addColorStop(1, 'rgba(25, 16, 16, 0.96)');
+    g.fillStyle = bg;
+    g.beginPath();
+    g.roundRect(x, y, w, h, 9);
+    g.fill();
+
+    // Brass rim
+    g.strokeStyle = borderCol;
+    g.lineWidth = 1.8;
+    g.stroke();
+
+    // Corner rivets
+    g.fillStyle = '#f2c96b';
+    const inset = 5;
+    [[x + inset, y + inset], [x + w - inset, y + inset], [x + inset, y + h - inset], [x + w - inset, y + h - inset]].forEach(([rx, ry]) => {
+      g.beginPath();
+      g.arc(rx, ry, 1.4, 0, Math.PI * 2);
+      g.fill();
+    });
+    g.restore();
+  }
+
+  // Draw Gameplay Top HUD (Current Score, Target Score, Time Left — always visible!)
+  function drawHUD(g) {
+    const y = 10;
+    const h = 54;
+
+    // 1. Left Plaque: 当前金额 (Current Amount)
+    const p1x = 12;
+    const p1w = 176;
+    const pulseBorder = game.hudPulse > 0.05 ? '#ffe680' : '#d49a3b';
+    drawPlaque(g, p1x, y, p1w, h, pulseBorder);
+
+    // Vector Gold Coin / Ingot Icon
+    g.save();
+    g.translate(p1x + 24, y + 25);
+    const coinGrad = g.createRadialGradient(-3, -4, 1, 0, 0, 12);
+    coinGrad.addColorStop(0, '#fff29e');
+    coinGrad.addColorStop(0.6, '#f5b82e');
+    coinGrad.addColorStop(1, '#b86d0b');
+    g.fillStyle = coinGrad;
+    g.strokeStyle = '#4a2803';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.arc(0, 0, 11.5, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    // Inner square-hole / bevel emblem
+    g.strokeStyle = '#fff3ad';
+    g.lineWidth = 1.1;
+    g.strokeRect(-3.6, -3.6, 7.2, 7.2);
+    g.restore();
+
+    g.fillStyle = '#d8bfa3';
+    g.font = `700 11px ${FONT_FAMILY}`;
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.fillText('当前金额', p1x + 42, y + 8);
+
+    const scoreScale = 1 + game.hudPulse * 0.12;
+    g.save();
+    g.translate(p1x + 42, y + 34);
+    g.scale(scoreScale, scoreScale);
+    g.fillStyle = game.score >= game.targetScore ? '#7dffb3' : '#ffd95e';
+    g.font = `900 19px ${FONT_FAMILY}`;
+    g.textBaseline = 'middle';
+    g.fillText(`¥ ${game.score.toLocaleString('en-US')}`, 0, 0);
+    g.restore();
+
+    // Subtle progress bar along bottom of Current Score plaque
+    const prog = Math.max(0, Math.min(1, game.score / game.targetScore));
+    g.fillStyle = 'rgba(255, 255, 255, 0.10)';
+    g.beginPath();
+    g.roundRect(p1x + 10, y + h - 7, p1w - 20, 3.5, 2);
+    g.fill();
+    if (prog > 0) {
+      const barGrad = g.createLinearGradient(p1x + 10, 0, p1x + p1w - 10, 0);
+      barGrad.addColorStop(0, '#f09819');
+      barGrad.addColorStop(1, '#ffe259');
+      g.fillStyle = barGrad;
+      g.beginPath();
+      g.roundRect(p1x + 10, y + h - 7, (p1w - 20) * prog, 3.5, 2);
+      g.fill();
+    }
+
+    // 2. Center Plaque: 目标金额 (Target Amount)
+    const p2x = 196;
+    const p2w = 148;
+    drawPlaque(g, p2x, y, p2w, h, '#b88335');
+
+    // Vector Target / Flag Emblem
+    g.save();
+    g.translate(p2x + 22, y + 27);
+    g.strokeStyle = '#f2b84b';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.arc(0, 0, 10, 0, Math.PI * 2);
+    g.stroke();
+    g.beginPath();
+    g.arc(0, 0, 5.5, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = '#ff6b57';
+    g.beginPath();
+    g.arc(0, 0, 2.3, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+
+    g.fillStyle = '#d8bfa3';
+    g.font = `700 11px ${FONT_FAMILY}`;
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.fillText('目标金额', p2x + 38, y + 8);
+
+    g.fillStyle = '#f7e6c4';
+    g.font = `900 18px ${FONT_FAMILY}`;
+    g.textBaseline = 'middle';
+    g.fillText(`¥ ${game.targetScore.toLocaleString('en-US')}`, p2x + 38, y + 35);
+
+    // 3. Right Plaque: 剩余时间 (Remaining Time)
+    const p3x = 352;
+    const p3w = 176;
+    const secs = Math.ceil(game.timeLeft);
+    const isUrgent = secs <= 10 && game.state === 'playing';
+    drawPlaque(g, p3x, y, p3w, h, isUrgent ? '#ff5e57' : '#d49a3b');
+
+    // Vector Brass Pocket-Watch Icon with live moving hand!
+    g.save();
+    g.translate(p3x + 24, y + 27);
+    // Watch crown
+    g.fillStyle = isUrgent ? '#ff7979' : '#e6b450';
+    g.fillRect(-2.5, -14, 5, 3);
+    // Watch face
+    g.fillStyle = '#241818';
+    g.strokeStyle = isUrgent ? '#ff6b6b' : '#f0be59';
+    g.lineWidth = 1.8;
+    g.beginPath();
+    g.arc(0, 0, 10.5, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    // Moving hand
+    const handAng = -Math.PI * 0.5 + (1 - game.timeLeft / ROUND_DURATION) * Math.PI * 2;
+    g.strokeStyle = isUrgent ? '#ff7979' : '#ffe89e';
+    g.lineWidth = 1.7;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(Math.cos(handAng) * 7, Math.sin(handAng) * 7);
+    g.stroke();
+    g.restore();
+
+    g.fillStyle = '#d8bfa3';
+    g.font = `700 11px ${FONT_FAMILY}`;
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.fillText('剩余时间', p3x + 42, y + 8);
+
+    g.fillStyle = isUrgent ? '#ff6b6b' : '#fff3d6';
+    g.font = `900 19px ${FONT_FAMILY}`;
+    g.textBaseline = 'middle';
+    g.fillText(`${secs} 秒`, p3x + 42, y + 35);
+  }
+
+  // Draw Tactile Illustrated CTA Button
+  function drawActionButton(g, cx, cy, w, h, label, theme = 'gold') {
+    const x = cx - w * 0.5;
+    const y = cy - h * 0.5;
+    g.save();
+
+    // Button drop shadow
+    g.fillStyle = 'rgba(8, 4, 10, 0.55)';
+    g.beginPath();
+    g.roundRect(x, y + 5, w, h, 14);
+    g.fill();
+
+    // Button bevel base
+    g.fillStyle = theme === 'green' ? '#19693c' : '#7d2416';
+    g.beginPath();
+    g.roundRect(x, y + 3, w, h, 14);
+    g.fill();
+
+    // Main face gradient
+    const faceGrad = g.createLinearGradient(0, y, 0, y + h);
+    if (theme === 'green') {
+      faceGrad.addColorStop(0, '#4cd97b');
+      faceGrad.addColorStop(0.5, '#28a758');
+      faceGrad.addColorStop(1, '#1d8243');
+    } else {
+      faceGrad.addColorStop(0, '#ff8e42');
+      faceGrad.addColorStop(0.45, '#e04826');
+      faceGrad.addColorStop(1, '#ab2713');
+    }
+    g.fillStyle = faceGrad;
+    g.beginPath();
+    g.roundRect(x, y, w, h, 14);
+    g.fill();
+
+    // Brass border
+    g.strokeStyle = '#ffd970';
+    g.lineWidth = 2.4;
+    g.stroke();
+
+    // Top glossy highlight strip
+    g.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    g.beginPath();
+    g.roundRect(x + 8, y + 4, w - 16, h * 0.34, 8);
+    g.fill();
+
+    // Button text
+    g.font = `900 23px ${FONT_FAMILY}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 4;
+    g.strokeStyle = theme === 'green' ? '#0d4725' : '#571207';
+    g.strokeText(label, cx, cy + 1);
+    g.fillStyle = '#fff9e6';
+    g.fillText(label, cx, cy + 1);
+
+    g.restore();
+  }
+
+  // Draw Crossed Pickaxes Vector Ornament
+  function drawPickaxesCrest(g, cx, cy, scale = 1) {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(scale, scale);
+
+    [-1, 1].forEach((dir) => {
+      g.save();
+      g.rotate(dir * 0.58);
+      // Ash wood handle
+      g.fillStyle = '#8c532b';
+      g.strokeStyle = '#2b1508';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.roundRect(-2.8, -22, 5.6, 44, 2.5);
+      g.fill();
+      g.stroke();
+
+      // Forged steel pick head
+      g.fillStyle = '#d3dce8';
+      g.beginPath();
+      g.moveTo(-22, -14);
+      g.quadraticCurveTo(0, -24, 22, -14);
+      g.quadraticCurveTo(10, -16, 4, -13);
+      g.lineTo(-4, -13);
+      g.quadraticCurveTo(-10, -16, -22, -14);
+      g.closePath();
+      g.fill();
+      g.stroke();
+
+      // Brass collar
+      g.fillStyle = '#f0b946';
+      g.fillRect(-4, -19, 8, 7);
+      g.strokeRect(-4, -19, 8, 7);
+      g.restore();
+    });
+
+    g.restore();
+  }
+
+  // Draw Title Screen Overlay over the live rendered canyon & underground world!
+  function drawTitleOverlay(g) {
+    // Subtle top & bottom framing gradients while keeping y = 105..425 completely clear for the live miner & treasures!
+    const topShade = g.createLinearGradient(0, 0, 0, 118);
+    topShade.addColorStop(0, 'rgba(13, 10, 22, 0.80)');
+    topShade.addColorStop(0.70, 'rgba(13, 10, 22, 0.32)');
+    topShade.addColorStop(1, 'rgba(13, 10, 22, 0)');
+    g.fillStyle = topShade;
+    g.fillRect(0, 0, STAGE_W, 118);
+
+    const botShade = g.createLinearGradient(0, 415, 0, STAGE_H);
+    botShade.addColorStop(0, 'rgba(12, 8, 18, 0)');
+    botShade.addColorStop(0.28, 'rgba(12, 8, 18, 0.74)');
+    botShade.addColorStop(1, 'rgba(10, 7, 16, 0.94)');
+    g.fillStyle = botShade;
+    g.fillRect(0, 415, STAGE_W, 305);
+
+    // Grand Title Emblem Plaque cleanly positioned in the upper sky (y = 14..102), well above the timber headframe (y = 113)!
+    drawPickaxesCrest(g, 270, 34, 0.82);
+
+    g.save();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+
+    // Deep 3D block shadow for "黄金矿工"
+    g.font = `900 50px ${FONT_FAMILY}`;
+    g.fillStyle = '#291204';
+    g.fillText('黄金矿工', 270, 59);
+
+    g.lineWidth = 7.5;
+    g.strokeStyle = '#471e05';
+    g.lineJoin = 'round';
+    g.strokeText('黄金矿工', 270, 55);
+
+    const titleGrad = g.createLinearGradient(0, 28, 0, 82);
+    titleGrad.addColorStop(0, '#fff7b8');
+    titleGrad.addColorStop(0.45, '#ffd047');
+    titleGrad.addColorStop(1, '#d97c14');
+    g.fillStyle = titleGrad;
+    g.fillText('黄金矿工', 270, 55);
+
+    // Crisp sparkles flanking title
+    drawSparkleStar(g, 146, 44, 7.5, '#fff7c2', 0.95);
+    drawSparkleStar(g, 394, 46, 6.5, '#fff7c2', 0.9);
+
+    // Goal Ribbon placed cleanly right above the Mineral Legend (y = 438..464) so sky & miner helmet stay 100% unobstructed!
+    drawPlaque(g, 146, 438, 248, 26, '#d49a3b');
+    g.font = `700 12px ${FONT_FAMILY}`;
+    g.fillStyle = '#ffe7bf';
+    g.fillText('限时 60 秒 · 达成 ¥1,500 立刻过关', 270, 451);
+    g.restore();
+
+    // Mineral Value & Weight Illustrated Guide Plaque (y = 474..582)
+    drawPlaque(g, 26, 474, 488, 108, '#c98e32');
+    g.fillStyle = '#e8cba1';
+    g.font = `700 12px ${FONT_FAMILY}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('—— 地下矿藏图鉴（越重拉回越慢） ——', 270, 492);
+
+    // Render 4 actual mini-items inside the legend!
+    if (!drawTitleOverlay.legendItems) {
+      drawTitleOverlay.legendItems = [
+        { inst: createItemInstance('big_gold',   0, 0, 901, 0.1),  scale: 0.48, name: '大金块', info: '¥500 · 重' },
+        { inst: createItemInstance('small_gold', 0, 0, 902, -0.1), scale: 0.95, name: '小金块', info: '¥110 · 轻' },
+        { inst: createItemInstance('diamond',    0, 0, 903, 0),    scale: 1.05, name: '蓝钻石', info: '¥650 · 极轻' },
+        { inst: createItemInstance('big_stone',  0, 0, 904, 0.1),  scale: 0.56, name: '地层顽石', info: '¥35 · 笨重' }
+      ];
+    }
+
+    drawTitleOverlay.legendItems.forEach((entry, idx) => {
+      const cx = 86 + idx * 122;
+      const cy = 526;
+      g.save();
+      g.translate(cx, cy);
+      g.scale(entry.scale, entry.scale);
+      drawItem(g, entry.inst, game.simTime, false);
+      g.restore();
+
+      g.textAlign = 'center';
+      g.font = `800 13px ${FONT_FAMILY}`;
+      g.fillStyle = '#fff3d6';
+      g.fillText(entry.name, cx, 554);
+
+      g.font = `700 11px ${FONT_FAMILY}`;
+      g.fillStyle = idx === 3 ? '#9aa4b5' : (idx === 2 ? '#7ceeff' : '#ffd55e');
+      g.fillText(entry.info, cx, 570);
+    });
+
+    // Main Start CTA Button
+    drawActionButton(g, 270, 628, 236, 56, '开始采掘', 'gold');
+
+    // Control prompt
+    g.fillStyle = '#cbb396';
+    g.font = `700 13px ${FONT_FAMILY}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('点击屏幕 · 触摸 · 或按空格键放钩', 270, 682);
+  }
+
+  // Draw Expressive Portrait Illustration for Win / Fail Result Modals
+  function drawResultIllustration(g, cx, cy, isWin) {
+    g.save();
+    g.translate(cx, cy);
+
+    if (isWin) {
+      // Radiant golden sunburst behind victorious ore cart & cheering miner!
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.12;
+        g.fillStyle = i % 2 === 0 ? 'rgba(255, 214, 92, 0.20)' : 'rgba(255, 214, 92, 0.07)';
+        g.beginPath();
+        g.moveTo(0, 10);
+        g.arc(0, 10, 92, a, a + (Math.PI * 2) / 24);
+        g.closePath();
+        g.fill();
+      }
+
+      // Cheering Miner behind overflowing Gold Cart!
+      // Fluttering red neckerchief ends
+      g.fillStyle = '#e03e2d';
+      g.strokeStyle = '#5c130d';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(-12, -22);
+      g.quadraticCurveTo(-28, -26, -35, -18);
+      g.lineTo(-30, -11);
+      g.quadraticCurveTo(-20, -17, -10, -16);
+      g.closePath();
+      g.fill();
+      g.stroke();
+
+      // Body & leather suspenders
+      g.fillStyle = '#3e7b85';
+      g.strokeStyle = '#172e33';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.roundRect(-20, -22, 40, 38, 10);
+      g.fill();
+      g.stroke();
+      g.strokeStyle = '#6e3f1d';
+      g.lineWidth = 3.5;
+      g.beginPath();
+      g.moveTo(-10, -20); g.lineTo(-9, 10);
+      g.moveTo( 10, -20); g.lineTo( 9, 10);
+      g.stroke();
+      g.fillStyle = '#e5b248';
+      g.fillRect(-12, -8, 4, 4);
+      g.fillRect(  8, -8, 4, 4);
+
+      // Red collar ring
+      g.fillStyle = '#e64233';
+      g.strokeStyle = '#5c130d';
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.roundRect(-14, -24, 28, 7, 3);
+      g.fill();
+      g.stroke();
+
+      // Raised celebratory arms
+      g.strokeStyle = '#3e7b85';
+      g.lineWidth = 9;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(-16, -15); g.lineTo(-36, -42);
+      g.moveTo( 16, -15); g.lineTo( 36, -42);
+      g.stroke();
+
+      // Gloved hands holding treasures aloft!
+      g.fillStyle = '#8c5327';
+      g.beginPath();
+      g.arc(-36, -43, 5, 0, Math.PI * 2);
+      g.arc( 36, -43, 5, 0, Math.PI * 2);
+      g.fill();
+
+      // Giant gold held in left hand & Blue Diamond in right hand!
+      if (!drawResultIllustration.winGold) {
+        drawResultIllustration.winGold = createItemInstance('med_gold', -38, -58, 951, -0.15);
+        drawResultIllustration.winDiamond = createItemInstance('diamond', 38, -57, 952, 0);
+        drawResultIllustration.cartGolds = [
+          createItemInstance('big_gold', -14, 24, 953, -0.2),
+          createItemInstance('med_gold',  20, 22, 954,  0.25),
+          createItemInstance('diamond',    4, 15, 955,  0)
+        ];
+      }
+      drawItem(g, drawResultIllustration.winGold, 10, true);
+      drawItem(g, drawResultIllustration.winDiamond, 10, true);
+
+      // Joyful Miner Head
+      g.fillStyle = '#f5c29b';
+      g.strokeStyle = '#472617';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.arc(0, -38, 16, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+
+      // Happy curved '^ ^' eyes
+      g.strokeStyle = '#331a0e';
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.arc(-5.5, -39, 3.2, Math.PI * 1.1, Math.PI * 1.9);
+      g.stroke();
+      g.beginPath();
+      g.arc( 5.5, -39, 3.2, Math.PI * 1.1, Math.PI * 1.9);
+      g.stroke();
+
+      // Big triumphant smile & mustache
+      g.fillStyle = '#8c2318';
+      g.beginPath();
+      g.arc(0, -32, 5.5, 0, Math.PI);
+      g.fill();
+      g.fillStyle = '#7a3b1e';
+      g.beginPath();
+      g.ellipse(-5, -33, 5, 2, -0.2, 0, Math.PI * 2);
+      g.ellipse( 5, -33, 5, 2,  0.2, 0, Math.PI * 2);
+      g.fill();
+
+      // Copper helmet + Brass Aviator Goggles + Headlamp!
+      g.fillStyle = '#e69f35';
+      g.strokeStyle = '#361c05';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.arc(0, -43, 17, Math.PI, Math.PI * 2);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      // Goggle strap & twin cyan lenses
+      g.strokeStyle = '#3b2313';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(-15, -48); g.lineTo(15, -48);
+      g.stroke();
+      [-6.5, 6.5].forEach((gx) => {
+        g.fillStyle = '#7ceeff';
+        g.strokeStyle = '#d49b35';
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.arc(gx, -48.5, 3.8, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      });
+      g.fillStyle = '#fff8bf';
+      g.beginPath();
+      g.arc(0, -56, 3.4, 0, Math.PI * 2);
+      g.fill();
+
+      // Overflowing Mine Cart in foreground!
+      drawResultIllustration.cartGolds.forEach((it) => {
+        g.save();
+        g.scale(0.68, 0.68);
+        drawItem(g, it, 10, false);
+        g.restore();
+      });
+
+      // Iron Mine Cart Tub
+      const tubGrad = g.createLinearGradient(0, 18, 0, 56);
+      tubGrad.addColorStop(0, '#555e70');
+      tubGrad.addColorStop(1, '#2c313d');
+      g.fillStyle = tubGrad;
+      g.strokeStyle = '#161920';
+      g.lineWidth = 1.8;
+      g.beginPath();
+      g.moveTo(-46, 20);
+      g.lineTo( 46, 20);
+      g.lineTo( 36, 52);
+      g.lineTo(-36, 52);
+      g.closePath();
+      g.fill();
+      g.stroke();
+
+      // Brass rim & wheels
+      g.fillStyle = '#d99f38';
+      g.fillRect(-48, 17, 96, 5);
+      g.strokeRect(-48, 17, 96, 5);
+      [-24, 24].forEach((wx) => {
+        g.fillStyle = '#8b95a6';
+        g.beginPath();
+        g.arc(wx, 55, 8, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      });
+
+      drawSparkleStar(g, -62, -26, 8, '#fff5ad', 0.95);
+      drawSparkleStar(g,  64, -20, 7, '#7ceeff', 0.95);
+      drawSparkleStar(g,   0, -76, 7, '#ffe266', 0.9);
+    } else {
+      // Sympathetic Fail Scene: Exhausted Miner Ah Shuo sitting beside a rock-filled cart & empty pocket-watch!
+      const spot = g.createRadialGradient(0, 8, 10, 0, 8, 94);
+      spot.addColorStop(0, 'rgba(130, 152, 196, 0.24)');
+      spot.addColorStop(1, 'rgba(130, 152, 196, 0)');
+      g.fillStyle = spot;
+      g.beginPath();
+      g.arc(0, 8, 94, 0, Math.PI * 2);
+      g.fill();
+
+      if (!drawResultIllustration.failStones) {
+        drawResultIllustration.failStones = [
+          createItemInstance('big_stone',   20, 16, 961, 0.12),
+          createItemInstance('small_stone', 52, 22, 962, -0.2),
+          createItemInstance('big_stone',  -66, 48, 963, 0.28),
+          createItemInstance('small_gold', -80, 66, 964, 0.1)
+        ];
+      }
+
+      // Heavy rocks piled high in cart on right side
+      g.save();
+      g.scale(0.76, 0.76);
+      drawItem(g, drawResultIllustration.failStones[0], 0, false);
+      drawItem(g, drawResultIllustration.failStones[1], 0, false);
+      g.restore();
+
+      // Iron Mine Cart on right (x = -4..62)
+      const failTub = g.createLinearGradient(0, 18, 0, 52);
+      failTub.addColorStop(0, '#4a5263');
+      failTub.addColorStop(1, '#262b36');
+      g.fillStyle = failTub;
+      g.strokeStyle = '#14171f';
+      g.lineWidth = 1.8;
+      g.beginPath();
+      g.moveTo(-6, 20);
+      g.lineTo(62, 20);
+      g.lineTo(52, 50);
+      g.lineTo( 4, 50);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#7e889c';
+      g.fillRect(-8, 17, 72, 4.5);
+      g.strokeRect(-8, 17, 72, 4.5);
+      [15, 43].forEach((wx) => {
+        g.fillStyle = '#6c7585';
+        g.beginPath();
+        g.arc(wx, 53, 7.5, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      });
+
+      // Empty Brass Pocket-Watch at 00:00 resting beside cart wheel (x = 64, y = 44)
+      g.save();
+      g.translate(64, 44);
+      g.rotate(0.22);
+      g.fillStyle = '#c49238';
+      g.fillRect(-2.5, -16, 5, 3.5);
+      g.fillStyle = '#1e1920';
+      g.strokeStyle = '#d4a248';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(0, 0, 12, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.strokeStyle = '#ff7666';
+      g.lineWidth = 1.8;
+      g.beginPath();
+      g.moveTo(0, 0); g.lineTo(0, -8);
+      g.moveTo(0, 0); g.lineTo(4, -5);
+      g.stroke();
+      g.restore();
+
+      // Slumped tired miner Ah Shuo sitting on left (-30, 22)
+      // Seated legs & boots stretched forward
+      g.strokeStyle = '#2c3d4f';
+      g.lineWidth = 8.5;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(-36, 34); g.lineTo(-18, 48);
+      g.moveTo(-24, 34); g.lineTo(-6,  49);
+      g.stroke();
+      g.fillStyle = '#3a2318';
+      g.strokeStyle = '#1a0e09';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.roundRect(-21, 43, 12, 8, 3);
+      g.roundRect( -9, 44, 12, 8, 3);
+      g.fill();
+      g.stroke();
+
+      // Torso & leather suspenders
+      g.fillStyle = '#2f5e66';
+      g.strokeStyle = '#14282c';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.roundRect(-45, 2, 34, 34, 9);
+      g.fill();
+      g.stroke();
+      g.strokeStyle = '#5e3518';
+      g.lineWidth = 3.2;
+      g.beginPath();
+      g.moveTo(-36, 4); g.lineTo(-35, 34);
+      g.moveTo(-20, 4); g.lineTo(-21, 34);
+      g.stroke();
+
+      // Drooping red neckerchief
+      g.fillStyle = '#c93728';
+      g.strokeStyle = '#4d110b';
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.moveTo(-42, 3);
+      g.quadraticCurveTo(-28, 9, -14, 3);
+      g.lineTo(-18, 10);
+      g.quadraticCurveTo(-28, 14, -40, 9);
+      g.closePath();
+      g.fill();
+      g.stroke();
+
+      // Left arm resting wearily on knee, right arm raised wiping brow!
+      g.strokeStyle = '#366b73';
+      g.lineWidth = 7.5;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(-42, 11); g.quadraticCurveTo(-48, 26, -36, 36);
+      g.moveTo(-14, 10); g.quadraticCurveTo( -4, -4, -14, -16);
+      g.stroke();
+      g.fillStyle = '#8c5327';
+      g.beginPath();
+      g.arc(-36, 36, 4.2, 0, Math.PI * 2);
+      g.arc(-14, -16, 4.2, 0, Math.PI * 2);
+      g.fill();
+
+      // Drooping head with crooked helmet & goggles
+      g.save();
+      g.translate(-28, -13);
+      g.rotate(0.14);
+      g.fillStyle = '#eab58f';
+      g.strokeStyle = '#472617';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(0, 0, 15, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+
+      // Tired '> <' / drooping eyes, chestnut mustache & sighing frown
+      g.strokeStyle = '#331a0e';
+      g.lineWidth = 1.9;
+      g.beginPath();
+      g.moveTo(-8, -2.5); g.lineTo(-3, -0.5); g.lineTo(-8, 1.2);
+      g.moveTo( 8, -2.5); g.lineTo( 3, -0.5); g.lineTo( 8, 1.2);
+      g.stroke();
+
+      g.fillStyle = '#7a3b1e';
+      g.beginPath();
+      g.ellipse(-4.5, 4.8, 4.8, 1.9, -0.25, 0, Math.PI * 2);
+      g.ellipse( 4.5, 4.8, 4.8, 1.9,  0.25, 0, Math.PI * 2);
+      g.fill();
+
+      g.beginPath();
+      g.arc(0, 9.5, 3.8, Math.PI * 1.15, Math.PI * 1.85);
+      g.stroke();
+
+      // Crooked copper helmet + goggles
+      g.save();
+      g.rotate(0.15);
+      g.fillStyle = '#bf7e26';
+      g.strokeStyle = '#361c05';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.arc(0, -5, 16, Math.PI, Math.PI * 2);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      [-5.5, 5.5].forEach((gx) => {
+        g.fillStyle = '#6ec8db';
+        g.strokeStyle = '#b88328';
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.arc(gx, -10, 3.3, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      });
+      g.restore();
+
+      // Big sweat drop on temple
+      g.fillStyle = '#8be9ff';
+      g.strokeStyle = '#1b6ca8';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(13, -3);
+      g.quadraticCurveTo(16.5, 3, 13, 6.5);
+      g.quadraticCurveTo(9.5, 3, 13, -3);
+      g.fill();
+      g.stroke();
+      g.restore();
+
+      // Heavy boulder & tiny missed gold pebble sitting on left floor
+      g.save();
+      g.scale(0.66, 0.66);
+      drawItem(g, drawResultIllustration.failStones[2], 0, false);
+      drawItem(g, drawResultIllustration.failStones[3], 0, false);
+      g.restore();
+    }
+
+    g.restore();
+  }
+
+  // Draw Win or Fail Screen Overlay
+  function drawResultOverlay(g, isWin) {
+    // Atmospheric dim backdrop over the mine
+    g.fillStyle = isWin ? 'rgba(18, 12, 8, 0.74)' : 'rgba(10, 12, 22, 0.80)';
+    g.fillRect(0, 0, STAGE_W, STAGE_H);
+
+    // Main Modal Card (x = 46..494, y = 96..626)
+    const mx = 46;
+    const my = 98;
+    const mw = 448;
+    const mh = 524;
+    drawPlaque(g, mx, my, mw, mh, isWin ? '#f2c14e' : '#7b879e');
+
+    // Header Ribbon Banner
+    const rx = 84;
+    const ry = my - 22;
+    const rw = 372;
+    const rh = 52;
+    g.save();
+    const ribGrad = g.createLinearGradient(0, ry, 0, ry + rh);
+    if (isWin) {
+      ribGrad.addColorStop(0, '#ffd859');
+      ribGrad.addColorStop(1, '#c97912');
+    } else {
+      ribGrad.addColorStop(0, '#626d82');
+      ribGrad.addColorStop(1, '#394050');
+    }
+    g.fillStyle = ribGrad;
+    g.strokeStyle = isWin ? '#fff3ad' : '#9aa5ba';
+    g.lineWidth = 2.2;
+    g.beginPath();
+    g.roundRect(rx, ry, rw, rh, 12);
+    g.fill();
+    g.stroke();
+
+    g.font = `900 26px ${FONT_FAMILY}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 4.5;
+    g.strokeStyle = isWin ? '#4a2403' : '#1b1f29';
+    const heading = isWin ? '满载而归 · 采掘过关！' : '时间耗尽 · 采掘失败';
+    g.strokeText(heading, 270, ry + rh * 0.5 + 1);
+    g.fillStyle = isWin ? '#fffbe6' : '#eef2fa';
+    g.fillText(heading, 270, ry + rh * 0.5 + 1);
+    g.restore();
+
+    // Expressive Center Illustration
+    drawResultIllustration(g, 270, 232, isWin);
+
+    // Score Breakdown Panel (y = 326..482)
+    const sx = 82;
+    const sy = 324;
+    const sw = 376;
+    const sh = 158;
+    g.fillStyle = 'rgba(12, 8, 12, 0.52)';
+    g.strokeStyle = isWin ? 'rgba(242, 193, 78, 0.45)' : 'rgba(130, 144, 170, 0.35)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.roundRect(sx, sy, sw, sh, 10);
+    g.fill();
+    g.stroke();
+
+    const rows = isWin
+      ? [
+          { label: '最终金额', val: `¥ ${game.score.toLocaleString('en-US')}`, col: '#ffd95e' },
+          { label: '目标金额', val: `¥ ${game.targetScore.toLocaleString('en-US')}（已达成）`, col: '#7dffb3' },
+          { label: '剩余时间', val: `${Math.ceil(game.timeLeft)} 秒`, col: '#fff3d6' }
+        ]
+      : [
+          { label: '当前金额', val: `¥ ${game.score.toLocaleString('en-US')}`, col: '#f5e2c4' },
+          { label: '目标金额', val: `¥ ${game.targetScore.toLocaleString('en-US')}`, col: '#cbb89d' },
+          { label: '距离目标还差', val: `¥ ${Math.max(0, game.targetScore - game.score).toLocaleString('en-US')}`, col: '#ff7666' }
+        ];
+
+    rows.forEach((r, idx) => {
+      const rowY = sy + 32 + idx * 46;
+      if (idx > 0) {
+        g.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(sx + 20, rowY - 23);
+        g.lineTo(sx + sw - 20, rowY - 23);
+        g.stroke();
+      }
+      g.font = `700 16px ${FONT_FAMILY}`;
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#cbb396';
+      g.fillText(r.label, sx + 26, rowY);
+
+      g.font = `900 20px ${FONT_FAMILY}`;
+      g.textAlign = 'right';
+      g.fillStyle = r.col;
+      g.fillText(r.val, sx + sw - 26, rowY);
+    });
+
+    // Replay Action Button
+    drawActionButton(
+      g,
+      270,
+      542,
+      236,
+      56,
+      isWin ? '再来一局' : '重新挑战',
+      isWin ? 'green' : 'gold'
+    );
+
+    g.fillStyle = '#b9a58d';
+    g.font = `700 13px ${FONT_FAMILY}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('点击屏幕或按空格键重新开始', 270, 594);
+  }
+
+  // Deterministic stars for non-3:4 extended sky surround
+  const surroundStars = (() => {
+    const r = createRng(0x778899AA);
+    const arr = [];
+    for (let i = 0; i < 48; i++) {
+      arr.push({ u: r(), v: r(), rad: 0.7 + r() * 1.3, alpha: 0.25 + r() * 0.5, star: i % 5 === 0 });
+    }
+    return arr;
+  })();
+
+  // Paint seamless illustrated mine-shaft & canyon surround when viewport is not 3:4
+  function drawExtendedSurround() {
+    if (stageLeft <= 0.5 && stageTop <= 0.5) return;
+
+    const stageRight = stageLeft + STAGE_W * stageScale;
+    const stageBottom = stageTop + STAGE_H * stageScale;
+    const horizonY = stageTop + SURFACE_Y * stageScale;
+
+    // 1. Extended Twilight Sky above horizon
+    const skyExt = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizonY));
+    skyExt.addColorStop(0.00, '#0d1322');
+    skyExt.addColorStop(0.45, '#191d32');
+    skyExt.addColorStop(0.78, '#462c3b');
+    skyExt.addColorStop(1.00, '#965138');
+    ctx.fillStyle = skyExt;
+    ctx.fillRect(0, 0, viewW, Math.max(0, horizonY));
+
+    // Subtle twilight stars across upper sky surround
+    surroundStars.forEach((st) => {
+      const sx = st.u * viewW;
+      const sy = st.v * Math.max(40, horizonY * 0.72);
+      if (sx >= stageLeft && sx <= stageRight && sy >= stageTop && sy <= stageBottom) return;
+      ctx.fillStyle = `rgba(255, 243, 212, ${st.alpha.toFixed(2)})`;
+      if (st.star) {
+        drawSparkleStar(ctx, sx, sy, st.rad * 2.4, '#fff4d2', st.alpha);
+      } else {
+        ctx.beginPath();
+        ctx.arc(sx, sy, st.rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    // Distant mesa silhouettes extending horizontally on wide screens
+    if (stageLeft > 6) {
+      ctx.fillStyle = '#2d1b27';
+      // Left wing mesa
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY);
+      ctx.lineTo(0, horizonY - 38 * stageScale);
+      ctx.lineTo(stageLeft * 0.45, horizonY - 42 * stageScale);
+      ctx.lineTo(stageLeft * 0.68, horizonY - 24 * stageScale);
+      ctx.lineTo(stageLeft, horizonY - 28 * stageScale);
+      ctx.lineTo(stageLeft, horizonY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right wing mesa
+      const rw = viewW - stageRight;
+      ctx.beginPath();
+      ctx.moveTo(stageRight, horizonY);
+      ctx.lineTo(stageRight, horizonY - 30 * stageScale);
+      ctx.lineTo(stageRight + rw * 0.35, horizonY - 26 * stageScale);
+      ctx.lineTo(stageRight + rw * 0.58, horizonY - 44 * stageScale);
+      ctx.lineTo(viewW, horizonY - 36 * stageScale);
+      ctx.lineTo(viewW, horizonY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 2. Extended Deep Subterranean Bedrock below horizon
+    const earthExt = ctx.createLinearGradient(0, Math.max(0, horizonY), 0, viewH);
+    earthExt.addColorStop(0.00, '#3a2116');
+    earthExt.addColorStop(0.32, '#241720');
+    earthExt.addColorStop(0.70, '#15101c');
+    earthExt.addColorStop(1.00, '#0c0912');
+    ctx.fillStyle = earthExt;
+    ctx.fillRect(0, Math.max(0, horizonY), viewW, Math.max(0, viewH - Math.max(0, horizonY)));
+
+    // 3. Wide-screen Timber Mine Pillars flanking the 3:4 shaft
+    if (stageLeft > 12) {
+      const beamW = Math.min(22, Math.max(10, stageLeft * 0.16));
+      [stageLeft - beamW, stageRight].forEach((bx) => {
+        const bGrad = ctx.createLinearGradient(bx, 0, bx + beamW, 0);
+        bGrad.addColorStop(0, '#3b2216');
+        bGrad.addColorStop(0.5, '#543120');
+        bGrad.addColorStop(1, '#26140c');
+        ctx.fillStyle = bGrad;
+        ctx.fillRect(bx, Math.max(0, horizonY - 8), beamW, viewH - Math.max(0, horizonY - 8));
+
+        // Iron rivets along vertical shaft timber
+        ctx.fillStyle = '#8b95a6';
+        for (let ry = horizonY + 24; ry < viewH - 16; ry += 72 * stageScale) {
+          ctx.beginPath();
+          ctx.arc(bx + beamW * 0.5, ry, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // Soft side vignette so center shaft remains focal point
+      ctx.fillStyle = 'rgba(8, 6, 14, 0.30)';
+      ctx.fillRect(0, 0, Math.max(0, stageLeft - beamW), viewH);
+      ctx.fillRect(stageRight + beamW, 0, Math.max(0, viewW - (stageRight + beamW)), viewH);
+    }
+
+    // 4. Tall-screen (e.g. modern smartphone) decorative top & bottom mine-timber trim + tactile footer badge
+    if (stageTop > 16) {
+      const bottomBand = viewH - stageBottom;
+      if (bottomBand >= 36) {
+        const pillW = Math.min(STAGE_W * stageScale * 0.82, 290);
+        const pillH = Math.min(34, bottomBand * 0.58);
+        const px = (viewW - pillW) * 0.5;
+        const py = stageBottom + (bottomBand - pillH) * 0.5;
+
+        ctx.fillStyle = 'rgba(34, 22, 19, 0.88)';
+        ctx.strokeStyle = 'rgba(212, 154, 59, 0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pillW, pillH, pillH * 0.5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#e5cba6';
+        ctx.font = `700 ${Math.max(11, Math.round(pillH * 0.40))}px ${FONT_FAMILY}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const hint = game.state === 'playing'
+          ? '轻触画面任意位置 · 立即放钩采掘'
+          : '黄金矿工 · 深岩寻金';
+        ctx.fillText(hint, viewW * 0.5, py + pillH * 0.5 + 0.5);
+      }
+    }
+  }
+
+  // Master Render Function (used identically by live game AND all 4 ?shot= modes!)
+  function render() {
+    if (!terrainCanvas) buildTerrainCache();
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, viewW, viewH);
+
+    // 1. Paint non-3:4 viewport surround if needed
+    drawExtendedSurround();
+
+    // 2. Render 540x720 logical stage
+    ctx.save();
+    ctx.translate(stageLeft, stageTop);
+    ctx.scale(stageScale, stageScale);
+    ctx.beginPath();
+    ctx.rect(0, 0, STAGE_W, STAGE_H);
+    ctx.clip();
+
+    // Cached canyon & geological strata backdrop
+    ctx.drawImage(terrainCanvas, 0, 0, STAGE_W, STAGE_H);
+
+    // Hanging oil lantern on right timber headframe
+    drawLantern(ctx, 344, 123, game.simTime);
+
+    // Underground items (uncollected)
+    for (let i = 0; i < game.items.length; i++) {
+      const it = game.items[i];
+      if (!it.collected) {
+        drawItem(ctx, it, game.simTime, false);
+      }
+    }
+
+    // Winch back & spool drum
+    drawWinchBack(ctx);
+
+    // Rope, grappling claws & grabbed treasure
+    drawHookAndRope(ctx, game.hook, game.simTime);
+
+    // Expressive Miner character operating crank
+    drawMiner(ctx, game.hook, game.simTime);
+
+    // Winch front meshing brass gears & crank handle
+    drawWinchFront(ctx, game.hook);
+
+    // Particles & floating score popups
+    drawParticlesAndPopups(ctx);
+
+    // State-specific UI layers
+    if (game.state === 'playing') {
+      drawHUD(ctx);
+    } else if (game.state === 'title') {
+      drawTitleOverlay(ctx);
+    } else if (game.state === 'win') {
+      drawHUD(ctx);
+      drawResultOverlay(ctx, true);
+    } else if (game.state === 'fail') {
+      drawHUD(ctx);
+      drawResultOverlay(ctx, false);
+    }
+
+    ctx.restore();
+
+    // Subtle brass border frame around stage when letterboxed/pillarboxed
+    if (stageLeft > 1.5 || stageTop > 1.5) {
+      ctx.strokeStyle = 'rgba(212, 154, 59, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(stageLeft, stageTop, STAGE_W * stageScale, STAGE_H * stageScale);
+    }
+
+    ctx.restore();
+  }
+
+  // Deterministic particle rng for live gameplay effects
+  const fxRng = createRng(0x517CC1B7);
+
+  function spawnGrabEffects(item) {
+    const isValuable = item.kind !== 'stone';
+    game.particles.push({
+      kind: 'ring',
+      x: item.x,
+      y: item.y,
+      vx: 0,
+      vy: 0,
+      life: 0.36,
+      maxLife: 0.36,
+      size: item.radius * 0.85,
+      color: item.kind === 'diamond' ? '#7ceeff' : (isValuable ? '#ffe270' : '#9aa3b2')
+    });
+
+    const count = item.type === 'big_gold' ? 14 : 9;
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + fxRng() * 0.4;
+      const spd = 35 + fxRng() * 75;
+      game.particles.push({
+        kind: isValuable && i % 2 === 0 ? 'glint' : 'clod',
+        x: item.x + Math.cos(ang) * item.radius * 0.5,
+        y: item.y + Math.sin(ang) * item.radius * 0.5,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 15,
+        life: 0.45 + fxRng() * 0.25,
+        maxLife: 0.7,
+        size: isValuable && i % 2 === 0 ? (4 + fxRng() * 3) : (2.2 + fxRng() * 2.2),
+        color: item.kind === 'diamond'
+          ? '#8ceeff'
+          : (isValuable && i % 2 === 0 ? '#fff099' : '#7a492c')
+      });
+    }
+  }
+
+  function spawnScoreEffects(item) {
+    const col = item.kind === 'diamond' ? '#7ceeff' : (item.kind === 'gold' ? '#ffe066' : '#cfd6e3');
+    game.popups.push({
+      text: `+¥${item.value}`,
+      x: ORIGIN_X,
+      y: 152,
+      life: 0.95,
+      maxLife: 0.95,
+      color: col
+    });
+
+    const burstCount = item.value >= 250 ? 12 : 6;
+    for (let i = 0; i < burstCount; i++) {
+      const ang = -Math.PI * (0.15 + fxRng() * 0.7);
+      const spd = 45 + fxRng() * 85;
+      game.particles.push({
+        kind: 'glint',
+        x: ORIGIN_X + (fxRng() - 0.5) * 20,
+        y: 175,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.5 + fxRng() * 0.3,
+        maxLife: 0.8,
+        size: 4 + fxRng() * 3.5,
+        color: col
+      });
+    }
+  }
+
+  // Update simulation by dt seconds
+  function updateSimulation(dt) {
+    game.simTime += dt;
+    if (game.hudPulse > 0) {
+      game.hudPulse = Math.max(0, game.hudPulse - dt * 2.8);
+    }
+
+    // Update particles & floating popups
+    for (let i = game.particles.length - 1; i >= 0; i--) {
+      const p = game.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        game.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.kind === 'clod') p.vy += 120 * dt;
+    }
+
+    for (let i = game.popups.length - 1; i >= 0; i--) {
+      const pop = game.popups[i];
+      pop.life -= dt;
+      if (pop.life <= 0) {
+        game.popups.splice(i, 1);
+        continue;
+      }
+      pop.y -= 38 * dt;
+    }
+
+    if (game.state === 'title') {
+      // Gentle ambient pendulum motion on title screen
+      game.hook.swingPhase += dt * 1.35;
+      game.hook.angle = Math.sin(game.hook.swingPhase) * 0.48;
+      game.hook.len = 86 + Math.cos(game.hook.swingPhase * 0.8) * 8;
+      return;
+    }
+
+    if (game.state !== 'playing') {
+      return;
+    }
+
+    // Countdown 60-second round timer
+    game.timeLeft = Math.max(0, game.timeLeft - dt);
+    if (game.timeLeft <= 0) {
+      game.state = game.score >= game.targetScore ? 'win' : 'fail';
+      game.stateEnterTime = game.simTime;
+      return;
+    }
+
+    const hook = game.hook;
+    if (hook.phase === 'swing') {
+      hook.swingPhase += SWING_OMEGA * dt;
+      hook.angle = Math.sin(hook.swingPhase) * MAX_SWING_ANGLE;
+      hook.len = MIN_ROPE_LEN;
+    } else if (hook.phase === 'extend') {
+      const prevLen = hook.len;
+      const nextLen = prevLen + EXTEND_SPEED * dt;
+      const sinT = Math.sin(hook.angle);
+      const cosT = Math.cos(hook.angle);
+
+      // Sub-step collision detection so fast frames never miss small diamonds
+      const steps = Math.max(2, Math.ceil((nextLen - prevLen) / 6));
+      let hitItem = null;
+      let hitLen = nextLen;
+
+      for (let s = 1; s <= steps; s++) {
+        const testLen = prevLen + ((nextLen - prevLen) * s) / steps;
+        const tipX = ORIGIN_X + sinT * (testLen + 12);
+        const tipY = ORIGIN_Y + cosT * (testLen + 12);
+
+        // Check items (nearest collision first)
+        for (let i = 0; i < game.items.length; i++) {
+          const it = game.items[i];
+          if (it.collected) continue;
+          const dist = Math.hypot(tipX - it.x, tipY - it.y);
+          if (dist <= it.hitRadius + 7) {
+            hitItem = it;
+            hitLen = testLen;
+            break;
+          }
+        }
+        if (hitItem) break;
+
+        // Check shaft wall / floor bounds
+        const rawX = ORIGIN_X + sinT * (testLen + 18);
+        const rawY = ORIGIN_Y + cosT * (testLen + 18);
+        if (rawX <= 16 || rawX >= STAGE_W - 16 || rawY >= STAGE_H - 14 || testLen >= MAX_ROPE_LEN) {
+          hook.len = testLen;
+          hook.phase = 'retract';
+          hook.grabbed = null;
+          // Tiny rock dust puff on wall bounce
+          for (let k = 0; k < 5; k++) {
+            game.particles.push({
+              kind: 'clod',
+              x: Math.max(18, Math.min(STAGE_W - 18, rawX)),
+              y: Math.min(STAGE_H - 16, rawY),
+              vx: (fxRng() - 0.5) * 60,
+              vy: -15 - fxRng() * 40,
+              life: 0.35,
+              maxLife: 0.35,
+              size: 2.2,
+              color: '#85624c'
+            });
+          }
+          return;
+        }
+      }
+
+      if (hitItem) {
+        hitItem.collected = true;
+        hook.len = Math.max(MIN_ROPE_LEN + 4, hitLen);
+        hook.grabbed = hitItem;
+        hook.phase = 'retract';
+        spawnGrabEffects(hitItem);
+      } else {
+        hook.len = nextLen;
+        hook.gearAngle += dt * 11;
+      }
+    } else if (hook.phase === 'retract') {
+      const pullSpeed = hook.grabbed ? hook.grabbed.pullSpeed : EMPTY_RETRACT_SPEED;
+      hook.len -= pullSpeed * dt;
+      hook.gearAngle -= (pullSpeed / 36) * dt;
+
+      // Ambient haul effects when pulling heavy objects!
+      if (hook.grabbed && hook.grabbed.weight >= 3.0) {
+        const grabDist = 13 + hook.grabbed.radius * 0.74;
+        const gx = ORIGIN_X + Math.sin(hook.angle) * (hook.len + grabDist);
+        const gy = ORIGIN_Y + Math.cos(hook.angle) * (hook.len + grabDist);
+
+        // Winch friction sparks
+        if (fxRng() < dt * 18) {
+          game.particles.push({
+            kind: 'spark',
+            x: ORIGIN_X + (fxRng() - 0.5) * 24,
+            y: 170 + (fxRng() - 0.5) * 10,
+            vx: (fxRng() - 0.5) * 70,
+            vy: -20 - fxRng() * 35,
+            life: 0.28 + fxRng() * 0.16,
+            maxLife: 0.44,
+            size: 2.4,
+            color: fxRng() > 0.4 ? '#ffd86b' : '#ff9442'
+          });
+        }
+
+        // Trailing soil clods & gold sparkles shaking off the heavy nugget
+        if (fxRng() < dt * 22) {
+          const isGlint = hook.grabbed.kind === 'gold' && fxRng() > 0.45;
+          game.particles.push({
+            kind: isGlint ? 'glint' : 'clod',
+            x: gx + (fxRng() - 0.5) * hook.grabbed.radius * 1.6,
+            y: gy + (fxRng() - 0.1) * hook.grabbed.radius * 0.9,
+            vx: (fxRng() - 0.5) * 24,
+            vy: 16 + fxRng() * 30,
+            life: 0.45 + fxRng() * 0.25,
+            maxLife: 0.7,
+            size: isGlint ? (4.0 + fxRng() * 2.5) : (2.2 + fxRng() * 2.2),
+            color: isGlint ? '#ffe985' : '#7d4b2d'
+          });
+        }
+      }
+
+      if (hook.len <= MIN_ROPE_LEN) {
+        hook.len = MIN_ROPE_LEN;
+        if (hook.grabbed) {
+          const item = hook.grabbed;
+          hook.grabbed = null;
+          game.score += item.value;
+          game.hudPulse = 1.0;
+          spawnScoreEffects(item);
+
+          // Reach target score -> win immediately!
+          if (game.score >= game.targetScore) {
+            hook.phase = 'swing';
+            game.state = 'win';
+            game.stateEnterTime = game.simTime;
+            return;
+          }
+        }
+        hook.phase = 'swing';
+      }
+    }
+  }
+
+  // Unified Player Action Trigger (Click / Touch / Spacebar)
+  function handlePlayerTrigger() {
+    if (isStaticShot) return;
+
+    if (game.state === 'title') {
+      resetRound(0);
+      game.state = 'playing';
+      game.stateEnterTime = game.simTime;
+      return;
+    }
+
+    if (game.state === 'playing') {
+      if (game.hook.phase === 'swing') {
+        game.hook.phase = 'extend';
+      }
+      return;
+    }
+
+    if (game.state === 'win' || game.state === 'fail') {
+      // Brief 0.28s guard prevents an accidental double-tap right at round end from skipping the result screen
+      if (game.simTime - game.stateEnterTime < 0.28) return;
+      resetRound(game.roundIndex + 1);
+      game.state = 'playing';
+      game.stateEnterTime = game.simTime;
+    }
+  }
+
+  // Resize handler supporting desktop, mobile, and non-3:4 screens cleanly
+  function updateViewportSize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    viewW = Math.max(1, window.innerWidth || STAGE_W);
+    viewH = Math.max(1, window.innerHeight || STAGE_H);
+    canvas.width = Math.max(1, Math.round(viewW * dpr));
+    canvas.height = Math.max(1, Math.round(viewH * dpr));
+    stageScale = Math.min(viewW / STAGE_W, viewH / STAGE_H);
+    stageLeft = (viewW - STAGE_W * stageScale) * 0.5;
+    stageTop = (viewH - STAGE_H * stageScale) * 0.5;
+    render();
+  }
+
+  window.addEventListener('resize', updateViewportSize);
+
+  // Input listeners (sandbox-safe, pointer + fallback touch/mouse + Spacebar)
+  if (!isStaticShot) {
+    if (window.PointerEvent) {
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        window.focus();
+        handlePlayerTrigger();
+      }, { passive: false });
+    } else {
+      let lastTouchTime = 0;
+      canvas.addEventListener('touchstart', (e) => {
+        lastTouchTime = performance.now();
+        e.preventDefault();
+        handlePlayerTrigger();
+      }, { passive: false });
+      canvas.addEventListener('mousedown', (e) => {
+        if (performance.now() - lastTouchTime < 450) return;
+        if (e.button !== 0) return;
+        handlePlayerTrigger();
+      });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.key === ' ' || e.keyCode === 32) {
+        e.preventDefault();
+        if (!e.repeat) {
+          handlePlayerTrigger();
+        }
+      }
+    });
+  }
+
+  // Initialize game & render
+  buildTerrainCache();
+
+  if (isStaticShot) {
+    setupStaticShot(shotMode);
+    updateViewportSize();
+  } else {
+    resetRound(0);
+    game.state = 'title';
+    game.simTime = 0;
+    updateViewportSize();
+
+    let lastTs = performance.now();
+    function frame(now) {
+      const rawDt = (now - lastTs) / 1000;
+      lastTs = now;
+      const dt = Math.max(0, Math.min(0.05, rawDt));
+      updateSimulation(dt);
+      render();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>

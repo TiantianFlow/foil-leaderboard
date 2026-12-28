@@ -1,0 +1,19 @@
+{
+  "id": "gold-miner-agy-gemini-carbon-high-v2.6",
+  "task": "V-01",
+  "release": "v2.6",
+  "revision": 1,
+  "network": "open",
+  "contestant": "agy-gemini-carbon-high",
+  "date": "2026-12-27",
+  "stage": "official",
+  "shots": [
+    "title",
+    "grab",
+    "win",
+    "fail"
+  ],
+  "page": "game/index.html",
+  "title": "黄金矿工",
+  "titleEn": "Gold miner"
+}
