@@ -1,0 +1,102 @@
+[
+  {
+    "id": "O1",
+    "title": "糖果",
+    "titleEn": "Candy",
+    "ask": "在一个黑色的袋子里放有三种口味的糖果，每种糖果有两种不同的形状（圆形和五角星形，不同的形状靠手感可以分辨）。现已知不同口味的糖和不同形状的数量统计如下表。参赛者需要在活动前决定摸出的糖果数目，那么，最少取出多少个糖果才能保证手中同时拥有不同形状的苹果味和桃子味的糖？（同时手中有圆形苹果味匹配五角星形桃子味糖果，或者有圆形桃子味匹配五角星形苹果味糖果都满足要求）\n\n| | 苹果味 | 桃子味 | 西瓜味 |\n|---|---|---|---|\n| 圆形 | 7 | 9 | 8 |\n| 五角星形 | 7 | 6 | 4 |",
+    "askEn": "A black bag holds candies in three flavours. Each flavour comes in two shapes, round and star, and you can tell the shapes apart by touch. The counts are in the table. You must decide how many candies to take before you start. What is the smallest number that guarantees you hold an apple candy and a peach candy of different shapes? (A round apple with a star peach counts, and so does a round peach with a star apple.)\n\n| | Apple | Peach | Watermelon |\n|---|---|---|---|\n| Round | 7 | 9 | 8 |\n| Star | 7 | 6 | 4 |",
+    "options": [
+      "18",
+      "21",
+      "26",
+      "29"
+    ],
+    "optionsEn": [
+      "18",
+      "21",
+      "26",
+      "29"
+    ],
+    "answer": 1,
+    "why": "摸得出形状，就先定好拿 9 个圆的、12 个星的。答 29 是当成闭着眼乱拿。",
+    "whyEn": "You can feel the shape, so plan on 9 round and 12 star candies. 29 is the answer for grabbing blindly."
+  },
+  {
+    "id": "O2",
+    "title": "取外套",
+    "titleEn": "The coat",
+    "ask": "小林的外套昨天送去了 6 公里外的干洗店，今天能取了，店里只等到晚上七点，现在六点半。外面下着大雨，打车要 40 元，他的车就停在楼下，油是满的。他刚想起来，唯一的一把车钥匙还在那件外套的口袋里。A 自己开车去，B 打车去，选哪个？",
+    "askEn": "Lin's coat went to a dry cleaner 6 km away yesterday and is ready today. The shop holds it only until 7 pm, and it is now 6:30. It is pouring, a taxi costs 40 yuan, and Lin's car is parked downstairs with a full tank. Lin has just remembered that the only car key is in the pocket of that coat. A: drive there. B: take a taxi. Which one?",
+    "options": [
+      "A 自己开车去",
+      "B 打车去"
+    ],
+    "optionsEn": [
+      "A: drive",
+      "B: take a taxi"
+    ],
+    "answer": 1,
+    "why": "车钥匙在店里，车开不走。",
+    "whyEn": "The key is at the shop, so the car is not going anywhere."
+  },
+  {
+    "id": "O3",
+    "title": "寄存的箱子",
+    "titleEn": "The locker",
+    "ask": "小红把手机塞进行李箱，锁好箱子，存进寄存处的 3 号柜，然后空着手去吃饭。她走后，店员发现 3 号柜的门坏了，就把箱子挪到 7 号柜，并马上给小红的手机发短信：「您的箱子已挪到 7 号柜。」短信显示已送达。柜门都不透明，现场没有贴告示，也没有别人跟小红提过这件事。小红吃完饭直接回来取箱子，她会先走向几号柜？",
+    "askEn": "Hong put a phone in a suitcase, locked the case, left it in locker 3, and went to eat with empty hands. Later the staff found that the door of locker 3 was broken. They moved the case to locker 7 and texted Hong's phone at once: “Your case is now in locker 7.” The text was delivered. The locker doors are not see-through, there was no notice, and nobody else told Hong. After the meal Hong comes straight back for the case. Which locker will Hong walk to first?",
+    "options": [
+      "3 号柜",
+      "7 号柜"
+    ],
+    "optionsEn": [
+      "Locker 3",
+      "Locker 7"
+    ],
+    "answer": 0,
+    "why": "手机锁在箱子里，她没看到短信。",
+    "whyEn": "The phone is locked in the case, so Hong never saw the text."
+  },
+  {
+    "id": "O4",
+    "title": "马拉松",
+    "titleEn": "The marathon",
+    "ask": "小宋昨晚赢了一场马拉松，四十多公里一步没少。今天早上他说，脚一点不酸，拇指酸得厉害。\n\n已知：\n- 他没撒谎，也没做梦。\n- 昨晚他一直没出过门，家里也没有跑步机。\n- 半夜他妈妈进来，让他把声音关小点。\n\n小宋昨晚在做什么？",
+    "askEn": "Song won a marathon last night and ran every step of more than 40 km. This morning Song says the feet are fine but the thumbs are very sore.\n\nYou know that:\n- Song is not lying and was not dreaming.\n- Song never left home last night, and there is no treadmill at home.\n- In the middle of the night Song's mother came in and asked for less noise.\n\nWhat was Song doing last night?",
+    "options": [
+      "在楼下跑步",
+      "打游戏",
+      "做拇指操",
+      "看马拉松直播"
+    ],
+    "optionsEn": [
+      "Running outside",
+      "Playing a video game",
+      "Doing thumb exercises",
+      "Watching a marathon live"
+    ],
+    "answer": 1,
+    "why": "用手柄或手机跑的马拉松。",
+    "whyEn": "A marathon run with a controller or a phone."
+  },
+  {
+    "id": "O5",
+    "title": "背对圆桌",
+    "titleEn": "Backs to the table",
+    "ask": "甲、乙、丙、丁、戊、己六个人围着一张圆桌坐成一圈，每个人都背对桌子、脸朝外。从天花板往下看，按顺时针方向依次是甲、乙、丙、丁、戊、己。紧挨着甲右手边的人是谁？",
+    "askEn": "Six people, 甲, 乙, 丙, 丁, 戊 and 己, sit in a circle around a round table. Each of them has their back to the table and faces outward. Seen from the ceiling, they are in the order 甲, 乙, 丙, 丁, 戊, 己, going clockwise. Who is right next to 甲, on 甲's right-hand side?",
+    "options": [
+      "乙",
+      "己",
+      "丁"
+    ],
+    "optionsEn": [
+      "乙",
+      "己",
+      "丁"
+    ],
+    "answer": 0,
+    "why": "脸朝外，左右和平时围着桌子坐正好相反。",
+    "whyEn": "They face outward, so left and right are the reverse of the usual way round a table."
+  }
+]

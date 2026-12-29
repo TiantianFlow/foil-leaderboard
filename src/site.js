@@ -99,8 +99,36 @@
     open(item(p.get('a'))?.challenge ?? db.challenges[0].id, p.get('a'), p.get('b'), p.get('view'));
   }
 
-  const init = (root) => { filters(root); duel(root); compare(root); };
-  document.addEventListener('click', (e) => { const g = e.target.closest('.play'); if (g) startGame(g); const a = e.target.closest('[data-set-a]'); if (bundled) { delete pending.a; if (a) pending.a = a.dataset.setA; } });
+  // 存成图片：把那张 SVG 画到画布上，导出 PNG
+  function save(btn) {
+    const svg = $('svg.scorecard', btn.closest('[data-shot], .mine')); const [, , w, h] = svg.getAttribute('viewBox').split(' ').map(Number); const copy = svg.cloneNode(true); copy.setAttribute('width', w); copy.setAttribute('height', h);
+    const img = new Image(); img.onload = () => { const c = el('canvas', { width: w, height: h }); c.getContext('2d').drawImage(img, 0, 0, w, h); c.toBlob((b) => { const a = el('a', { href: URL.createObjectURL(b), download: `${btn.dataset.save}.png` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }); };
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+  }
+
+  function play(root) {
+    const box = $('[data-play]', root); if (!box) return;
+    const { totals, beat, marks } = JSON.parse($('script', box).textContent); const items = $$('.puzzles > li', box); const mine = $('.mine', box);
+    const finish = () => {
+      const ok = items.filter((li) => $('.options .right.picked', li)).length; const vars = { ok, n: totals.filter((x) => x < ok).length, same: totals.filter((x) => x === ok).length }; const said = totals.length ? fill(beat, vars) : '';
+      $('[data-score]', mine).textContent = fill($('[data-score]', mine).dataset.score, vars) + said;
+      const holder = $('.shot', mine); holder.replaceChildren($('template', mine).content.cloneNode(true));
+      for (const n of $$('text, tspan', holder)) for (const k of n.childNodes) if (k.nodeType === 3) k.data = fill(k.data, { ok, beat: said, ...Object.fromEntries(items.map((li, i) => [`m${i}`, marks[$('.options .right.picked', li) ? 0 : 1]])) });
+      for (const n of $$('text', holder)) if (n.textContent === marks[1]) n.setAttribute('fill', '#ff7d74');
+      mine.hidden = false; mine.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    items.forEach((li) => $$('.options button', li).forEach((b, i, all) => {
+      b.onclick = () => {
+        const right = Number(li.dataset.answer); const v = $('.verdict', li); all.forEach((x, j) => { x.disabled = true; x.classList.toggle('right', j === right); }); b.classList.add('picked');
+        v.textContent = i === right ? v.dataset.hit : v.dataset.miss; v.classList.toggle('ok', i === right); $('.reveal', li).hidden = false;
+        if (items.every((x) => $('.picked', x))) finish();
+      };
+    }));
+    $('[data-again]', box).onclick = () => { $$('.options button', box).forEach((b) => { b.disabled = false; b.className = ''; }); $$('.reveal', box).forEach((r) => { r.hidden = true; }); mine.hidden = true; items[0].scrollIntoView({ behavior: 'smooth' }); };
+  }
+
+  const init = (root) => { filters(root); duel(root); compare(root); play(root); };
+  document.addEventListener('click', (e) => { const g = e.target.closest('.play'); if (g) startGame(g); const s = e.target.closest('[data-save]'); if (s) save(s); const a = e.target.closest('[data-set-a]'); if (bundled) { delete pending.a; if (a) pending.a = a.dataset.setA; } });
 
   if (bundled) {
     const main = $('#main'); const base = document.title; let shown = 'home'; let shownLang = 'zh';

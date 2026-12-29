@@ -20,6 +20,17 @@
     "ruleEn": "Each sitting is a pass or a miss. A pass scores 1; the board sums every skill."
   },
   {
+    "id": "quiz",
+    "name": "脑筋急转弯",
+    "nameEn": "Brain teasers",
+    "scoring": "count",
+    "unit": "question",
+    "about": "算最坏、老题新考、海龟汤。不写代码，不查资料，只看脑子转不转得过弯。",
+    "aboutEn": "Worst cases, old riddles with a twist, strange stories. No code, no lookups, just thinking.",
+    "rule": "每题只考一遍，答对得 1 分。",
+    "ruleEn": "One try per question, one point for each right answer."
+  },
+  {
     "id": "visual",
     "name": "视觉题",
     "nameEn": "Visual",

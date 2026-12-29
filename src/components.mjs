@@ -16,13 +16,15 @@ export function lamps(rounds, points, lang = 'zh') {
 }
 
 // 数场次的题型不画灯，写过了几场、考了几场。全过是绿的。
-export const tallyMark = (x, lang = 'zh') => { const label = t(lang, 'tallyLabel', { n: x.sat, pass: x.passed }); return html`<span class="tally ${x.passed === x.sat ? 'all' : x.passed ? '' : 'zero'}" role="img" aria-label="${label}" title="${label}"><b>${x.passed}</b>/${x.sat}</span>`; };
+export const tallyMark = (x, lang = 'zh', q = '') => { const label = t(lang, `tallyLabel${q}`, { n: x.sat, pass: x.passed }); return html`<span class="tally ${x.passed === x.sat ? 'all' : x.passed ? '' : 'zero'}" role="img" aria-label="${label}" title="${label}"><b>${x.passed}</b>/${x.sat}</span>`; };
 export const isCount = (db, bank) => db.by.types.get(bank.type).scoring === 'count';
+// 按题数算的题型（types.json 里 unit 写 question），文案说“题”不说“场”，用名字末尾带 Q 的那一套。
+export const unitOf = (db, bank) => (db.by.types.get(bank.type).unit === 'question' ? 'Q' : '');
 // 题型加版本号，如“代码题 v2.6”“带队题 V1”。
 export const bankName = (db, bank) => `${db.by.types.get(bank.type).name} ${bank.label}`;
 export const taskName = (bank, id) => bank.list.find((x) => x.id === id)?.name ?? id;
 
-export const legend = (db, bank) => { const lang = langOf(db); return bank && isCount(db, bank) ? html`<ul class="legend"><li><span class="tally all"><b>3</b>/3</span>${t(lang, 'legendAll')}</li><li><span class="tally"><b>2</b>/3</span>${t(lang, 'legendTally')}</li></ul>` : html`<ul class="legend"><li><i class="lamp hit">3</i>${t(lang, 'legendHit')}</li><li><i class="lamp off"></i>${t(lang, 'legendOff')}</li><li><i class="lamp miss"></i>${t(lang, 'legendMiss')}</li><li><i class="lamp unused"></i>${t(lang, 'legendUnused')}</li><li><i class="none">${t(lang, 'unsat')}</i>${t(lang, 'legendNone')}</li></ul>`; };
+export const legend = (db, bank) => { const lang = langOf(db); return bank && isCount(db, bank) ? html`<ul class="legend"><li><span class="tally all"><b>3</b>/3</span>${t(lang, `legendAll${unitOf(db, bank)}`)}</li><li><span class="tally"><b>2</b>/3</span>${t(lang, `legendTally${unitOf(db, bank)}`)}</li></ul>` : html`<ul class="legend"><li><i class="lamp hit">3</i>${t(lang, 'legendHit')}</li><li><i class="lamp off"></i>${t(lang, 'legendOff')}</li><li><i class="lamp miss"></i>${t(lang, 'legendMiss')}</li><li><i class="lamp unused"></i>${t(lang, 'legendUnused')}</li><li><i class="none">${t(lang, 'unsat')}</i>${t(lang, 'legendNone')}</li></ul>`; };
 
 export const tierTag = (tier) => html`<span class="tier" style="--t:${tier.color}">${tier.name}</span>`;
 
@@ -47,7 +49,7 @@ export function record(db, id) {
     if (type.scoring === 'works') continue;
     for (const bank of versions(db, type.id).reverse()) {
       const s = summary(db, bank.id, id); const name = bankName(db, bank);
-      if (s.attempts.length) parts.push(t(lang, 'recordScore', { bank: name, points: num(s.points), max: s.max, live: stillIn(db, bank.id, id) ? t(lang, 'recordLive') : '', cov: coverage(s, lang) }));
+      if (s.attempts.length) parts.push(t(lang, 'recordScore', { bank: name, points: num(s.points), max: s.max, live: stillIn(db, bank.id, id) ? t(lang, 'recordLive') : '', cov: coverage(s, lang, unitOf(db, bank)) }));
       else if (bank.status === 'running' && bank.roster?.includes(id)) parts.push(t(lang, 'recordRunning', { bank: name }));
       if (s.attempts.length) break;
     }
@@ -98,20 +100,20 @@ export function whoLink(db, ctx, id) {
 // 灯板：行是选手，列是题目，格子里每行一场，最后一列是得分。没人考过的题不占列。
 export function matrix(db, ctx, bank, ids) {
   const lang = langOf(db); const count = isCount(db, bank); const tasks = bank.sat ?? bank.tasks;
-  const top = (task) => (count ? html`<th scope="col">${taskName(bank, task)}<small>${t(lang, 'sittingsN', { n: bank.worth.get(task) })}</small></th>` : html`<th scope="col"><a href="${ctx.url(`tasks/${task}.html`)}">${task}</a><small>${tierOf(db, bank.id, task).name}</small></th>`);
+  const top = (task) => (count ? html`<th scope="col">${taskName(bank, task)}<small>${t(lang, `sittingsN${unitOf(db, bank)}`, { n: bank.worth.get(task) })}</small></th>` : html`<th scope="col"><a href="${ctx.url(`tasks/${task}.html`)}">${task}</a><small>${tierOf(db, bank.id, task).name}</small></th>`);
   return html`<div class="scroll"><table class="matrix ${count ? 'count' : tasks.length > 8 ? 'wide' : ''}"><thead><tr><th scope="col">${t(lang, 'colContestant')}</th>${tasks.map(top)}<th scope="col" class="r">${t(lang, 'colScore')}</th></tr></thead><tbody>
 ${ids.map((id) => {
     const s = summary(db, bank.id, id);
     return html`<tr><th scope="row">${whoLink(db, ctx, id)}</th>${tasks.map((task) => {
       const p = s.perTask.get(task);
-      return html`<td>${p ? p.attempts.map((a) => (count ? tallyMark(a, lang) : lamps(a.rounds, a.tier.points, lang))) : html`<span class="none">${t(lang, 'unsat')}</span>`}</td>`;
+      return html`<td>${p ? p.attempts.map((a) => (count ? tallyMark(a, lang, unitOf(db, bank)) : lamps(a.rounds, a.tier.points, lang))) : html`<span class="none">${t(lang, 'unsat')}</span>`}</td>`;
     })}<td class="r score">${s.attempts.length ? html`<b>${num(s.points)}</b><small>/${s.max}</small>` : html`<small>${t(lang, 'waiting')}</small>`}</td></tr>`;
   })}</tbody></table></div>`;
 }
 
 // 考了多少：考满的写“15 题全考完”，整套考过几遍才写取几场平均。数场次的题型写场数。
-export function coverage(s, lang = 'zh') {
-  if (s.attempts.some((x) => !x.rounds)) { const all = [...s.release.worth.values()].reduce((a, b) => a + b, 0); return s.full ? t(lang, 'sittingsFull', { n: all }) : t(lang, 'sittingsPartial', { n: s.max, all }); }
+export function coverage(s, lang = 'zh', q = '') {
+  if (s.attempts.some((x) => !x.rounds)) { const all = [...s.release.worth.values()].reduce((a, b) => a + b, 0); return s.full ? t(lang, `sittingsFull${q}`, { n: all }) : t(lang, `sittingsPartial${q}`, { n: s.max, all }); }
   if (!s.full) return t(lang, 'coveragePartial', { n: s.covered.length, all: s.release.tasks.length });
   const { sittings } = totals(s);
   return `${t(lang, 'coverageFull', { n: s.covered.length })}${sittings === 1 ? '' : sittings ? t(lang, 'coverageAvgN', { n: sittings }) : t(lang, 'coverageAvg')}`;

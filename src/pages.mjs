@@ -1,5 +1,6 @@
 import { hero, logo } from './art.mjs';
-import { bankName, costText, coverage, date, duration, idCard, isCount, lamps, legend, matrix, num, radar, reading, revision, stageTag, tallyMark, taskName, tierTag, usd, who, whoLink, workCard, workTask } from './components.mjs';
+import { playPage } from './play.mjs';
+import { bankName, costText, coverage, date, duration, idCard, isCount, lamps, legend, matrix, num, radar, reading, revision, stageTag, tallyMark, taskName, tierTag, unitOf, usd, who, whoLink, workCard, workTask } from './components.mjs';
 import { ability } from './lib/ability.mjs';
 import { latest, versions } from './lib/data.mjs';
 import { html, json, range, raw } from './lib/html.mjs';
@@ -29,7 +30,7 @@ const people = (db, bank) => {
   return [...ids, ...(bank.roster ?? []).filter((x) => !ids.includes(x))];
 };
 const hardest = (db, bank) => sat(bank).map((task) => ({ t: task, ...tally(attempts(db, { release: bank.id, task })) })).filter((x) => x.n > 2).sort((a, b) => a.pass / a.n - b.pass / b.n)[0];
-const finding = (db, bank) => { const h = hardest(db, bank); return h ? tx(db, h.pass ? 'findingSome' : 'findingZero', { task: taskName(bank, h.t), n: h.n, pass: h.pass }) : tx(db, 'findingNone', { bank: bankName(db, bank) }); };
+const finding = (db, bank) => { const h = hardest(db, bank); const q = unitOf(db, bank); return h ? tx(db, (h.pass ? 'findingSome' : 'findingZero') + q, { task: taskName(bank, h.t), n: h.n, pass: h.pass, rate: pct(h.pass / h.n) }) : tx(db, 'findingNone', { bank: bankName(db, bank) }); };
 
 // 还在考的大版本，在成绩上面写一行考到哪了。
 const missing = (db, bank, x) => (x.left.length > 3 ? tx(db, 'leftMany', { n: x.left.length }) : tx(db, 'leftSome', { tasks: joinList(db, x.left.map((id) => taskName(bank, id))) }));
@@ -41,7 +42,7 @@ function live(db, bank) {
 function rankRows(db, ctx, bankId, board, limit, brief) {
   const lang = langOf(db); const { ranked } = rank(db, bankId, board); const fmt = METRIC_FMT[board.metric];
   const top = Math.max(...ranked.map((x) => x.value)); const full = board.metric === 'points' ? maxPoints(db, bankId) : board.metric === 'firstPassRate' ? 1 : top;
-  return html`<ol class="ranks">${ranked.slice(0, limit).map((x) => html`<li class="${x.rank === 1 ? 'first' : ''}"><span class="no">${x.rank}</span>${whoLink(db, ctx, x.id)}<span class="bar"><i style="width:${Math.max(2, (x.value / full) * 100).toFixed(1)}%"></i></span><span class="val"><b>${fmt(x.value)}${brief && html`<small>/${full}</small>`}</b>${brief ? '' : html`${PER_POINT[board.metric] && html`<small>${tx(db, 'perPoint')}</small>`}<small>${`${board.metric === 'points' ? tx(db, 'fullMarks', { n: full }) : ''}${coverage(x.s, lang)}${PER_POINT[board.metric] ? tx(db, 'totalAlso', { v: PER_POINT[board.metric](totals(x.s)) }) : ''}`.replaceAll(' ', '\u00a0')}</small>`}</span></li>`)}</ol>`;
+  return html`<ol class="ranks">${ranked.slice(0, limit).map((x) => html`<li class="${x.rank === 1 ? 'first' : ''}"><span class="no">${x.rank}</span>${whoLink(db, ctx, x.id)}<span class="bar"><i style="width:${Math.max(2, (x.value / full) * 100).toFixed(1)}%"></i></span><span class="val"><b>${fmt(x.value)}${brief && html`<small>/${full}</small>`}</b>${brief ? '' : html`${PER_POINT[board.metric] && html`<small>${tx(db, 'perPoint')}</small>`}<small>${`${board.metric === 'points' ? tx(db, 'fullMarks', { n: full }) : ''}${coverage(x.s, lang, unitOf(db, x.s.release))}${PER_POINT[board.metric] ? tx(db, 'totalAlso', { v: PER_POINT[board.metric](totals(x.s)) }) : ''}`.replaceAll(' ', '\u00a0')}</small>`}</span></li>`)}</ol>`;
 }
 
 // 首页最上面的总榜：每个题型一栏，都是最新版。加了题型，这里自己多一栏。
@@ -58,6 +59,7 @@ function home(db, ctx) {
   return html`<section class="hero"><div class="in"><div><h1>${tx(db, 'heroTitle')}</h1><p>${tx(db, 'heroLead')}</p>
 <p class="actions"><a class="btn light" href="${ctx.url(boardsHome(db))}">${tx(db, 'heroBoard')}</a><a class="btn ghost" href="${ctx.url('rules.html')}">${tx(db, 'heroRules')}</a></p></div></div>${hero(langOf(db))}</section>
 <section class="band"><div class="in podiums">${db.types.map((x) => podium(db, ctx, x))}</div></section>
+${db.puzzles.length ? html`<section class="band tint play-band"><div class="in"><div><h2>${tx(db, 'playTitle')}</h2><p class="lead">${tx(db, 'playBand')}</p></div><a class="btn" href="${ctx.url('play.html')}">${tx(db, 'playCta')}</a></div></section>` : ''}
 ${scored.map((bank) => { const boards = boardsOf(db, bank).filter((b) => b.id !== db.site.defaultBoard); return html`${section(bank, '')}
 ${boards.length ? html`<section class="band"><div class="in"><h2>${tx(db, 'otherBoards', { bank: bankName(db, bank) })}</h2><p class="lead">${tx(db, 'homeBoardsLead', { rest: progress(db, bank.id)?.going.length ? tx(db, 'stillRunningSkip') : tx(db, 'incompleteSkip') })}</p><div class="quad">${boards.map((b) => html`<div class="mini"><h3><a href="${ctx.url(boardRoute(bank.id, b.id))}">${b.title}</a></h3>${rankRows(db, ctx, bank.id, b, 3)}</div>`)}</div></div></section>` : ''}`; })}
 ${running.map((b) => section(b, html`<p class="lead">${b.summary}${langOf(db) === 'en' ? ' ' : ''}${finding(db, b)}${tx(db, 'liveEnd')}</p>`))}
@@ -101,7 +103,7 @@ function otherLevels(db, bank) {
 // 一个大版本的清单，写成一句话。
 const itemName = (db, id) => db.by.challenges.get(id)?.name ?? id;
 function menu(db, b) {
-  if (isCount(db, b)) return tx(db, 'menuCount', { n: b.tasks.length, all: maxPoints(db, b.id) });
+  if (isCount(db, b)) return tx(db, `menuCount${unitOf(db, b)}`, { n: b.tasks.length, all: maxPoints(db, b.id) });
   if (b.archive) return tx(db, 'menuArchive', { n: b.tasks.length });
   const visual = b.visuals.length ? tx(db, 'menuVisual', { n: b.visuals.length, names: b.visuals.map((x) => itemName(db, x.id)).join(tx(db, 'nameJoin')) }) : '';
   const newer = [...new Set(b.list.map((x) => x.revision))].filter((n) => n > 1).sort().map((n) => tx(db, 'menuNewer', { tasks: joinList(db, b.list.filter((x) => x.revision === n).map((x) => itemName(db, x.id))), rev: revision(n, langOf(db)) }));
@@ -139,8 +141,8 @@ const boardHead = (db, ctx, bank, board) => html`<div class="tabrow">${typeTabs(
 
 function bankPage(db, ctx, bank) {
   const all = attempts(db, { release: bank.id }); const counted = isCount(db, bank); const runs = runsOf(db, bank.id).sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
-  const rate = (a, color) => { const r = passRate(a); const { n, pass } = tally(a); return html`<span class="bar"><i style="width:${r == null ? 0 : Math.max(1, r * 100)}%;background:${color}"></i></span><span class="val">${r == null ? html`<small>${tx(db, 'waiting')}</small>` : html`<b>${pct(r)}</b><small>${tx(db, 'passCount', { n, pass })}</small>`}</span>`; };
-  return html`${head(bankName(db, bank), bank.summary, boardHead(db, ctx, bank))}
+  const rate = (a, color) => { const r = passRate(a); const { n, pass } = tally(a); return html`<span class="bar"><i style="width:${r == null ? 0 : Math.max(1, r * 100)}%;background:${color}"></i></span><span class="val">${r == null ? html`<small>${tx(db, 'waiting')}</small>` : html`<b>${pct(r)}</b><small>${tx(db, `passCount${unitOf(db, bank)}`, { n, pass })}</small>`}</span>`; };
+  return html`${head(bankName(db, bank), bank.summary, html`${boardHead(db, ctx, bank)}${bank.type === 'quiz' && db.puzzles.length ? html`<p class="actions"><a class="btn" href="${ctx.url('play.html')}">${tx(db, 'playCta')}</a></p>` : ''}`)}
 <section class="box"><div class="in"><div class="split"><h2>${finding(db, bank)}</h2>${legend(db, bank)}</div>${live(db, bank)}${matrix(db, ctx, bank, people(db, bank))}</div></section>
 <section class="band"><div class="in"><h2>${tx(db, counted ? 'skillsTitle' : 'tasksTitle')}</h2><p class="lead">${menu(db, bank)}<a href="${ctx.url('rules.html', null, 'versions')}">${tx(db, 'howRevisions')}</a></p><div class="gradient">${counted
     ? bank.list.filter((x) => sat(bank).includes(x.id)).map((x) => html`<div class="grow skill"><b>${x.name}</b><span>${x.about}</span>${rate(all.filter((y) => y.task === x.id), 'var(--ink)')}</div>`)
@@ -151,7 +153,7 @@ ${runs.length ? html`<section class="band tint"><div class="in"><h2>${tx(db, cou
 
 function runTable(db, ctx, runs, { solo, home } = {}) {
   const lang = langOf(db);
-  return html`<ul class="runs">${runs.map((r) => html`<li id="${r.id}" class="${r.status}">${solo ? html`<b class="run-bank"><a href="${ctx.url(`banks/${r.release}.html`)}">${bankName(db, db.by.releases.get(r.release))}</a></b>` : whoLink(db, ctx, r.contestant)}<span class="run-tasks">${r.results.map((x) => (x.rounds ? html`<a href="${ctx.url(`tasks/${x.task}.html`)}">${x.task}${lamps(x.rounds, perRound(db, home ?? r.release, x.task), lang)}</a>` : html`<span>${taskName(db.by.releases.get(home ?? r.release), x.task)}${tallyMark(x, lang)}</span>`))}</span>
+  return html`<ul class="runs">${runs.map((r) => html`<li id="${r.id}" class="${r.status}">${solo ? html`<b class="run-bank"><a href="${ctx.url(`banks/${r.release}.html`)}">${bankName(db, db.by.releases.get(r.release))}</a></b>` : whoLink(db, ctx, r.contestant)}<span class="run-tasks">${r.results.map((x) => (x.rounds ? html`<a href="${ctx.url(`tasks/${x.task}.html`)}">${x.task}${lamps(x.rounds, perRound(db, home ?? r.release, x.task), lang)}</a>` : html`<span>${taskName(db.by.releases.get(home ?? r.release), x.task)}${tallyMark(x, lang, unitOf(db, db.by.releases.get(home ?? r.release)))}</span>`))}</span>
 <span class="run-meta"><span>${date(r.date)}</span>${r.status === 'valid' && html`<span>${tx(db, 'timeUsed', { v: duration(r.seconds) })}</span><span>${costText(r, lang)}</span>`}</span>${r.note && html`<p>${r.note}</p>`}</li>`)}</ul>`;
 }
 
@@ -200,7 +202,7 @@ function contestantPage(db, ctx, c) {
   const waiting = db.releases.filter((b) => b.status !== 'scored' && b.roster?.includes(c.id) && !attempts(db, { release: b.id, contestant: c.id }).length);
   return html`${crumbs(db, ctx, [[tx(db, 'crumbContestants'), 'contestants.html'], [w.short]])}
 <section class="profile"><div class="in">${idCard(db, ctx, c.id, { big: true })}<div><h1>${w.model.name}</h1><p class="lead">${tx(db, 'enteredWith', { harness: w.harness.name, effort: w.effort.name })}</p>
-${db.releases.slice().reverse().map((b) => { const s = summary(db, b.id, c.id); if (!s.attempts.length) return ''; return html`<div class="facts"><div><b>${num(s.points)}<small>/${s.max}</small></b><span>${tx(db, 'scoreOf', { bank: bankName(db, b) })}</span></div>${isCount(db, b) ? html`<div><b>${s.max}<small>/${maxPoints(db, b.id)}</small></b><span>${tx(db, 'sittingsSat')}</span></div>` : html`<div><b>${s.covered.length}<small>/${b.tasks.length}</small></b><span>${tx(db, 'tasksSat')}</span></div><div><b>${pct(metrics.firstPassRate(s))}</b><span>${tx(db, 'firstPassRate')}</span></div>`}</div><p class="ranklines">${s.full ? boardsOf(db, b).map((board) => { const x = rank(db, b.id, board).ranked.find((y) => y.id === c.id); return x && html`<a href="${ctx.url(boardRoute(b.id, board.id))}">${tx(db, 'boardRank', { board: board.name, n: x.rank })}</a>`; }) : html`<span>${stillIn(db, b.id, c.id) ? tx(db, 'stillContestant', { bank: bankName(db, b), left: missing(db, b, stillIn(db, b.id, c.id)) }) : tx(db, 'notFull', { bank: bankName(db, b) })}</span>`}</p>`; })}
+${db.releases.slice().reverse().map((b) => { const s = summary(db, b.id, c.id); if (!s.attempts.length) return ''; return html`<div class="facts"><div><b>${num(s.points)}<small>/${s.max}</small></b><span>${tx(db, 'scoreOf', { bank: bankName(db, b) })}</span></div>${isCount(db, b) ? html`<div><b>${s.max}<small>/${maxPoints(db, b.id)}</small></b><span>${tx(db, `sittingsSat${unitOf(db, b)}`)}</span></div>` : html`<div><b>${s.covered.length}<small>/${b.tasks.length}</small></b><span>${tx(db, 'tasksSat')}</span></div><div><b>${pct(metrics.firstPassRate(s))}</b><span>${tx(db, 'firstPassRate')}</span></div>`}</div><p class="ranklines">${s.full ? boardsOf(db, b).map((board) => { const x = rank(db, b.id, board).ranked.find((y) => y.id === c.id); return x && html`<a href="${ctx.url(boardRoute(b.id, board.id))}">${tx(db, 'boardRank', { board: board.name, n: x.rank })}</a>`; }) : html`<span>${stillIn(db, b.id, c.id) ? tx(db, 'stillContestant', { bank: bankName(db, b), left: missing(db, b, stillIn(db, b.id, c.id)) }) : tx(db, 'notFull', { bank: bankName(db, b) })}</span>`}</p>`; })}
 ${waiting.map((b) => html`<p class="ranklines"><a href="${ctx.url(`banks/${b.id}.html`)}">${tx(db, 'waitingBank', { bank: bankName(db, b) })}</a></p>`)}
 <p class="actions">${runs.some((r) => r.status === 'valid') && html`<a class="btn" href="${ctx.url('duel.html', { a: c.id })}" data-set-a="${c.id}">${tx(db, 'findRival')}</a>`}</p></div></div></section>
 ${powerSection(db, ctx, c.id)}
@@ -282,6 +284,7 @@ export function pages(db) {
     p('contestants.html', tx(db, 'contestantsTitle'), tx(db, 'contestantsDesc'), (c) => contestants(db, c), 'contestants'),
     ...db.contestants.map((x) => p(`contestants/${x.id}.html`, who(db, x.id).full, tx(db, 'contestantDesc', { who: who(db, x.id).full }), (c) => contestantPage(db, c, x), 'contestants')),
     p('duel.html', tx(db, 'duelTitle'), tx(db, 'duelDesc'), (c) => duel(db, c), 'duel'),
+    ...(db.puzzles.length ? [p('play.html', tx(db, 'playTitle'), tx(db, 'playDesc'), (c) => playPage(db, c, latest(db, 'quiz')), 'play')] : []),
     p('works.html', tx(db, 'worksTitle'), tx(db, 'worksDesc'), (c) => works(db, c), 'works'),
     p('works-compare.html', tx(db, 'compareTitle'), tx(db, 'compareDesc'), (c) => worksCompare(db, c), 'works'),
     ...db.works.map((x) => p(`works/${x.id}.html`, x.title, tx(db, 'workDesc', { task: db.by.challenges.get(x.task).name, who: who(db, x.contestant).full }), (c) => workPage(db, c, x), 'works')),
@@ -290,7 +293,7 @@ export function pages(db) {
 }
 
 export function shell(db, ctx, page) {
-  const nav = [['rules', tx(db, 'navRules'), 'rules.html'], ['boards', tx(db, 'navBoards'), boardsHome(db)], ['contestants', tx(db, 'navContestants'), 'contestants.html'], ['duel', tx(db, 'navDuel'), 'duel.html'], ['works', tx(db, 'navWorks'), 'works.html']];
+  const nav = [['rules', tx(db, 'navRules'), 'rules.html'], ['boards', tx(db, 'navBoards'), boardsHome(db)], ['contestants', tx(db, 'navContestants'), 'contestants.html'], ['duel', tx(db, 'navDuel'), 'duel.html'], ['works', tx(db, 'navWorks'), 'works.html'], ...(db.puzzles.length ? [['play', tx(db, 'navPlay'), 'play.html']] : [])];
   const last = db.runs.map((r) => r.date).concat(db.works.map((w) => w.date)).sort().at(-1);
   const lang = langOf(db); const other = lang === 'en' ? 'zh' : 'en';
   const switchHref = ctx.langUrl ? ctx.langUrl(other) : (lang === 'en' ? '../' : 'en/') + (page?.route === 'index.html' || !page ? '' : page.route);
