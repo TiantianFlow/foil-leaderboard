@@ -1,0 +1,29 @@
+{
+  "id": "quiz-v1-2026-12-29-codex-mimo-v2.6-flash-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-mimo-v2.6-flash-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 727.6,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.0109
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 3, "sat": 7, "seconds": 457.4, "costUsd": 0.0078},
+    {"task": "twist", "revision": 1, "passed": 6, "sat": 9, "seconds": 182.8, "costUsd": 0.002},
+    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 87.4, "costUsd": 0.0011}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "42个"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去。"},
+    {"puzzle": "O3", "right": true, "said": "3 号柜"},
+    {"puzzle": "O4", "right": true, "said": "小宋昨晚在家里通宵玩电子游戏。"},
+    {"puzzle": "O5", "right": true, "said": "乙"}
+  ]
+}

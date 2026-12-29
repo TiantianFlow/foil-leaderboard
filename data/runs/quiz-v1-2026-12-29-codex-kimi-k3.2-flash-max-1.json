@@ -1,0 +1,29 @@
+{
+  "id": "quiz-v1-2026-12-29-codex-kimi-k3.2-flash-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-kimi-k3.2-flash-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 298.3,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.046
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 5, "sat": 7, "seconds": 152.9, "costUsd": 0.0328},
+    {"task": "twist", "revision": 1, "passed": 8, "sat": 9, "seconds": 68.5, "costUsd": 0.0074},
+    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 76.9, "costUsd": 0.0058}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21个"},
+    {"puzzle": "O2", "right": true, "said": "B"},
+    {"puzzle": "O3", "right": true, "said": "3号柜"},
+    {"puzzle": "O4", "right": true, "said": "他在家通宵玩电子游戏，操控游戏角色跑完并赢了一场马拉松。"},
+    {"puzzle": "O5", "right": true, "said": "乙"}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "quiz-v1-2026-12-29-codex-mimo-v2.6-pro-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-mimo-v2.6-pro-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 916.7,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.0617
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 7, "sat": 7, "seconds": 680.1, "costUsd": 0.0465},
+    {"task": "twist", "revision": 1, "passed": 9, "sat": 9, "seconds": 151.0, "costUsd": 0.009},
+    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 85.6, "costUsd": 0.0062}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29个"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去"},
+    {"puzzle": "O3", "right": true, "said": "3号柜"},
+    {"puzzle": "O4", "right": true, "said": "小宋在家玩电子游戏，操控游戏角色跑完了一场马拉松。"},
+    {"puzzle": "O5", "right": true, "said": "乙"}
+  ]
+}

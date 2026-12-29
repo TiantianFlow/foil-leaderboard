@@ -1,0 +1,29 @@
+{
+  "id": "quiz-v1-2026-12-29-codex-glm-5.3-flash-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-glm-5.3-flash-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 682.7,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.0551
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 4, "sat": 7, "seconds": 524.5, "costUsd": 0.0312},
+    {"task": "twist", "revision": 1, "passed": 6, "sat": 9, "seconds": 81.7, "costUsd": 0.0124},
+    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 76.5, "costUsd": 0.0115}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去"},
+    {"puzzle": "O3", "right": true, "said": "3号柜"},
+    {"puzzle": "O4", "right": true, "said": "他在家里用手机拇指玩马拉松/跑步类游戏，虚拟“跑”完了四十多公里。"},
+    {"puzzle": "O5", "right": true, "said": "乙"}
+  ]
+}
