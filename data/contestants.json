@@ -214,5 +214,11 @@
   "harness": "codex",
   "model": "muse-ember-1.1",
   "effort": "high"
+ },
+ {
+  "id": "codex-hy4.1-flash-high",
+  "harness": "codex",
+  "model": "hy4.1-flash",
+  "effort": "high"
  }
 ]

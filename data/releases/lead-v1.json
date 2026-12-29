@@ -81,6 +81,16 @@
   "roster": [
     "codex-minimax-m4-high",
     "codex-glm-5.4-high",
-    "codex-muse-ember-1.1-high"
+    "codex-muse-ember-1.1-high",
+    "codex-deepseek-v4.1-flash-max",
+    "codex-glm-5.3-flash-max",
+    "codex-gpt-6-luna-max",
+    "codex-gpt-6.2-sol-max",
+    "codex-gpt-6.3-astra-max",
+    "codex-grok-4.7-xhigh",
+    "codex-hy4.1-flash-high",
+    "codex-mimo-v2.6-flash-max",
+    "codex-mimo-v2.6-pro-max",
+    "codex-minimax-m3.1-flash-max"
   ]
 }

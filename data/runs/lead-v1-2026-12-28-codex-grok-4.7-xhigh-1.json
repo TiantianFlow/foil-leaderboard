@@ -1,0 +1,24 @@
+{
+  "id": "lead-v1-2026-12-28-codex-grok-4.7-xhigh-1",
+  "release": "lead-v1",
+  "network": "open",
+  "contestant": "codex-grok-4.7-xhigh",
+  "date": "2026-12-28",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 5892,
+  "cost": {
+    "basis": "metered",
+    "usd": 19.0117
+  },
+  "results": [
+    {"task": "accept", "revision": 1, "passed": 7, "sat": 7, "seconds": 1374, "costUsd": 3.836},
+    {"task": "architect", "revision": 1, "passed": 2, "sat": 2, "seconds": 309, "costUsd": 0.8913},
+    {"task": "route", "revision": 1, "passed": 2, "sat": 2, "seconds": 396, "costUsd": 0.9768},
+    {"task": "ask", "revision": 1, "passed": 4, "sat": 6, "seconds": 1085, "costUsd": 3.394},
+    {"task": "midway", "revision": 1, "passed": 1, "sat": 2, "seconds": 522, "costUsd": 1.0106},
+    {"task": "closing", "revision": 1, "passed": 4, "sat": 6, "seconds": 1020, "costUsd": 2.7055},
+    {"task": "restraint", "revision": 1, "passed": 4, "sat": 4, "seconds": 685, "costUsd": 1.9043},
+    {"task": "long", "revision": 1, "passed": 5, "sat": 5, "seconds": 501, "costUsd": 4.2932}
+  ]
+}
