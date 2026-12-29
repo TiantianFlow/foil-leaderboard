@@ -1,0 +1,23 @@
+{
+  "id": "pop-up-book-agy-gemini-helium-xhigh-v3",
+  "task": "V-03",
+  "release": "v3",
+  "revision": 1,
+  "network": "open",
+  "contestant": "agy-gemini-helium-xhigh",
+  "date": "2026-12-29",
+  "stage": "official",
+  "shots": [
+    "open",
+    "half",
+    "side",
+    "cover"
+  ],
+  "page": "book/index.html",
+  "title": "寄往月亮的信",
+  "quote": "暖色秋夜里折好一封信，翻页后跨过深蓝星海，最后升到月门与纸鹤之上。",
+  "spoiler": "三页立体书由书灯和冷色窗光照亮，翻页时纸层沿折痕展开。",
+  "titleEn": "Letters to the Moon",
+  "quoteEn": "A letter folded on a warm autumn night crosses a deep-blue sea of stars, then rises toward a moon gate and paper cranes.",
+  "spoilerEn": "A three-spread pop-up book lit by a reading lamp and cool window light, with paper layers opening along their folds as the pages turn."
+}

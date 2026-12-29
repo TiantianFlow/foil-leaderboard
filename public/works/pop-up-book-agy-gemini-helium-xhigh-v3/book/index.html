@@ -1,0 +1,3646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>寄往月亮的信 · 立体纸书</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1b1613;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: "Noto Sans CJK SC", sans-serif;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  canvas.dragging { cursor: grabbing; }
+</style>
+</head>
+<body>
+<script src="vendor/three.min.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  // ---------------------------------------------------------------------------
+  // URL parameters & required global inspection object
+  // ---------------------------------------------------------------------------
+  const params = new URLSearchParams(window.location.search);
+  const rawShot = params.get('shot');
+  const validShots = ['cover', 'half', 'open', 'side'];
+  const shotMode = validShots.includes(rawShot) ? rawShot : null;
+  const filmMode = params.get('film') === '1';
+  const atParam = params.get('at');
+  const hasAt = filmMode && atParam !== null && atParam !== '' && Number.isFinite(parseFloat(atParam));
+  const atTime = hasAt ? Math.max(0, Math.min(12, parseFloat(atParam))) : 0;
+  const isFrozen = Boolean(shotMode || hasAt);
+
+  const TOTAL_PAGES = 3;
+  const FILM_DURATION = 12.0;
+
+  window.__FOIL_SCENE__ = {
+    shot: shotMode,
+    film: filmMode,
+    frozen: isFrozen,
+    page: 0,
+    pages: TOTAL_PAGES
+  };
+
+  // ---------------------------------------------------------------------------
+  // Deterministic PRNG & Math Helpers
+  // ---------------------------------------------------------------------------
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (e0, e1, x) => {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const easeInOutCubic = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  const easeOutQuint = (t) => 1 - Math.pow(1 - t, 5);
+  const deg = (d) => d * Math.PI / 180;
+
+  // ---------------------------------------------------------------------------
+  // Physical Book Dimensions
+  // ---------------------------------------------------------------------------
+  const PAGE_W = 2.75;       // width of one page (half of open spread)
+  const PAGE_H = 3.80;       // height along spine (Z)
+  const HALF_H = PAGE_H / 2;
+  const BOARD_OVER = 0.11;   // hardcover overhang lip beyond text block
+  const BOARD_W = PAGE_W + BOARD_OVER;
+  const BOARD_H = PAGE_H + BOARD_OVER * 2;
+  const BOARD_T = 0.068;     // hardcover board thickness
+  const LEAF_T = 0.020;      // thick double-ply pop-up cardstock leaf
+  const SLOT_H = 0.056;      // vertical cavity storing one folded spread
+  const STEP_H = SLOT_H + LEAF_T; // 0.076 per spread
+  const CLOSED_HEIGHT = BOARD_T * 2 + TOTAL_PAGES * SLOT_H + (TOTAL_PAGES - 1) * LEAF_T;
+  const PAPER_T = 0.0068;    // realistic laser-cut cardstock thickness
+  const PAPER_T_THIN = 0.0048;
+
+  // ---------------------------------------------------------------------------
+  // Renderer & Scene Setup
+  // ---------------------------------------------------------------------------
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.04;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.appendChild(renderer.domElement);
+
+  const MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 1);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#231d19');
+  scene.fog = new THREE.Fog('#231d19', 15, 34);
+
+  const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 80);
+
+  // Build procedural warm studio PMREM environment for satin walnut & brass foil
+  function buildStudioEnv() {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color('#2a2326');
+
+    const warmCard = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 6),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(2.9, 2.32, 1.62), side: THREE.DoubleSide })
+    );
+    warmCard.position.set(-7, 6.5, 5);
+    warmCard.lookAt(0, 0, 0);
+    envScene.add(warmCard);
+
+    const topSoft = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 14),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.92, 0.85, 0.76), side: THREE.DoubleSide })
+    );
+    topSoft.position.set(0, 10, 0);
+    topSoft.lookAt(0, 0, 0);
+    envScene.add(topSoft);
+
+    const coolCard = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 7),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.58, 0.80, 1.28), side: THREE.DoubleSide })
+    );
+    coolCard.position.set(9, 4.5, 2);
+    coolCard.lookAt(0, 0, 0);
+    envScene.add(coolCard);
+
+    const rimCard = new THREE.Mesh(
+      new THREE.PlaneGeometry(12, 4),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.32, 0.92), side: THREE.DoubleSide })
+    );
+    rimCard.position.set(0, 4.5, -9);
+    rimCard.lookAt(0, 0, 0);
+    envScene.add(rimCard);
+
+    const deskBounce = new THREE.Mesh(
+      new THREE.PlaneGeometry(20, 20),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.32, 0.22, 0.15), side: THREE.DoubleSide })
+    );
+    deskBounce.position.set(0, -5, 0);
+    deskBounce.lookAt(0, 0, 0);
+    envScene.add(deskBounce);
+
+    const rt = pmrem.fromScene(envScene, 0.04);
+    pmrem.dispose();
+    return rt.texture;
+  }
+  scene.environment = buildStudioEnv();
+
+  // ---------------------------------------------------------------------------
+  // Lighting — Warm evening desk lamp key + cool twilight window fill + soft rim
+  // ---------------------------------------------------------------------------
+  const hemiLight = new THREE.HemisphereLight('#c9d6e8', '#4d3526', 0.92);
+  scene.add(hemiLight);
+
+  const keyLight = new THREE.DirectionalLight('#ffecd2', 2.85);
+  keyLight.position.set(-4.6, 7.6, 5.4);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.near = 1.5;
+  keyLight.shadow.camera.far = 20;
+  keyLight.shadow.camera.left = -4.6;
+  keyLight.shadow.camera.right = 4.6;
+  keyLight.shadow.camera.top = 4.6;
+  keyLight.shadow.camera.bottom = -4.6;
+  keyLight.shadow.bias = -0.00045;
+  keyLight.shadow.normalBias = 0.018;
+  keyLight.shadow.radius = 2.6;
+  scene.add(keyLight);
+
+  const fillLight = new THREE.DirectionalLight('#8eb2de', 0.88);
+  fillLight.position.set(6.2, 4.0, 2.8);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.DirectionalLight('#ffd7a0', 0.95);
+  rimLight.position.set(0.8, 4.8, -6.4);
+  scene.add(rimLight);
+
+  // Subtle practical spread glows (strictly modulated by spread open amount!)
+  const studyGlow = new THREE.PointLight('#ffbd63', 0, 4.5, 2.0);
+  studyGlow.position.set(0, 0.72, 0.15);
+  scene.add(studyGlow);
+
+  const seaGlow = new THREE.PointLight('#ffcf7a', 0, 4.8, 2.0);
+  seaGlow.position.set(1.15, 0.85, -0.45);
+  scene.add(seaGlow);
+
+  const moonGlow = new THREE.PointLight('#ffd992', 0, 7.2, 1.8);
+  moonGlow.position.set(0, 1.85, -0.58);
+  scene.add(moonGlow);
+
+  // ---------------------------------------------------------------------------
+  // Canvas Texture Utilities
+  // ---------------------------------------------------------------------------
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function finishTexture(canvas, { repeatX = 1, repeatY = 1, isColor = true } = {}) {
+    const tex = new THREE.CanvasTexture(canvas);
+    if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = MAX_ANISO;
+    tex.wrapS = repeatX > 1 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    tex.wrapT = repeatY > 1 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function addPaperGrain(ctx, w, h, seed, alpha = 0.045, darkRGB = '62,48,34', lightRGB = '255,250,238') {
+    const rng = mulberry32(seed);
+    const step = 4;
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
+        const v = rng();
+        if (v < 0.35) {
+          ctx.fillStyle = `rgba(${darkRGB},${(rng() * alpha).toFixed(3)})`;
+          ctx.fillRect(x, y, step, step);
+        } else if (v > 0.72) {
+          ctx.fillStyle = `rgba(${lightRGB},${(rng() * alpha * 0.85).toFixed(3)})`;
+          ctx.fillRect(x, y, step, step);
+        }
+      }
+    }
+    // Delicate cotton rag fibers
+    ctx.lineWidth = 0.8;
+    const fiberCount = Math.floor((w * h) / 2600);
+    for (let i = 0; i < fiberCount; i++) {
+      const x = rng() * w;
+      const y = rng() * h;
+      const len = 4 + rng() * 14;
+      const ang = rng() * Math.PI * 2;
+      ctx.strokeStyle = rng() > 0.5
+        ? `rgba(${darkRGB},${(alpha * 0.65).toFixed(3)})`
+        : `rgba(${lightRGB},${(alpha * 0.7).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(
+        x + Math.cos(ang + 0.35) * len * 0.5,
+        y + Math.sin(ang + 0.35) * len * 0.5,
+        x + Math.cos(ang) * len,
+        y + Math.sin(ang) * len
+      );
+      ctx.stroke();
+    }
+  }
+
+  function drawSeal(ctx, x, y, size, charText, bg = '#b63c2d', fg = '#f6efe0') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(-size / 2, -size / 2, size, size, size * 0.12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(246,239,224,0.82)';
+    ctx.lineWidth = Math.max(1.5, size * 0.06);
+    ctx.strokeRect(-size * 0.39, -size * 0.39, size * 0.78, size * 0.78);
+    ctx.fillStyle = fg;
+    ctx.font = `700 ${Math.round(size * 0.42)}px "Noto Sans CJK SC", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (charText.length === 2) {
+      ctx.fillText(charText[0], 0, -size * 0.19);
+      ctx.fillText(charText[1], 0, size * 0.20);
+    } else {
+      ctx.font = `700 ${Math.round(size * 0.58)}px "Noto Sans CJK SC", sans-serif`;
+      ctx.fillText(charText, 0, size * 0.03);
+    }
+    ctx.restore();
+  }
+
+  function drawFoldTabGuide(ctx, w, h, x0, y0, x1, y1, color = 'rgba(85,68,48,0.22)') {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawFivePointStar(ctx, cx, cy, rOuter, rInner, rot = -Math.PI / 2) {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = rot + i * Math.PI / 4;
+      const r = i % 2 === 0 ? rOuter : rInner;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function drawCloudSwirl(ctx, cx, cy, rx, ry, fill, stroke) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - rx, cy + ry * 0.35);
+    ctx.bezierCurveTo(cx - rx * 1.05, cy - ry * 0.25, cx - rx * 0.55, cy - ry * 0.65, cx - rx * 0.22, cy - ry * 0.35);
+    ctx.bezierCurveTo(cx - rx * 0.08, cy - ry * 1.05, cx + rx * 0.45, cy - ry * 1.0, cx + rx * 0.46, cy - ry * 0.28);
+    ctx.bezierCurveTo(cx + rx * 0.78, cy - ry * 0.52, cx + rx * 1.08, cy - ry * 0.12, cx + rx, cy + ry * 0.35);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shared Base Material Textures (Walnut Desk, Linen Bookcloth, Cotton Paper, Foil)
+  // ---------------------------------------------------------------------------
+  function buildWalnutTextures() {
+    const W = 1024, H = 1024;
+    const c = makeCanvas(W, H);
+    const ctx = c.getContext('2d');
+    const b = makeCanvas(W, H);
+    const bctx = b.getContext('2d');
+    const rng = mulberry32(4102);
+
+    ctx.fillStyle = '#38251a';
+    ctx.fillRect(0, 0, W, H);
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, W, H);
+
+    // Subtle plank seams & tone variation
+    const plankH = H / 4;
+    const plankTones = ['#3c281c', '#332218', '#412b1e', '#36241a'];
+    for (let p = 0; p < 4; p++) {
+      const py = p * plankH;
+      ctx.fillStyle = plankTones[p];
+      ctx.fillRect(0, py, W, plankH);
+
+      // Long wood grain streaks
+      for (let i = 0; i < 190; i++) {
+        const y0 = py + rng() * plankH;
+        const amp = 1.5 + rng() * 6.5;
+        const freq = 0.004 + rng() * 0.011;
+        const phase = rng() * Math.PI * 2;
+        const dark = rng() > 0.35;
+        ctx.strokeStyle = dark
+          ? `rgba(22,12,7,${(0.08 + rng() * 0.16).toFixed(3)})`
+          : `rgba(116,78,50,${(0.06 + rng() * 0.11).toFixed(3)})`;
+        ctx.lineWidth = 0.8 + rng() * 2.8;
+        bctx.strokeStyle = dark
+          ? `rgba(55,55,55,${(0.12 + rng() * 0.18).toFixed(3)})`
+          : `rgba(195,195,195,${(0.08 + rng() * 0.14).toFixed(3)})`;
+        bctx.lineWidth = ctx.lineWidth;
+
+        ctx.beginPath();
+        bctx.beginPath();
+        for (let x = 0; x <= W; x += 16) {
+          const yy = y0 + Math.sin(x * freq + phase) * amp + Math.sin(x * freq * 2.3 + phase * 1.7) * (amp * 0.35);
+          if (x === 0) { ctx.moveTo(x, yy); bctx.moveTo(x, yy); }
+          else { ctx.lineTo(x, yy); bctx.lineTo(x, yy); }
+        }
+        ctx.stroke();
+        bctx.stroke();
+      }
+      // Faint seam groove
+      ctx.fillStyle = 'rgba(14,8,5,0.45)';
+      ctx.fillRect(0, py, W, 2);
+      ctx.fillStyle = 'rgba(92,62,40,0.18)';
+      ctx.fillRect(0, py + 2, W, 2);
+      bctx.fillStyle = 'rgba(20,20,20,0.65)';
+      bctx.fillRect(0, py, W, 3);
+    }
+    return {
+      map: finishTexture(c, { repeatX: 2, repeatY: 2 }),
+      bumpMap: finishTexture(b, { repeatX: 2, repeatY: 2, isColor: false })
+    };
+  }
+
+  function buildBookclothTextures() {
+    const S = 512;
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d');
+    const b = makeCanvas(S, S);
+    const bctx = b.getContext('2d');
+    const rng = mulberry32(8217);
+
+    ctx.fillStyle = '#1f304a';
+    ctx.fillRect(0, 0, S, S);
+    bctx.fillStyle = '#7b7b7b';
+    bctx.fillRect(0, 0, S, S);
+
+    // Fine woven linen warp & weft threads
+    for (let y = 0; y < S; y += 4) {
+      const shade = 0.04 + rng() * 0.08;
+      ctx.fillStyle = y % 8 === 0 ? `rgba(11,19,34,${shade.toFixed(3)})` : `rgba(82,110,148,${(shade * 0.7).toFixed(3)})`;
+      ctx.fillRect(0, y, S, 2);
+      bctx.fillStyle = y % 8 === 0 ? 'rgba(40,40,40,0.35)' : 'rgba(215,215,215,0.32)';
+      bctx.fillRect(0, y, S, 2);
+    }
+    for (let x = 0; x < S; x += 4) {
+      const shade = 0.04 + rng() * 0.07;
+      ctx.fillStyle = x % 8 === 0 ? `rgba(14,24,42,${shade.toFixed(3)})` : `rgba(92,122,158,${(shade * 0.65).toFixed(3)})`;
+      ctx.fillRect(x, 0, 2, S);
+      bctx.fillStyle = x % 8 === 0 ? 'rgba(35,35,35,0.28)' : 'rgba(225,225,225,0.26)';
+      bctx.fillRect(x, 0, 2, S);
+    }
+    return {
+      map: finishTexture(c, { repeatX: 2.5, repeatY: 3.2 }),
+      bumpMap: finishTexture(b, { repeatX: 2.5, repeatY: 3.2, isColor: false })
+    };
+  }
+
+  function buildPaperBump() {
+    const S = 512;
+    const b = makeCanvas(S, S);
+    const ctx = b.getContext('2d');
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, S, S);
+    addPaperGrain(ctx, S, S, 1309, 0.22, '45,45,45', '210,210,210');
+    return finishTexture(b, { repeatX: 2, repeatY: 2, isColor: false });
+  }
+
+  function buildPageEdgeTexture() {
+    const c = makeCanvas(128, 512);
+    const ctx = c.getContext('2d');
+    const rng = mulberry32(9001);
+    ctx.fillStyle = '#e7dcc5';
+    ctx.fillRect(0, 0, 128, 512);
+    for (let y = 0; y < 512; y += 3) {
+      const dark = rng();
+      ctx.fillStyle = `rgba(116,96,70,${(0.06 + dark * 0.22).toFixed(3)})`;
+      ctx.fillRect(0, y, 128, 1);
+      ctx.fillStyle = `rgba(255,248,232,${(0.18 + rng() * 0.16).toFixed(3)})`;
+      ctx.fillRect(0, y + 1, 128, 1);
+    }
+    return finishTexture(c, { repeatX: 1, repeatY: 1 });
+  }
+
+  function buildFoilTexture(baseHex = '#d6b261', hiHex = '#f5e1a4', darkHex = '#8f6c2e', seed = 5101) {
+    const S = 512;
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d');
+    const rng = mulberry32(seed);
+    const grad = ctx.createLinearGradient(0, 0, S, S);
+    grad.addColorStop(0, darkHex);
+    grad.addColorStop(0.28, baseHex);
+    grad.addColorStop(0.55, hiHex);
+    grad.addColorStop(0.82, baseHex);
+    grad.addColorStop(1, darkHex);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 420; i++) {
+      const y = rng() * S;
+      ctx.fillStyle = rng() > 0.5 ? 'rgba(255,244,200,0.06)' : 'rgba(90,62,18,0.06)';
+      ctx.fillRect(0, y, S, 1 + rng() * 1.5);
+    }
+    return finishTexture(c);
+  }
+
+  const walnutTex = buildWalnutTextures();
+  const clothTex = buildBookclothTextures();
+  const paperBump = buildPaperBump();
+  const pageEdgeTex = buildPageEdgeTexture();
+  const goldFoilTex = buildFoilTexture('#d6b15c', '#fae8af', '#926f2d', 5101);
+
+  const paperEdgeMat = new THREE.MeshStandardMaterial({
+    color: '#e5dac3',
+    roughness: 0.90,
+    metalness: 0.0,
+    bumpMap: paperBump,
+    bumpScale: 0.008
+  });
+
+  const goldEdgeMat = new THREE.MeshStandardMaterial({
+    map: goldFoilTex,
+    color: '#e6c576',
+    roughness: 0.34,
+    metalness: 0.72
+  });
+
+  const brassMat = new THREE.MeshStandardMaterial({
+    map: goldFoilTex,
+    color: '#e0bc68',
+    roughness: 0.28,
+    metalness: 0.84
+  });
+
+  const clothMat = new THREE.MeshStandardMaterial({
+    map: clothTex.map,
+    bumpMap: clothTex.bumpMap,
+    bumpScale: 0.018,
+    roughness: 0.88,
+    metalness: 0.04
+  });
+
+  const clothSpineMat = new THREE.MeshStandardMaterial({
+    map: clothTex.map,
+    bumpMap: clothTex.bumpMap,
+    bumpScale: 0.02,
+    color: '#19263b',
+    roughness: 0.90,
+    metalness: 0.03
+  });
+
+  // Helper to create tactile cardstock material from a canvas texture
+  function paperMat(tex, { roughness = 0.86, metalness = 0.02, emissive = null, emissiveIntensity = 0, bumpScale = 0.012 } = {}) {
+    const m = new THREE.MeshStandardMaterial({
+      map: tex,
+      bumpMap: paperBump,
+      bumpScale,
+      roughness,
+      metalness
+    });
+    if (emissive) {
+      m.emissive = new THREE.Color(emissive);
+      m.emissiveIntensity = emissiveIntensity;
+    }
+    return m;
+  }
+
+  function solidPaperMat(hex, roughness = 0.88) {
+    return new THREE.MeshStandardMaterial({
+      color: hex,
+      bumpMap: paperBump,
+      bumpScale: 0.010,
+      roughness,
+      metalness: 0.01
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cover Art & Endpapers + 6 Spread Base Page Textures
+  // ---------------------------------------------------------------------------
+  function buildCoverPlateTexture() {
+    const W = 1024, H = 1360;
+    const c = makeCanvas(W, H);
+    const ctx = c.getContext('2d');
+    const rng = mulberry32(2026);
+
+    // Cream cotton rag plate with subtle warm radial vignette
+    const bg = ctx.createRadialGradient(W * 0.5, H * 0.42, 80, W * 0.5, H * 0.5, H * 0.65);
+    bg.addColorStop(0, '#f4ecda');
+    bg.addColorStop(0.75, '#ebe0ca');
+    bg.addColorStop(1, '#ddd0b6');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    addPaperGrain(ctx, W, H, 2027, 0.055);
+
+    // Stamped fine double-rule antique brass frame
+    ctx.strokeStyle = '#9a7b39';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(48, 48, W - 96, H - 96);
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(66, 66, W - 132, H - 132);
+
+    // Decorative corner L-notches (classic East Asian bookbinding border)
+    const cn = 56;
+    ctx.strokeStyle = '#9a7b39';
+    ctx.lineWidth = 3.5;
+    const corners = [
+      [48, 48, 1, 1], [W - 48, 48, -1, 1],
+      [48, H - 48, 1, -1], [W - 48, H - 48, -1, -1]
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx + sx * 18, cy + sy * cn);
+      ctx.lineTo(cx + sx * cn, cy + sy * cn);
+      ctx.lineTo(cx + sx * cn, cy + sy * 18);
+      ctx.stroke();
+    }
+
+    // Deep indigo arched medallion window illustrating the book's theme
+    const mx = W / 2, my = 470, mr = 278;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.clip();
+
+    const skyGrad = ctx.createLinearGradient(0, my - mr, 0, my + mr);
+    skyGrad.addColorStop(0, '#122038');
+    skyGrad.addColorStop(0.60, '#1f3b5b');
+    skyGrad.addColorStop(1, '#396279');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+
+    // Delicate constellation dots & foil stars
+    for (let i = 0; i < 65; i++) {
+      const sx = mx - mr + rng() * mr * 2;
+      const sy = my - mr + rng() * mr * 1.45;
+      const sr = 1.4 + rng() * 3.0;
+      ctx.fillStyle = `rgba(246,225,168,${(0.35 + rng() * 0.6).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#f2d994';
+    drawFivePointStar(ctx, mx - 145, my - 125, 17, 4.5, 0); ctx.fill();
+    drawFivePointStar(ctx, mx + 150, my - 85, 13, 3.8, 0); ctx.fill();
+    drawFivePointStar(ctx, mx + 110, my - 180, 9, 2.5, 0); ctx.fill();
+
+    // Painted subtle moon glow halo inside medallion (real 3D brass crescent sits cleanly in front!)
+    const halo = ctx.createRadialGradient(mx, my - 56, 18, mx, my - 56, 230);
+    halo.addColorStop(0, 'rgba(252,232,172,0.52)');
+    halo.addColorStop(0.45, 'rgba(248,224,158,0.18)');
+    halo.addColorStop(1, 'rgba(248,224,158,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+
+    // Subtle soft glow inside medallion (the raised 3D brass crescent casts its own real shadow!)
+
+    // Layered sea clouds & calm waves at lower half of medallion
+    drawCloudSwirl(ctx, mx - 150, my + 60, 118, 44, '#507287', 'rgba(242,226,184,0.22)');
+    drawCloudSwirl(ctx, mx + 148, my + 78, 128, 46, '#496a80', 'rgba(242,226,184,0.22)');
+
+    ctx.fillStyle = '#24465d';
+    ctx.beginPath();
+    ctx.moveTo(mx - mr, my + 120);
+    ctx.quadraticCurveTo(mx - 120, my + 82, mx, my + 118);
+    ctx.quadraticCurveTo(mx + 140, my + 150, mx + mr, my + 106);
+    ctx.lineTo(mx + mr, my + mr); ctx.lineTo(mx - mr, my + mr); ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#e7dcc5';
+    ctx.beginPath();
+    ctx.moveTo(mx - 135, my + 145);
+    ctx.quadraticCurveTo(mx - 30, my + 116, mx + 70, my + 148);
+    ctx.quadraticCurveTo(mx + 160, my + 170, mx + mr, my + 142);
+    ctx.lineTo(mx + mr, my + 162);
+    ctx.quadraticCurveTo(mx + 120, my + 186, mx + 20, my + 160);
+    ctx.quadraticCurveTo(mx - 80, my + 138, mx - mr, my + 170);
+    ctx.closePath();
+    ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1;
+
+    // Tiny golden paper boat silhouette sailing on wave
+    ctx.fillStyle = '#f2e6cc';
+    ctx.beginPath();
+    ctx.moveTo(mx - 62, my + 126);
+    ctx.lineTo(mx + 62, my + 126);
+    ctx.lineTo(mx + 38, my + 152);
+    ctx.lineTo(mx - 38, my + 152);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(mx - 2, my + 126);
+    ctx.lineTo(mx - 2, my + 56);
+    ctx.lineTo(mx + 42, my + 118);
+    ctx.closePath();
+    ctx.fillStyle = '#e8cf8a';
+    ctx.fill();
+    // Little glowing lantern dot on boat prow
+    ctx.fillStyle = '#e26a4a';
+    ctx.beginPath(); ctx.arc(mx - 58, my + 112, 6, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+
+    // Brass ring border around medallion
+    ctx.strokeStyle = '#9a7b39';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(mx, my, mr + 14, 0, Math.PI * 2); ctx.stroke();
+
+    // Fine dotted ornamental ticks around medallion ring
+    ctx.fillStyle = '#9a7b39';
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12;
+      ctx.beginPath();
+      ctx.arc(mx + Math.cos(a) * (mr + 26), my + Math.sin(a) * (mr + 26), 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp Title Typography in Noto Sans CJK SC
+    ctx.fillStyle = '#1b2b44';
+    ctx.font = '700 88px "Noto Sans CJK SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('寄往月亮的信', W / 2, 922);
+
+    // Subtle brass divider line with diamond center
+    ctx.strokeStyle = '#9a7b39';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 220, 1005);
+    ctx.lineTo(W / 2 - 28, 1005);
+    ctx.moveTo(W / 2 + 28, 1005);
+    ctx.lineTo(W / 2 + 220, 1005);
+    ctx.stroke();
+    ctx.fillStyle = '#9a7b39';
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 995); ctx.lineTo(W / 2 + 11, 1005);
+    ctx.lineTo(W / 2, 1015); ctx.lineTo(W / 2 - 11, 1005); ctx.closePath();
+    ctx.fill();
+
+    // Subtitle
+    ctx.fillStyle = '#5a5042';
+    ctx.font = '400 34px "Noto Sans CJK SC", sans-serif';
+    ctx.fillText('一 册 折 纸 立 体 绘 本', W / 2, 1068);
+
+    // Small vermilion seal stamp
+    drawSeal(ctx, W / 2, 1185, 84, '纸间', '#b53b2c', '#f5ede0');
+
+    // Bottom edge subtle craft mark
+    ctx.fillStyle = 'rgba(72,62,48,0.82)';
+    ctx.font = '400 23px "Noto Sans CJK SC", sans-serif';
+    ctx.fillText('卷首 · 壹至叁', W / 2, 1272);
+
+    return finishTexture(c);
+  }
+
+  // Spread 1 base floor: Warm courtyard flagstones, ginkgo leaves, glowing amber pool
+  function buildSpread1PageTex(isRight) {
+    const W = 1024, H = 1415;
+    const c = makeCanvas(W, H);
+    const ctx = c.getContext('2d');
+    const rng = mulberry32(isRight ? 1012 : 1011);
+
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#efe6d3');
+    g.addColorStop(1, '#e6d8be');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    addPaperGrain(ctx, W, H, isRight ? 1102 : 1101, 0.055);
+
+    // Gutter warm shadow & ink border
+    const gutX = isRight ? 0 : W;
+    const gutGrad = ctx.createLinearGradient(gutX, 0, isRight ? 150 : W - 150, 0);
+    gutGrad.addColorStop(0, 'rgba(60,42,24,0.18)');
+    gutGrad.addColorStop(1, 'rgba(60,42,24,0)');
+    ctx.fillStyle = gutGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Outer woodblock margin line
+    ctx.strokeStyle = 'rgba(42,52,68,0.28)';
+    ctx.lineWidth = 3;
+    const m = 44;
+    ctx.strokeRect(isRight ? -4 : m, m, W - m + 4, H - m * 2);
+
+    // Courtyard flagstones radiating quietly around lower half
+    ctx.strokeStyle = 'rgba(98,84,66,0.16)';
+    ctx.lineWidth = 2;
+    for (let row = 0; row < 12; row++) {
+      const y = 340 + row * 88;
+      ctx.beginPath(); ctx.moveTo(isRight ? 0 : m, y); ctx.lineTo(isRight ? W - m : W, y); ctx.stroke();
+      const offset = (row % 2) * 84;
+      for (let col = 0; col < 7; col++) {
+        const x = col * 168 + offset;
+        if (x > 20 && x < W - 20) {
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 88); ctx.stroke();
+        }
+      }
+    }
+
+    // Soft indigo wash along top garden perimeter
+    const topWash = ctx.createLinearGradient(0, 0, 0, 420);
+    topWash.addColorStop(0, 'rgba(30,48,74,0.32)');
+    topWash.addColorStop(0.6, 'rgba(46,72,96,0.10)');
+    topWash.addColorStop(1, 'rgba(46,72,96,0)');
+    ctx.fillStyle = topWash;
+    ctx.fillRect(0, 0, W, 420);
+
+    // Warm golden pool of window lamplight spilling forward onto courtyard tiles!
+    const lx = isRight ? 120 : W - 120;
+    const ly = 815;
+    const lamp = ctx.createRadialGradient(lx, ly, 40, lx, ly, 580);
+    lamp.addColorStop(0, 'rgba(245,190,88,0.44)');
+    lamp.addColorStop(0.55, 'rgba(235,168,72,0.16)');
+    lamp.addColorStop(1, 'rgba(235,168,72,0)');
+    ctx.fillStyle = lamp;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle stone stepping-path circles leading from gutter toward viewer
+    ctx.fillStyle = 'rgba(116,118,112,0.18)';
+    const stones = isRight
+      ? [[140, 1020, 62], [300, 1110, 48], [460, 1180, 40]]
+      : [[W - 140, 1020, 62], [W - 310, 1120, 46], [W - 480, 1190, 38]];
+    for (const [sx, sy, sr] of stones) {
+      ctx.beginPath(); ctx.ellipse(sx, sy, sr * 1.15, sr * 0.7, 0.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Scattered hand-painted golden ginkgo leaves
+    for (let i = 0; i < 24; i++) {
+      const gx = 90 + rng() * (W - 180);
+      const gy = 300 + rng() * (H - 420);
+      const gs = 14 + rng() * 18;
+      const ga = rng() * Math.PI * 2;
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(ga);
+      ctx.fillStyle = rng() > 0.35 ? '#d89b38' : '#c67d2e';
+      ctx.globalAlpha = 0.55 + rng() * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(0, gs * 0.6);
+      ctx.quadraticCurveTo(-gs * 0.9, -gs * 0.3, 0, -gs * 0.75);
+      ctx.quadraticCurveTo(gs * 0.9, -gs * 0.3, 0, gs * 0.6);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(98,62,18,0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, gs * 0.55); ctx.lineTo(0, gs * 1.05); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Fold crease glue guide marks
+    const gx0 = isRight ? 0 : W;
+    const sg = isRight ? 1 : -1;
+    // Back screen guide (z0=-0.62, alpha=58 deg)
+    drawFoldTabGuide(ctx, W, H, gx0, 476, gx0 + sg * 540, 232);
+    // Pavilion guide (z0=0.40, alpha=36 deg)
+    drawFoldTabGuide(ctx, W, H, gx0, 855, gx0 + sg * 300, 1140);
+
+    // Subtle Chinese chapter mark & poetry line
+    if (!isRight) {
+      ctx.fillStyle = '#24344c';
+      ctx.font = '700 32px "Noto Sans CJK SC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('壹 · 檐下折信', 86, 128);
+      drawSeal(ctx, 108, 1288, 56, '秋', '#b53b2c', '#f5ede0');
+      ctx.fillStyle = 'rgba(42,48,58,0.72)';
+      ctx.font = '400 28px "Noto Sans CJK SC", sans-serif';
+      ctx.fillText('秋夜微凉，折一封寄往高处的信。', 156, 1298);
+    } else {
+      ctx.fillStyle = 'rgba(42,48,58,0.45)';
+      ctx.font = '400 24px "Noto Sans CJK SC", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('— 壹 —', W - 86, 1298);
+    }
+    return finishTexture(c);
+  }
+
+  // Spread 2 base floor: Prussian indigo & celadon woodblock sea ripples
+  function buildSpread2PageTex(isRight) {
+    const W = 1024, H = 1415;
+    const c = makeCanvas(W, H);
+    const ctx = c.getContext('2d');
+    const rng = mulberry32(isRight ? 2022 : 2021);
+
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1e3c54');
+    g.addColorStop(0.42, '#285670');
+    g.addColorStop(1, '#1d435a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle cream deckle margin frame so it clearly reads as printed paper!
+    ctx.strokeStyle = '#efe6d3';
+    ctx.lineWidth = 48;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+    // Cover inner edge of gutter with ink-blue seamlessly
+    ctx.fillStyle = '#244d66';
+    ctx.fillRect(isRight ? 0 : W - 52, 0, 52, H);
+
+    // Delicate concentric woodblock wave arcs
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(isRight ? 0 : 48, 48, W - 48, H - 96);
+    ctx.clip();
+
+    // Horizon starlight band near top
+    const horizon = ctx.createLinearGradient(0, 0, 0, 420);
+    horizon.addColorStop(0, '#14263f');
+    horizon.addColorStop(0.55, '#1d3c59');
+    horizon.addColorStop(1, 'rgba(38,86,112,0)');
+    ctx.fillStyle = horizon;
+    ctx.fillRect(0, 0, W, 420);
+
+    // Shimmering gold reflection path near gutter
+    const sx = isRight ? 0 : W;
+    const glow = ctx.createRadialGradient(sx, 360, 40, sx, 680, 640);
+    glow.addColorStop(0, 'rgba(242,216,144,0.34)');
+    glow.addColorStop(0.45, 'rgba(130,192,190,0.14)');
+    glow.addColorStop(1, 'rgba(30,60,84,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Flowing wave contours
+    for (let row = 0; row < 22; row++) {
+      const yBase = 240 + row * 56;
+      const col = row % 3 === 0 ? 'rgba(226,236,226,0.22)' : row % 3 === 1 ? 'rgba(136,184,186,0.20)' : 'rgba(22,42,62,0.35)';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = row % 3 === 0 ? 3.2 : 2.2;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 24) {
+        const yy = yBase + Math.sin(x * 0.014 + row * 0.85) * 18 + Math.cos(x * 0.008 - row * 0.4) * 10;
+        if (x === 0) ctx.moveTo(x, yy);
+        else ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+
+    // Subtle concentric seigaiha-style foam scallops in foreground corners
+    ctx.strokeStyle = 'rgba(240,232,212,0.14)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const cx = isRight ? 620 + (i % 3) * 140 : 120 + (i % 3) * 140;
+      const cy = 1040 + Math.floor(i / 3) * 110;
+      for (let r = 20; r <= 80; r += 20) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Gold star flecks reflecting on water
+    for (let i = 0; i < 80; i++) {
+      const px = rng() * W;
+      const py = 80 + rng() * 980;
+      ctx.fillStyle = `rgba(242,218,150,${(0.18 + rng() * 0.42).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(px, py, 1.5 + rng() * 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    addPaperGrain(ctx, W, H, isRight ? 2102 : 2101, 0.04, '20,30,40', '245,240,226');
+
+    const gutGrad = ctx.createLinearGradient(isRight ? 0 : W, 0, isRight ? 140 : W - 140, 0);
+    gutGrad.addColorStop(0, 'rgba(8,18,28,0.34)');
+    gutGrad.addColorStop(1, 'rgba(8,18,28,0)');
+    ctx.fillStyle = gutGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Fine gold margin rule inside white border
+    ctx.strokeStyle = 'rgba(202,168,94,0.62)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(isRight ? -2 : 52, 52, W - 50, H - 104);
+
+    if (!isRight) {
+      ctx.fillStyle = '#efe2c0';
+      ctx.font = '700 32px "Noto Sans CJK SC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('贰 · 渡海星舟', 88, 128);
+      drawSeal(ctx, 110, 1288, 56, '海', '#b53b2c', '#f5ede0');
+      ctx.fillStyle = 'rgba(238,230,210,0.82)';
+      ctx.font = '400 28px "Noto Sans CJK SC", sans-serif';
+      ctx.fillText('千层波涛之间，灯影载着未干的墨迹。', 158, 1298);
+    } else {
+      ctx.fillStyle = 'rgba(238,230,210,0.58)';
+      ctx.font = '400 24px "Noto Sans CJK SC", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('— 贰 —', W - 88, 1298);
+    }
+    return finishTexture(c);
+  }
+
+  // Spread 3 base floor: Velvet midnight sky, concentric gold moon rings & pale cloud sea
+  function buildSpread3PageTex(isRight) {
+    const W = 1024, H = 1415;
+    const c = makeCanvas(W, H);
+    const ctx = c.getContext('2d');
+    const rng = mulberry32(isRight ? 3032 : 3031);
+
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#101a30');
+    g.addColorStop(0.50, '#192a46');
+    g.addColorStop(1, '#263a56');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // Cream cotton margin border
+    ctx.strokeStyle = '#f0e7d4';
+    ctx.lineWidth = 48;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+    ctx.fillStyle = '#182844';
+    ctx.fillRect(isRight ? 0 : W - 52, 0, 52, H);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(isRight ? 0 : 48, 48, W - 48, H - 96);
+    ctx.clip();
+
+    // Warm golden glow radiating from center gutter beneath the giant Moon!
+    const gx = isRight ? 0 : W;
+    const halo = ctx.createRadialGradient(gx, 600, 60, gx, 600, 760);
+    halo.addColorStop(0, 'rgba(246,214,132,0.34)');
+    halo.addColorStop(0.45, 'rgba(182,160,118,0.14)');
+    halo.addColorStop(1, 'rgba(24,40,68,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, W, H);
+
+    // Fine gold astronomical astrolabe rings radiating from spine!
+    ctx.strokeStyle = 'rgba(220,186,108,0.22)';
+    for (const r of [240, 410, 590, 780]) {
+      ctx.lineWidth = r === 410 ? 2.4 : 1.5;
+      ctx.beginPath();
+      ctx.arc(gx, 610, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Delicate radial compass ticks
+    ctx.strokeStyle = 'rgba(220,186,108,0.14)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12;
+      ctx.beginPath();
+      ctx.moveTo(gx + Math.cos(a) * 240, 610 + Math.sin(a) * 240);
+      ctx.lineTo(gx + Math.cos(a) * 780, 610 + Math.sin(a) * 780);
+      ctx.stroke();
+    }
+
+    // Soft pale cloud-sea curls sweeping across bottom
+    drawCloudSwirl(ctx, isRight ? 260 : W - 260, 1140, 280, 96, 'rgba(214,220,224,0.14)', 'rgba(240,226,188,0.22)');
+    drawCloudSwirl(ctx, isRight ? 660 : W - 660, 1020, 240, 82, 'rgba(156,178,198,0.12)', 'rgba(240,226,188,0.16)');
+    drawCloudSwirl(ctx, isRight ? 420 : W - 420, 1260, 320, 90, 'rgba(232,226,210,0.15)', null);
+
+    // Subtle constellations
+    const stars = [];
+    for (let i = 0; i < 110; i++) {
+      const sx = 80 + rng() * (W - 160);
+      const sy = 90 + rng() * 1100;
+      const sr = 1.2 + rng() * 2.8;
+      ctx.fillStyle = `rgba(248,228,168,${(0.28 + rng() * 0.65).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      if (i < 6) stars.push([sx, sy]);
+    }
+    ctx.strokeStyle = 'rgba(235,204,132,0.22)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    stars.forEach(([sx, sy], idx) => idx === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy));
+    ctx.stroke();
+
+    ctx.restore();
+    addPaperGrain(ctx, W, H, isRight ? 3102 : 3101, 0.04, '10,16,28', '246,238,218');
+
+    const gutGrad = ctx.createLinearGradient(isRight ? 0 : W, 0, isRight ? 130 : W - 130, 0);
+    gutGrad.addColorStop(0, 'rgba(6,10,20,0.36)');
+    gutGrad.addColorStop(1, 'rgba(6,10,20,0)');
+    ctx.fillStyle = gutGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(218,182,102,0.68)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(isRight ? -2 : 52, 52, W - 50, H - 104);
+
+    if (!isRight) {
+      ctx.fillStyle = '#f2dfa8';
+      ctx.font = '700 32px "Noto Sans CJK SC", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('叁 · 借一轮月', 88, 128);
+      drawSeal(ctx, 110, 1288, 56, '月', '#b53b2c', '#f5ede0');
+      ctx.fillStyle = 'rgba(242,232,210,0.86)';
+      ctx.font = '400 28px "Noto Sans CJK SC", sans-serif';
+      ctx.fillText('万重云海之上，终于借到一缕月光。', 158, 1298);
+    } else {
+      ctx.fillStyle = 'rgba(242,232,210,0.62)';
+      ctx.font = '400 24px "Noto Sans CJK SC", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('— 终 —', W - 88, 1298);
+    }
+    return finishTexture(c);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Custom Painted Textures for Pop-Up Cardstock Sculptures
+  // ---------------------------------------------------------------------------
+  function buildPaintedCardTex(w, h, drawFn, seed = 100) {
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    drawFn(ctx, w, h, mulberry32(seed));
+    return finishTexture(c);
+  }
+
+  // Spread 1 textures
+  const s1SkyTex = buildPaintedCardTex(512, 512, (ctx, W, H, rng) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1e324d');
+    g.addColorStop(0.45, '#334d68');
+    g.addColorStop(0.85, '#687f8c');
+    g.addColorStop(1, '#c8b89a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Subtle plaster garden wall lower band
+    ctx.fillStyle = '#e7dcc4';
+    ctx.fillRect(0, H * 0.62, W, H * 0.38);
+    ctx.fillStyle = '#40505e';
+    ctx.fillRect(0, H * 0.59, W, H * 0.045);
+    // Stars in upper garden sky
+    for (let i = 0; i < 36; i++) {
+      ctx.fillStyle = `rgba(246,228,176,${(0.35 + rng() * 0.55).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(rng() * W, rng() * H * 0.5, 1.4 + rng() * 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    // Delicate wall ink trim
+    ctx.strokeStyle = 'rgba(72,62,48,0.28)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(18, H * 0.66, W - 36, H * 0.30);
+    // Distant misty hills painted subtly
+    ctx.fillStyle = 'rgba(54,74,88,0.38)';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.60);
+    ctx.quadraticCurveTo(W * 0.35, H * 0.44, W * 0.68, H * 0.56);
+    ctx.quadraticCurveTo(W * 0.88, H * 0.48, W, H * 0.58);
+    ctx.lineTo(W, H * 0.60); ctx.closePath(); ctx.fill();
+    addPaperGrain(ctx, W, H, 1201, 0.045);
+  }, 1201);
+
+  const s1PavilionTex = buildPaintedCardTex(512, 512, (ctx, W, H) => {
+    // Cream shoji plaster with warm amber lantern glow behind window area
+    const bg = ctx.createRadialGradient(W * 0.45, H * 0.55, 25, W * 0.45, H * 0.55, W * 0.65);
+    bg.addColorStop(0, '#f3d89f');
+    bg.addColorStop(0.55, '#e8d7b6');
+    bg.addColorStop(1, '#d7c29f');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    // Cedar timber pillars & horizontal dado rail
+    ctx.fillStyle = '#5c3c28';
+    ctx.fillRect(0, 0, 44, H);
+    ctx.fillRect(W - 44, 0, 44, H);
+    ctx.fillRect(0, 0, W, 38);
+    ctx.fillRect(0, H * 0.66, W, 30);
+    ctx.fillRect(0, H - 36, W, 36);
+    // Lower wainscoted wooden paneling
+    ctx.fillStyle = '#7b5237';
+    ctx.fillRect(44, H * 0.72, W - 88, H * 0.22);
+    ctx.strokeStyle = '#472c1c';
+    ctx.lineWidth = 4;
+    for (let x = 76; x < W - 76; x += 68) {
+      ctx.strokeRect(x, H * 0.74, 52, H * 0.17);
+    }
+    // Fine decorative lattice bars framing the cutout window
+    ctx.strokeStyle = '#603e28';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(80, 96, W - 160, H * 0.52);
+    addPaperGrain(ctx, W, H, 1205, 0.04);
+  }, 1205);
+
+  const s1RoofTex = buildPaintedCardTex(512, 256, (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#2c3d4f');
+    g.addColorStop(0.5, '#3b5166');
+    g.addColorStop(1, '#263544');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Vertical ceramic roof tile ribs
+    for (let x = 0; x < W; x += 26) {
+      ctx.fillStyle = 'rgba(18,28,38,0.45)';
+      ctx.fillRect(x, 0, 5, H);
+      ctx.fillStyle = 'rgba(130,160,180,0.22)';
+      ctx.fillRect(x + 5, 0, 4, H);
+    }
+    // Golden ridge trim
+    ctx.fillStyle = '#b9934c';
+    ctx.fillRect(0, 0, W, 18);
+    ctx.fillRect(0, H - 18, W, 18);
+    addPaperGrain(ctx, W, H, 1208, 0.04);
+  }, 1208);
+
+  const s1GinkgoTex = buildPaintedCardTex(512, 512, (ctx, W, H, rng) => {
+    ctx.fillStyle = '#d39534';
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 65; i++) {
+      const gx = rng() * W, gy = rng() * H;
+      const r = 20 + rng() * 34;
+      ctx.fillStyle = rng() > 0.45 ? '#e4b34a' : rng() > 0.5 ? '#c87f2b' : '#edd072';
+      ctx.beginPath(); ctx.arc(gx, gy, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // Delicate dark twig lines
+    ctx.strokeStyle = 'rgba(84,48,22,0.52)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.1, H);
+    ctx.quadraticCurveTo(W * 0.35, H * 0.55, W * 0.72, H * 0.15);
+    ctx.moveTo(W * 0.38, H * 0.62);
+    ctx.quadraticCurveTo(W * 0.55, H * 0.60, W * 0.85, H * 0.48);
+    ctx.stroke();
+    addPaperGrain(ctx, W, H, 1212, 0.04);
+  }, 1212);
+
+  // Spread 2 textures
+  const s2SkyTex = buildPaintedCardTex(512, 512, (ctx, W, H, rng) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0f1e36');
+    g.addColorStop(0.55, '#1e3e5d');
+    g.addColorStop(0.86, '#396b7e');
+    g.addColorStop(1, '#588a90');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 72; i++) {
+      ctx.fillStyle = `rgba(248,228,172,${(0.32 + rng() * 0.62).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(rng() * W, rng() * H * 0.74, 1.3 + rng() * 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    // Soft painted lighthouse beam sweeping across the night sky
+    const beam = ctx.createLinearGradient(W * 0.78, H * 0.36, W * 0.18, H * 0.24);
+    beam.addColorStop(0, 'rgba(255,232,162,0.34)');
+    beam.addColorStop(0.55, 'rgba(255,232,162,0.10)');
+    beam.addColorStop(1, 'rgba(255,232,162,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.78, H * 0.34);
+    ctx.lineTo(W * 0.05, H * 0.12);
+    ctx.lineTo(W * 0.05, H * 0.44);
+    ctx.lineTo(W * 0.78, H * 0.39);
+    ctx.closePath();
+    ctx.fill();
+
+    // Distant gold star burst
+    ctx.fillStyle = '#f2da92';
+    drawFivePointStar(ctx, W * 0.32, H * 0.25, 16, 4.2, 0); ctx.fill();
+    drawFivePointStar(ctx, W * 0.70, H * 0.18, 12, 3.2, 0); ctx.fill();
+    ctx.strokeStyle = 'rgba(244,234,210,0.20)';
+    ctx.lineWidth = 2;
+    for (let r = 80; r <= 240; r += 40) {
+      ctx.beginPath(); ctx.arc(W * 0.78, H * 0.68, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    addPaperGrain(ctx, W, H, 2201, 0.045);
+  }, 2201);
+
+  const s2WaveTex = buildPaintedCardTex(512, 256, (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#eef0e6');
+    g.addColorStop(0.18, '#8ab4b6');
+    g.addColorStop(0.55, '#2b6178');
+    g.addColorStop(1, '#193b52');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Crisp woodblock crest lines
+    ctx.strokeStyle = 'rgba(244,240,228,0.68)';
+    ctx.lineWidth = 5;
+    for (let i = 0; i < 4; i++) {
+      const yy = 46 + i * 38;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 20) {
+        const y = yy + Math.sin(x * 0.032 + i * 1.1) * 14;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    addPaperGrain(ctx, W, H, 2205, 0.04);
+  }, 2205);
+
+  const s2BoatHullTex = buildPaintedCardTex(512, 256, (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#f4ebd7');
+    g.addColorStop(0.6, '#e5d6ba');
+    g.addColorStop(1, '#cbba9c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Delicate origami crease lines & indigo trim stripe
+    ctx.strokeStyle = '#1e3c5c';
+    ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(0, 38); ctx.lineTo(W, 38); ctx.stroke();
+    ctx.strokeStyle = '#b98f46';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, 56); ctx.lineTo(W, 56); ctx.stroke();
+    ctx.strokeStyle = 'rgba(42,60,84,0.22)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, H * 0.65); ctx.lineTo(W, H * 0.12); ctx.stroke();
+    drawSeal(ctx, W * 0.25, H * 0.45, 58, '邮', '#b53b2c', '#f5ede0');
+    addPaperGrain(ctx, W, H, 2209, 0.045);
+  }, 2209);
+
+  const s2SailTex = buildPaintedCardTex(512, 512, (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#faf3e4');
+    g.addColorStop(1, '#e6d8be');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(138,110,70,0.42)';
+    ctx.lineWidth = 5;
+    for (let y = 74; y < H - 40; y += 78) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.quadraticCurveTo(W * 0.5, y + 18, W, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#254264';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(W * 0.42, H * 0.46, 110, 0, Math.PI * 2);
+    ctx.stroke();
+    drawSeal(ctx, W * 0.42, H * 0.46, 98, '信', '#b53b2c', '#f8f0e2');
+    addPaperGrain(ctx, W, H, 2212, 0.045);
+  }, 2212);
+
+  // Left sail uses a crescent-moon emblem so no Chinese glyph ever appears mirrored!
+  const s2SailLeftTex = buildPaintedCardTex(512, 512, (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#faf3e4');
+    g.addColorStop(1, '#e6d8be');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(138,110,70,0.42)';
+    ctx.lineWidth = 5;
+    for (let y = 74; y < H - 40; y += 78) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.quadraticCurveTo(W * 0.5, y + 18, W, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#254264';
+    ctx.beginPath();
+    ctx.arc(W * 0.42, H * 0.46, 98, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f2d994';
+    ctx.beginPath();
+    ctx.arc(W * 0.40, H * 0.46, 56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#254264';
+    ctx.beginPath();
+    ctx.arc(W * 0.48, H * 0.43, 48, 0, Math.PI * 2);
+    ctx.fill();
+    addPaperGrain(ctx, W, H, 2213, 0.045);
+  }, 2213);
+
+  // Spread 3 textures
+  const s3SkyTex = buildPaintedCardTex(512, 512, (ctx, W, H, rng) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0c1528');
+    g.addColorStop(0.50, '#172947');
+    g.addColorStop(0.84, '#294264');
+    g.addColorStop(1, '#435e7c');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Fine starry sky + concentric silver-gold nebula arcs
+    ctx.strokeStyle = 'rgba(220,188,114,0.16)';
+    ctx.lineWidth = 2;
+    for (let r = 100; r <= 320; r += 55) {
+      ctx.beginPath(); ctx.arc(W * 0.5, H * 0.48, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (let i = 0; i < 95; i++) {
+      ctx.fillStyle = `rgba(250,232,178,${(0.30 + rng() * 0.68).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(rng() * W, rng() * H * 0.85, 1.2 + rng() * 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#f5dea0';
+    drawFivePointStar(ctx, W * 0.24, H * 0.22, 16, 4.2, 0); ctx.fill();
+    drawFivePointStar(ctx, W * 0.78, H * 0.30, 14, 3.6, 0); ctx.fill();
+    drawFivePointStar(ctx, W * 0.16, H * 0.52, 11, 3.0, 0); ctx.fill();
+    // Misty layered mountain ridge painted along bottom
+    ctx.fillStyle = '#334c6b';
+    ctx.beginPath();
+    ctx.moveTo(0, H); ctx.lineTo(0, H * 0.78);
+    ctx.quadraticCurveTo(W * 0.25, H * 0.62, W * 0.52, H * 0.76);
+    ctx.quadraticCurveTo(W * 0.78, H * 0.60, W, H * 0.75);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    addPaperGrain(ctx, W, H, 3201, 0.04);
+  }, 3201);
+
+  const s3MoonTex = buildPaintedCardTex(512, 512, (ctx, W, H, rng) => {
+    const rad = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, W * 0.52);
+    rad.addColorStop(0, '#fff4cf');
+    rad.addColorStop(0.45, '#f2d896');
+    rad.addColorStop(0.80, '#d8b05b');
+    rad.addColorStop(1, '#b68c3e');
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, W, H);
+    // Painterly subtle moon surface washes (delicate antique print look)
+    for (let i = 0; i < 28; i++) {
+      ctx.fillStyle = rng() > 0.45 ? 'rgba(176,138,66,0.12)' : 'rgba(255,248,224,0.18)';
+      ctx.beginPath();
+      ctx.arc(rng() * W, rng() * H, 22 + rng() * 58, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Delicate stamped concentric astrolabe circle lines
+    ctx.strokeStyle = 'rgba(128,94,34,0.34)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(W * 0.5, H * 0.5, W * 0.46, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(W * 0.5, H * 0.5, W * 0.42, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 48; i++) {
+      const a = i * Math.PI / 24;
+      const r0 = i % 4 === 0 ? W * 0.40 : W * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 + Math.cos(a) * r0, H * 0.5 + Math.sin(a) * r0);
+      ctx.lineTo(W * 0.5 + Math.cos(a) * W * 0.46, H * 0.5 + Math.sin(a) * W * 0.46);
+      ctx.stroke();
+    }
+    addPaperGrain(ctx, W, H, 3205, 0.035, '120,86,32', '255,250,230');
+  }, 3205);
+
+  const s3CloudTex = buildPaintedCardTex(512, 256, (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#f5eee0');
+    g.addColorStop(0.55, '#dcd8cf');
+    g.addColorStop(1, '#98adbd');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Gold foil cloud-edge contour lines
+    ctx.strokeStyle = 'rgba(186,148,72,0.52)';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      const yy = 42 + i * 54;
+      for (let x = 0; x <= W; x += 18) {
+        const y = yy + Math.sin(x * 0.025 + i * 1.6) * 14;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    addPaperGrain(ctx, W, H, 3208, 0.04);
+  }, 3208);
+
+  const s3GateTex = buildPaintedCardTex(512, 512, (ctx, W, H) => {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#2a3c54');
+    g.addColorStop(0.45, '#3b5069');
+    g.addColorStop(1, '#6b3a30');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    // Cinnabar lacquered columns & cream plaque border
+    ctx.fillStyle = '#9c3a2d';
+    ctx.fillRect(0, 0, 56, H);
+    ctx.fillRect(W - 56, 0, 56, H);
+    ctx.fillRect(0, H * 0.22, W, 42);
+    // Antique gold bracket trims (dougong motif!)
+    ctx.fillStyle = '#d4ad5c';
+    ctx.fillRect(0, H * 0.19, W, 16);
+    ctx.fillRect(0, H * 0.30, W, 10);
+    for (let x = 48; x < W - 40; x += 64) {
+      ctx.fillRect(x, H * 0.23, 28, 22);
+    }
+    // Delicate gold-bordered eave line
+    ctx.strokeStyle = '#d8b466';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(18, H * 0.38, W - 36, H * 0.56);
+    addPaperGrain(ctx, W, H, 3212, 0.045);
+  }, 3212);
+
+  // ---------------------------------------------------------------------------
+  // Cardstock Geometry Factory (Planar UV-mapped + Cut Paper Side Edges!)
+  // ---------------------------------------------------------------------------
+  function makePaperPiece(shape, opts = {}) {
+    const thick = opts.thick !== undefined ? opts.thick : PAPER_T;
+    const curveSegs = opts.curveSegs !== undefined ? opts.curveSegs : 16;
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: thick,
+      bevelEnabled: opts.bevel || false,
+      bevelThickness: opts.bevel ? 0.0025 : 0,
+      bevelSize: opts.bevel ? 0.002 : 0,
+      bevelSegments: 1,
+      curveSegments: curveSegs
+    });
+    // Center extrusion around local z = 0
+    geo.translate(0, 0, -thick / 2);
+    geo.computeBoundingBox();
+
+    const bb = geo.boundingBox;
+    const minX = opts.uvBounds ? opts.uvBounds.minX : bb.min.x;
+    const maxX = opts.uvBounds ? opts.uvBounds.maxX : bb.max.x;
+    const minY = opts.uvBounds ? opts.uvBounds.minY : bb.min.y;
+    const maxY = opts.uvBounds ? opts.uvBounds.maxY : bb.max.y;
+    const spanX = Math.max(1e-4, maxX - minX);
+    const spanY = Math.max(1e-4, maxY - minY);
+
+    // Split non-indexed triangles into 3 clean material groups: front (+Z), back (-Z), cut edge
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    geo.dispose();
+    g.computeVertexNormals();
+    const pos = g.attributes.position;
+    const norm = g.attributes.normal;
+    const uv = g.attributes.uv;
+    const triCount = pos.count / 3;
+
+    const buckets = [[], [], []]; // 0=front, 1=back, 2=edge
+    for (let t = 0; t < triCount; t++) {
+      const i0 = t * 3;
+      const nz = (norm.getZ(i0) + norm.getZ(i0 + 1) + norm.getZ(i0 + 2)) / 3;
+      let grp = 2;
+      if (nz > 0.55) grp = 0;
+      else if (nz < -0.55) grp = 1;
+      for (let k = 0; k < 3; k++) {
+        const vi = i0 + k;
+        buckets[grp].push(vi);
+      }
+    }
+
+    const outPos = new Float32Array(pos.count * 3);
+    const outNorm = new Float32Array(pos.count * 3);
+    const outUV = new Float32Array(pos.count * 2);
+    const newGeo = new THREE.BufferGeometry();
+    let cursor = 0;
+    for (let grp = 0; grp < 3; grp++) {
+      const start = cursor;
+      const list = buckets[grp];
+      for (let j = 0; j < list.length; j++) {
+        const vi = list[j];
+        const px = pos.getX(vi), py = pos.getY(vi), pz = pos.getZ(vi);
+        outPos[cursor * 3] = px;
+        outPos[cursor * 3 + 1] = py;
+        outPos[cursor * 3 + 2] = pz;
+        outNorm[cursor * 3] = norm.getX(vi);
+        outNorm[cursor * 3 + 1] = norm.getY(vi);
+        outNorm[cursor * 3 + 2] = norm.getZ(vi);
+        if (grp === 0 || grp === 1) {
+          let u = clamp((px - minX) / spanX, 0, 1);
+          const v = clamp((py - minY) / spanY, 0, 1);
+          if (opts.flipU) u = 1 - u;
+          if (grp === 1 && opts.mirrorBackU) u = 1 - u;
+          outUV[cursor * 2] = u;
+          outUV[cursor * 2 + 1] = v;
+        } else {
+          outUV[cursor * 2] = uv.getX(vi);
+          outUV[cursor * 2 + 1] = uv.getY(vi);
+        }
+        cursor++;
+      }
+      if (list.length > 0) newGeo.addGroup(start, list.length, grp);
+    }
+    g.dispose();
+    newGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+    newGeo.setAttribute('normal', new THREE.BufferAttribute(outNorm, 3));
+    newGeo.setAttribute('uv', new THREE.BufferAttribute(outUV, 2));
+    newGeo.computeBoundingBox();
+
+    const frontMat = opts.frontMat || paperEdgeMat;
+    const backMat = opts.backMat || frontMat;
+    const edgeMat = opts.edgeMat || paperEdgeMat;
+    const mats = opts.swapFaces ? [backMat, frontMat, edgeMat] : [frontMat, backMat, edgeMat];
+    const mesh = new THREE.Mesh(newGeo, mats);
+    mesh.castShadow = opts.castShadow !== false;
+    mesh.receiveShadow = opts.receiveShadow !== false;
+    return mesh;
+  }
+
+  function makeGlueTabMesh(len, width, thick = PAPER_T_THIN * 0.85, mat = solidPaperMat('#e5d8be')) {
+    const geo = new THREE.BoxGeometry(len, thick, width);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function makeHingeTapeMesh(len, height, thick = 0.0046, mat = solidPaperMat('#e8dcc4')) {
+    const geo = new THREE.BoxGeometry(len, height, thick);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Exact Rigid-Origami V-Fold & Taut-Bridge Kinematics Engine
+  // ---------------------------------------------------------------------------
+  const _basisM = new THREE.Matrix4();
+  const _vA = new THREE.Vector3();
+  const _vB = new THREE.Vector3();
+  const _vC = new THREE.Vector3();
+
+  function solveVFold(z0, alphaRad, dir, betaRad, openAngle) {
+    // Symmetric frame where pages share spine along Z and spread by openAngle ∈ [0, π]
+    const half = openAngle * 0.5;
+    const s = Math.sin(half);
+    const c = Math.cos(half);
+    const sinA = Math.sin(alphaRad);
+    const cosA = Math.cos(alphaRad);
+    const cosB = Math.cos(betaRad);
+
+    const eXR = new THREE.Vector3(s, c, 0);
+    const eYR = new THREE.Vector3(-c, s, 0);
+    const eXL = new THREE.Vector3(-s, c, 0);
+    const eYL = new THREE.Vector3(c, s, 0);
+    const eZ = new THREE.Vector3(0, 0, 1);
+
+    const bR = new THREE.Vector3(sinA * s, sinA * c, dir * cosA).normalize();
+    const bL = new THREE.Vector3(-sinA * s, sinA * c, dir * cosA).normalize();
+
+    // Solve m = (0, cos g, sin g) such that m · bR = cosB
+    const A = sinA * c;
+    const B = dir * cosA;
+    const R = Math.max(1e-6, Math.hypot(A, B));
+    const ratio = clamp(cosB / R, -1, 1);
+    const gamma = Math.atan2(B, A) - dir * Math.acos(ratio);
+    const m = new THREE.Vector3(0, Math.cos(gamma), Math.sin(gamma)).normalize();
+
+    // In-plane orthogonal Y axis inside each wing (pointing toward +m half-plane)
+    const qR = m.clone().addScaledVector(bR, -m.dot(bR)).normalize();
+    const qL = m.clone().addScaledVector(bL, -m.dot(bL)).normalize();
+
+    // Outward normal: ALWAYS right-handed (b × q) · n === +1 so Quaternion.setFromRotationMatrix stays exact!
+    // Right wing viewer-facing normal = +nR; Left wing viewer-facing normal = -nL (swapFaces handles front/back art).
+    const nR = new THREE.Vector3().crossVectors(bR, qR).normalize();
+    const nL = new THREE.Vector3().crossVectors(bL, qL).normalize();
+
+    // Base glue tab axes lying flush on the page surface! (both strictly right-handed)
+    const tR = new THREE.Vector3().crossVectors(bR, eYR).normalize();
+    const tL = new THREE.Vector3().crossVectors(bL, eYL).normalize();
+
+    return {
+      origin: new THREE.Vector3(0, 0, z0),
+      bR, bL, qR, qL, nR, nL, m,
+      eXR, eYR, eXL, eYL, eZ, tR, tL,
+      openAngle, alphaRad, dir, betaRad
+    };
+  }
+
+  function applyBasis(obj, origin, xAxis, yAxis, zAxis, offsetNormal = 0) {
+    _basisM.makeBasis(xAxis, yAxis, zAxis);
+    obj.quaternion.setFromRotationMatrix(_basisM);
+    obj.position.copy(origin);
+    if (offsetNormal !== 0) obj.position.addScaledVector(zAxis, offsetNormal);
+  }
+
+  // Register updaters per spread so updateBook() animates every hinge cleanly!
+  const spreadUpdaters = [[], [], []];
+  const spreadGroups = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+  const spreadPopGroups = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+  for (let i = 0; i < 3; i++) {
+    spreadGroups[i].add(spreadPopGroups[i]);
+  }
+
+  function addVFold(sIdx, cfg) {
+    const parent = spreadPopGroups[sIdx];
+    const alphaRad = deg(cfg.alpha);
+    const betaRad = deg(cfg.beta !== undefined ? cfg.beta : 90);
+    const dir = cfg.dir; // -1 = opens toward viewer (backdrop), +1 = points toward viewer (prow/corner)
+    const layerOffset = cfg.layerOffset || 0; // tiny normal nudge at θ=0 to nest cleanly inside closed slot
+
+    const rightWing = new THREE.Group();
+    const leftWing = new THREE.Group();
+    const rMesh = cfg.rightMesh || cfg.meshFactory(false);
+    const lMesh = cfg.leftMesh || cfg.meshFactory(true);
+    rightWing.add(rMesh);
+    leftWing.add(lMesh);
+    parent.add(rightWing);
+    parent.add(leftWing);
+
+    // Real visible glued paper base tabs resting flat on the pages along the crease!
+    let rTab = null, lTab = null;
+    if (cfg.tabLen && cfg.tabLen > 0) {
+      const tabW = cfg.tabWidth || 0.10;
+      const tabMat = cfg.tabMat || solidPaperMat('#e4d7be');
+      rTab = makeGlueTabMesh(cfg.tabLen, tabW, 0.0042, tabMat);
+      lTab = makeGlueTabMesh(cfg.tabLen, tabW, 0.0042, tabMat);
+      parent.add(rTab);
+      parent.add(lTab);
+    }
+
+    const vFoldState = { z0: cfg.z0, alphaRad, dir, betaRad, last: null };
+
+    const update = (openAngle) => {
+      const sol = solveVFold(cfg.z0, alphaRad, dir, betaRad, openAngle);
+      vFoldState.last = sol;
+      const closedBias = (1 - Math.sin(openAngle * 0.5)) * layerOffset;
+      applyBasis(rightWing, sol.origin, sol.bR, sol.qR, sol.nR, closedBias);
+      applyBasis(leftWing, sol.origin, sol.bL, sol.qL, sol.nL, closedBias);
+
+      if (rTab && lTab) {
+        // Tab hugs the page floor right beside the base crease!
+        const tabShift = (cfg.tabStart || 0.06) + cfg.tabLen * 0.5;
+        const sideSign = dir === -1 ? -1 : 1;
+        const rPos = sol.origin.clone()
+          .addScaledVector(sol.bR, tabShift)
+          .addScaledVector(sol.eYR, 0.0024)
+          .addScaledVector(sol.tR, sideSign * (cfg.tabWidth || 0.10) * 0.5);
+        const lPos = sol.origin.clone()
+          .addScaledVector(sol.bL, tabShift)
+          .addScaledVector(sol.eYL, 0.0024)
+          .addScaledVector(sol.tL, -sideSign * (cfg.tabWidth || 0.10) * 0.5);
+        applyBasis(rTab, rPos, sol.bR, sol.eYR, sol.tR);
+        applyBasis(lTab, lPos, sol.bL, sol.eYL, sol.tL);
+      }
+    };
+
+    spreadUpdaters[sIdx].push(update);
+    return { state: vFoldState, rightWing, leftWing, update };
+  }
+
+  // Exact Taut-Bridge cross-panel mounted directly onto a V-fold's wings at (uAttach, vAttach)
+  // At θ=0: folds completely flat inward along center spine!
+  // At θ=90°: bows out gracefully on visible side paper hinges!
+  // At θ=180°: snaps flat/upright facing the viewer!
+  function addTautBridge(sIdx, vFold, cfg) {
+    const parent = spreadPopGroups[sIdx];
+    const uAttach = cfg.uAttach;
+    const vAttach = cfg.vAttach;
+    const slack = cfg.slack || 0;
+    const bowDir = cfg.bowDir !== undefined ? cfg.bowDir : 1; // +1 folds forward toward viewer when closed
+    const halfFlatSpan = uAttach * Math.sin(vFold.state.alphaRad);
+    const L = halfFlatSpan + slack; // length of each rigid half from anchor Q to center hinge C
+
+    const rightHalf = new THREE.Group();
+    const leftHalf = new THREE.Group();
+    rightHalf.add(cfg.meshFactory(false, L));
+    leftHalf.add(cfg.meshFactory(true, L));
+    parent.add(rightHalf);
+    parent.add(leftHalf);
+
+    // Subtle paper hinge tape lying flush flat along the bridge seam!
+    let rHinge = null, lHinge = null;
+    if (cfg.hingeTab !== false) {
+      const th = cfg.hingeH || 0.11;
+      const mat = cfg.hingeMat || solidPaperMat('#e8dcc4');
+      rHinge = makeHingeTapeMesh(0.088, th, 0.0046, mat);
+      lHinge = makeHingeTapeMesh(0.088, th, 0.0046, mat);
+      parent.add(rHinge);
+      parent.add(lHinge);
+    }
+
+    const update = (openAngle) => {
+      const sol = vFold.state.last;
+      if (!sol) return;
+      const qR = sol.origin.clone().addScaledVector(sol.bR, uAttach).addScaledVector(sol.m, vAttach);
+      const qL = sol.origin.clone().addScaledVector(sol.bL, uAttach).addScaledVector(sol.m, vAttach);
+
+      // Forward direction perpendicular to both X=(1,0,0) and m=(0, m_y, m_z):
+      const fwd = new THREE.Vector3(0, -sol.m.z, sol.m.y).normalize();
+      const xHalf = Math.max(0, qR.x);
+      const bow = Math.sqrt(Math.max(0, L * L - xHalf * xHalf));
+      const mid = new THREE.Vector3(0, qR.y, qR.z);
+      const center = mid.addScaledVector(fwd, bowDir * bow);
+
+      // Left half: origin qL, local +X runs qL -> center (+X at open), local +Y = m, local +Z = X × Y (+Z viewer!)
+      const lx = _vC.subVectors(center, qL).normalize();
+      const lz = new THREE.Vector3().crossVectors(lx, sol.m).normalize();
+
+      // Right half: origin center, local +X runs center -> qR (+X at open), local +Y = m, local +Z = X × Y (+Z viewer!)
+      const rx = _vA.subVectors(qR, center).normalize();
+      const rz = _vB.crossVectors(rx, sol.m).normalize();
+
+      // Tiny anti-z-fighting forward offset when sitting tight against closed stack
+      const zBias = cfg.zBias || 0;
+      applyBasis(leftHalf, qL, lx, sol.m, lz, zBias);
+      applyBasis(rightHalf, center, rx, sol.m, rz, zBias);
+
+      if (rHinge && lHinge) {
+        const hy = cfg.hingeY || 0.14;
+        const rp = qR.clone().addScaledVector(sol.m, hy).addScaledVector(rx, -0.028).addScaledVector(rz, 0.006);
+        const lp = qL.clone().addScaledVector(sol.m, hy).addScaledVector(lx, 0.028).addScaledVector(lz, 0.006);
+        applyBasis(rHinge, rp, rx, sol.m, rz);
+        applyBasis(lHinge, lp, lx, sol.m, lz);
+      }
+    };
+
+    spreadUpdaters[sIdx].push(update);
+    return { rightHalf, leftHalf, halfLen: L, flatHalfSpan: halfFlatSpan, update };
+  }
+
+  // Secondary Hinged Roof Flap mounted along the top edge of a V-fold wing!
+  // Folds flat flush against wing at θ=0, flares outward gracefully to pitched eave at θ=180°!
+  function addWingEaveFlap(sIdx, vFold, cfg) {
+    const parent = spreadPopGroups[sIdx];
+    const rGroup = new THREE.Group();
+    const lGroup = new THREE.Group();
+    rGroup.add(cfg.meshFactory(false));
+    lGroup.add(cfg.meshFactory(true));
+    parent.add(rGroup);
+    parent.add(lGroup);
+
+    const maxTilt = deg(cfg.tiltDeg || 58);
+    const dirSign = cfg.outwardSign || 1;
+    const update = (openAngle) => {
+      const sol = vFold.state.last;
+      if (!sol) return;
+      const frac = Math.sin(openAngle * 0.5);
+      const tilt = frac * maxTilt;
+
+      // Right wing hinge line runs along bR at offset vH along qR
+      const rAnchor = sol.origin.clone()
+        .addScaledVector(sol.bR, cfg.uStart || 0)
+        .addScaledVector(sol.qR, cfg.vH);
+      const rq = sol.qR.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(sol.nR, dirSign * Math.sin(tilt)).normalize();
+      const rn = new THREE.Vector3().crossVectors(sol.bR, rq).normalize();
+      applyBasis(rGroup, rAnchor, sol.bR, rq, rn);
+
+      const lAnchor = sol.origin.clone()
+        .addScaledVector(sol.bL, cfg.uStart || 0)
+        .addScaledVector(sol.qL, cfg.vH);
+      // Note: -nL is the viewer-facing outward side of left wing; keep right-handed basis (bL, lq, bL × lq)!
+      const lq = sol.qL.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(sol.nL, -dirSign * Math.sin(tilt)).normalize();
+      const ln = new THREE.Vector3().crossVectors(sol.bL, lq).normalize();
+      applyBasis(lGroup, lAnchor, sol.bL, lq, ln);
+    };
+
+    spreadUpdaters[sIdx].push(update);
+  }
+
+  // Secondary vertical riser card glued along the center crease m(θ) of a V-fold!
+  // Wings spread symmetrically as book opens (0° folded flat together, 180° crisp flared wings!).
+  function addRidgeCreature(sIdx, vFold, cfg) {
+    const parent = spreadPopGroups[sIdx];
+    const rWing = new THREE.Group();
+    const lWing = new THREE.Group();
+    rWing.add(cfg.meshFactory(false));
+    lWing.add(cfg.meshFactory(true));
+    parent.add(rWing);
+    parent.add(lWing);
+
+    const spreadRad = deg(cfg.spreadDeg || 64); // angle off forward/side plane when fully open
+    const vPos = cfg.vPos;
+    const zPush = cfg.zPush || 0;
+
+    const update = (openAngle) => {
+      const sol = vFold.state.last;
+      if (!sol) return;
+      const frac = Math.sin(openAngle * 0.5);
+      const fwd = new THREE.Vector3(0, -sol.m.z, sol.m.y).normalize();
+      const anchor = sol.origin.clone().addScaledVector(sol.m, vPos).addScaledVector(fwd, zPush);
+
+      // When closed (frac=0), both wings fold flat forward (+fwd) hugging x=0!
+      // When open (frac=1), wings fan out smoothly to ±spreadRad from +fwd (near-horizontal wide wings)!
+      const sweep = frac * spreadRad;
+      const rx = new THREE.Vector3(Math.sin(sweep), 0, 0).addScaledVector(fwd, Math.cos(sweep)).normalize();
+      const ry = sol.m.clone();
+      const rz = new THREE.Vector3().crossVectors(rx, ry).normalize();
+      applyBasis(rWing, anchor, rx, ry, rz);
+
+      const lx = new THREE.Vector3(-Math.sin(sweep), 0, 0).addScaledVector(fwd, Math.cos(sweep)).normalize();
+      const lz = new THREE.Vector3().crossVectors(lx, ry).normalize();
+      applyBasis(lWing, anchor, lx, ry, lz);
+    };
+
+    spreadUpdaters[sIdx].push(update);
+  }
+
+  // ---------------------------------------------------------------------------
+  // SPREAD 1 — 壹 · 檐下折信 (Warm Courtyard Study & Lantern Pavilion)
+  // ---------------------------------------------------------------------------
+  function buildSpread1() {
+    const sIdx = 0;
+
+    // 1. Wide Flat Back Garden Wall & Cutout Moon-Window Backdrop (strictly BEHIND ginkgo arch!)
+    addVFold(sIdx, {
+      z0: -1.04, alpha: 75, dir: -1, beta: 90,
+      tabLen: 0.16, tabWidth: 0.11, tabStart: 0.35, layerOffset: -0.005,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0);
+        sh.lineTo(1.86, 0);
+        sh.lineTo(1.86, 1.06);
+        sh.quadraticCurveTo(1.56, 1.44, 1.12, 1.54);
+        sh.quadraticCurveTo(0.64, 1.62, 0, 1.68);
+        sh.closePath();
+
+        const hole = new THREE.Path();
+        hole.absarc(0.76, 0.68, 0.31, 0, Math.PI * 2, true);
+        sh.holes.push(hole);
+
+        const starHole = new THREE.Path();
+        starHole.absarc(1.28, 1.14, 0.048, 0, Math.PI * 2, true);
+        sh.holes.push(starHole);
+
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s1SkyTex),
+          backMat: solidPaperMat('#2c3c52'),
+          uvBounds: { minX: 0, maxX: 1.86, minY: 0, maxY: 1.68 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+      }
+    });
+
+    // 2. Organic Ginkgo Tree Pillars flanking the courtyard (open center holds canopy arch!)
+    const ginkgoTrees = addVFold(sIdx, {
+      z0: -0.58, alpha: 66, dir: -1, beta: 90,
+      tabLen: 0.14, tabWidth: 0.09, tabStart: 1.05, layerOffset: 0.006,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(1.26, 0);
+        sh.lineTo(1.40, 0);
+        sh.quadraticCurveTo(1.37, 0.34, 1.41, 0.56);
+        sh.bezierCurveTo(1.66, 0.56, 1.80, 0.72, 1.72, 0.90);
+        sh.bezierCurveTo(1.88, 1.06, 1.74, 1.32, 1.50, 1.28);
+        sh.bezierCurveTo(1.42, 1.46, 1.16, 1.46, 1.08, 1.28);
+        sh.bezierCurveTo(0.86, 1.30, 0.78, 1.06, 0.94, 0.90);
+        sh.bezierCurveTo(0.88, 0.72, 1.04, 0.58, 1.22, 0.56);
+        sh.quadraticCurveTo(1.26, 0.34, 1.26, 0);
+        sh.closePath();
+
+        const gap = new THREE.Path();
+        gap.absarc(1.28, 1.02, 0.072, 0, Math.PI * 2, true);
+        sh.holes.push(gap);
+
+        return makePaperPiece(sh, {
+          thick: PAPER_T_THIN,
+          frontMat: paperMat(s1GinkgoTex),
+          backMat: solidPaperMat('#c88b32'),
+          uvBounds: { minX: 0.78, maxX: 1.88, minY: 0, maxY: 1.46 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+      }
+    });
+
+    // 3. Taut-Bridge Golden Ginkgo Canopy Garland arching cleanly IN FRONT of the garden wall!
+    addTautBridge(sIdx, ginkgoTrees, {
+      uAttach: 1.18, vAttach: 0.96, slack: 0.04, bowDir: 1,
+      hingeY: 0.16, hingeH: 0.10, zBias: 0.008,
+      meshFactory: (isLeft, L) => {
+        const sx = (u) => isLeft ? u : (L - u);
+        const sh = new THREE.Shape();
+        if (isLeft) {
+          sh.moveTo(0, 0.12);
+          sh.quadraticCurveTo(L * 0.25, -0.02, L * 0.56, 0.12);
+          sh.quadraticCurveTo(L * 0.80, 0.22, L, 0.16);
+          sh.lineTo(L, 0.34);
+          sh.bezierCurveTo(L * 0.78, 0.44, L * 0.54, 0.30, L * 0.32, 0.46);
+          sh.bezierCurveTo(L * 0.14, 0.52, 0.02, 0.34, 0, 0.24);
+        } else {
+          sh.moveTo(0, 0.16);
+          sh.quadraticCurveTo(L * 0.20, 0.22, L * 0.44, 0.12);
+          sh.quadraticCurveTo(L * 0.75, -0.02, L, 0.12);
+          sh.lineTo(L, 0.24);
+          sh.bezierCurveTo(L * 0.98, 0.34, L * 0.86, 0.52, L * 0.68, 0.46);
+          sh.bezierCurveTo(L * 0.46, 0.30, L * 0.22, 0.44, 0, 0.34);
+        }
+        sh.closePath();
+        const h1 = new THREE.Path();
+        h1.absarc(sx(L * 0.48), 0.26, 0.044, 0, Math.PI * 2, true);
+        sh.holes.push(h1);
+        return makePaperPiece(sh, {
+          thick: PAPER_T_THIN,
+          frontMat: paperMat(s1GinkgoTex),
+          backMat: solidPaperMat('#c98d34'),
+          uvBounds: { minX: 0, maxX: L, minY: -0.02, maxY: 0.52 },
+          flipU: isLeft
+        });
+      }
+    });
+
+    // 3. Hero Study Pavilion Corner (Crisp forward-jutting V-fold!)
+    const pavilion = addVFold(sIdx, {
+      z0: 0.46, alpha: 36, dir: 1, beta: 90,
+      tabLen: 0.16, tabWidth: 0.12, tabStart: 0.14, layerOffset: 0.002,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0);
+        sh.lineTo(1.24, 0);
+        sh.lineTo(1.24, 1.08);
+        sh.lineTo(0, 1.18);
+        sh.closePath();
+
+        // Carved lattice window cutouts (let real warm amber lamp shadow shine through!)
+        const winDefs = [
+          [0.24, 0.56, 0.32, 0.38],
+          [0.68, 0.56, 0.32, 0.38]
+        ];
+        for (const [wx, wy, ww, wh] of winDefs) {
+          const h = new THREE.Path();
+          h.moveTo(wx, wy); h.lineTo(wx + ww, wy);
+          h.lineTo(wx + ww, wy + wh); h.lineTo(wx, wy + wh);
+          h.closePath();
+          sh.holes.push(h);
+        }
+
+        const grp = new THREE.Group();
+        const wall = makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s1PavilionTex, { emissive: '#ffbd58', emissiveIntensity: 0.10 }),
+          backMat: solidPaperMat('#e6d2ab'),
+          uvBounds: { minX: 0, maxX: 1.24, minY: 0, maxY: 1.18 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+        grp.add(wall);
+
+        // Warm glowing amber inner lattice bars inside each window cutout
+        const barMat = solidPaperMat('#5b3a24');
+        const glowShojiMat = new THREE.MeshStandardMaterial({
+          color: '#fae0a2',
+          emissive: '#ffae42',
+          emissiveIntensity: 0.42,
+          roughness: 0.92,
+          side: THREE.DoubleSide
+        });
+        const zFace = isLeft ? -1 : 1;
+        for (const [wx, wy, ww, wh] of winDefs) {
+          const pane = new THREE.Mesh(new THREE.PlaneGeometry(ww - 0.01, wh - 0.01), glowShojiMat);
+          pane.position.set(wx + ww / 2, wy + wh / 2, -0.004 * zFace);
+          grp.add(pane);
+          const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.022, wh, 0.012), barMat);
+          vBar.position.set(wx + ww / 2, wy + wh / 2, 0.002 * zFace);
+          vBar.castShadow = true;
+          grp.add(vBar);
+          const hBar = new THREE.Mesh(new THREE.BoxGeometry(ww, 0.022, 0.012), barMat);
+          hBar.position.set(wx + ww / 2, wy + wh / 2, 0.002 * zFace);
+          hBar.castShadow = true;
+          grp.add(hBar);
+        }
+        return grp;
+      }
+    });
+
+    // 4. Mitered Hinged Ceramic Roof Eaves sloping cleanly outward & meeting flush at x=0!
+    addWingEaveFlap(sIdx, pavilion, {
+      vH: 1.12, uStart: 0.0, tiltDeg: 118, outwardSign: 1,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0);
+        sh.lineTo(1.26, 0);
+        sh.quadraticCurveTo(1.42, 0.16, 1.38, 0.34);
+        sh.quadraticCurveTo(0.88, 0.38, 0.44, 0.36);
+        sh.lineTo(0, 0);
+        sh.closePath();
+        const roofMat = paperMat(s1RoofTex);
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: roofMat,
+          backMat: roofMat,
+          edgeMat: brassMat,
+          uvBounds: { minX: 0, maxX: 1.42, minY: 0, maxY: 0.38 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+      }
+    });
+
+    // 5. Foreground Low Balustrade, Stone Garden Lanterns & Folded Letter Envelope!
+    addVFold(sIdx, {
+      z0: 1.06, alpha: 48, dir: 1, beta: 90,
+      tabLen: 0.12, tabWidth: 0.09, tabStart: 0.12, layerOffset: 0.006,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0);
+        sh.lineTo(0.95, 0);
+        sh.lineTo(0.95, 0.24);
+        sh.lineTo(0.68, 0.24);
+        sh.lineTo(0.68, 0.44);
+        sh.lineTo(0.76, 0.48);
+        sh.lineTo(0.56, 0.62);
+        sh.lineTo(0.36, 0.48);
+        sh.lineTo(0.44, 0.44);
+        sh.lineTo(0.44, 0.24);
+        sh.lineTo(0.28, 0.24);
+        sh.lineTo(0.28, 0.36);
+        sh.lineTo(0, 0.38);
+        sh.closePath();
+
+        const lh = new THREE.Path();
+        lh.moveTo(0.50, 0.34); lh.lineTo(0.62, 0.34);
+        lh.lineTo(0.62, 0.46); lh.lineTo(0.50, 0.46); lh.closePath();
+        sh.holes.push(lh);
+
+        const bh = new THREE.Path();
+        bh.moveTo(0.08, 0.08); bh.lineTo(0.22, 0.08);
+        bh.lineTo(0.22, 0.20); bh.lineTo(0.08, 0.20); bh.closePath();
+        sh.holes.push(bh);
+
+        const grp = new THREE.Group();
+        grp.add(makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: solidPaperMat('#8a8880'),
+          backMat: solidPaperMat('#787670'),
+          uvBounds: { minX: 0, maxX: 0.95, minY: 0, maxY: 0.62 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        }));
+
+        const core = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.11, 0.11),
+          new THREE.MeshStandardMaterial({ color: '#ffeaaf', emissive: '#ffad45', emissiveIntensity: 0.62, side: THREE.DoubleSide })
+        );
+        core.position.set(0.56, 0.40, isLeft ? 0.002 : -0.002);
+        grp.add(core);
+
+        if (!isLeft) {
+          const envTex = buildPaintedCardTex(256, 176, (ctx, W, H) => {
+            ctx.fillStyle = '#faf3e4';
+            ctx.fillRect(0, 0, W, H);
+            ctx.strokeStyle = 'rgba(108,82,48,0.72)';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(4, 4, W - 8, H - 8);
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(4, 4); ctx.lineTo(W / 2, H * 0.56); ctx.lineTo(W - 4, 4);
+            ctx.moveTo(4, H - 4); ctx.lineTo(W * 0.36, H * 0.44);
+            ctx.moveTo(W - 4, H - 4); ctx.lineTo(W * 0.64, H * 0.44);
+            ctx.stroke();
+          }, 1888);
+          const env = new THREE.Shape();
+          env.moveTo(0.02, 0.38); env.lineTo(0.27, 0.38);
+          env.lineTo(0.27, 0.55); env.lineTo(0.02, 0.55); env.closePath();
+          const envMesh = makePaperPiece(env, {
+            thick: PAPER_T_THIN,
+            frontMat: paperMat(envTex, { roughness: 0.8 }),
+            backMat: solidPaperMat('#ede2ca'),
+            uvBounds: { minX: 0.02, maxX: 0.27, minY: 0.38, maxY: 0.55 }
+          });
+          envMesh.position.z = 0.007;
+          grp.add(envMesh);
+          const seal = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.024, 0.024, 0.008, 12),
+            new THREE.MeshStandardMaterial({ color: '#b93b2c', roughness: 0.50 })
+          );
+          seal.rotation.x = Math.PI / 2;
+          seal.position.set(0.145, 0.468, 0.012);
+          grp.add(seal);
+        }
+        return grp;
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // SPREAD 2 — 贰 · 渡海星舟 (Starlight Ocean Waves, Lighthouse & Origami Sailboat)
+  // ---------------------------------------------------------------------------
+  function buildSpread2() {
+    const sIdx = 1;
+
+    // 1. Wide Flat Starry Horizon & Sea-Cliff Lighthouse Backdrop (strictly BEHIND clouds & wave bridge!)
+    addVFold(sIdx, {
+      z0: -1.08, alpha: 76, dir: -1, beta: 90,
+      tabLen: 0.16, tabWidth: 0.11, tabStart: 0.35, layerOffset: -0.005,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0);
+        sh.lineTo(1.88, 0);
+        sh.lineTo(1.88, 1.22);
+        sh.quadraticCurveTo(1.38, 1.50, 0.90, 1.58);
+        sh.quadraticCurveTo(0.42, 1.66, 0, 1.72);
+        sh.closePath();
+
+        const starHole = new THREE.Path();
+        starHole.absarc(0.48, 1.26, 0.048, 0, Math.PI * 2, true);
+        sh.holes.push(starHole);
+        const starHole2 = new THREE.Path();
+        starHole2.absarc(1.16, 1.20, 0.038, 0, Math.PI * 2, true);
+        sh.holes.push(starHole2);
+
+        const grp = new THREE.Group();
+        grp.add(makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s2SkyTex),
+          backMat: solidPaperMat('#1b334d'),
+          uvBounds: { minX: 0, maxX: 1.88, minY: 0, maxY: 1.72 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        }));
+
+        if (!isLeft) {
+          // Placed visibly in the open bay between center sail and right sea-stack pillar!
+          const lh = new THREE.Shape();
+          lh.moveTo(0.84, 0.02); lh.lineTo(1.22, 0.02);
+          lh.lineTo(1.15, 0.36); lh.lineTo(1.09, 0.40);
+          lh.lineTo(1.06, 0.96); lh.lineTo(1.13, 0.99);
+          lh.lineTo(1.01, 1.20); lh.lineTo(0.89, 0.99);
+          lh.lineTo(0.96, 0.96); lh.lineTo(0.93, 0.40);
+          lh.lineTo(0.88, 0.36); lh.closePath();
+          const win = new THREE.Path();
+          win.absarc(1.01, 1.03, 0.042, 0, Math.PI * 2, true);
+          lh.holes.push(win);
+          const lhMesh = makePaperPiece(lh, {
+            thick: PAPER_T_THIN,
+            frontMat: solidPaperMat('#efe4ce'),
+            backMat: solidPaperMat('#dcd0b8')
+          });
+          lhMesh.position.z = 0.008;
+          grp.add(lhMesh);
+          const lamp = new THREE.Mesh(
+            new THREE.CircleGeometry(0.056, 16),
+            new THREE.MeshStandardMaterial({ color: '#fff2c2', emissive: '#ffbd4a', emissiveIntensity: 1.0 })
+          );
+          lamp.position.set(1.01, 1.03, 0.005);
+          grp.add(lamp);
+        }
+        return grp;
+      }
+    });
+
+    // 2. Open Side Sea-Stack Pillars holding the Cloud Band & Back Swell Bridge IN FRONT of horizon!
+    const seaPillars = addVFold(sIdx, {
+      z0: -0.56, alpha: 66, dir: -1, beta: 90,
+      tabLen: 0.14, tabWidth: 0.10, tabStart: 1.08, layerOffset: -0.001,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(1.18, 0);
+        sh.lineTo(1.66, 0);
+        sh.lineTo(1.60, 0.88);
+        sh.bezierCurveTo(1.68, 1.12, 1.48, 1.38, 1.24, 1.36);
+        sh.lineTo(1.18, 0);
+        sh.closePath();
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s2WaveTex),
+          backMat: solidPaperMat('#224b62'),
+          uvBounds: { minX: 1.18, maxX: 1.68, minY: 0, maxY: 1.38 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+      }
+    });
+
+    // 3. Rolling Taut-Bridge Sky Cloud Band arching visibly above the sails!
+    addTautBridge(sIdx, seaPillars, {
+      uAttach: 1.24, vAttach: 0.98, slack: 0.04, bowDir: 1,
+      hingeY: 0.16, hingeH: 0.10, zBias: 0.008,
+      meshFactory: (isLeft, L) => {
+        const sh = new THREE.Shape();
+        if (isLeft) {
+          sh.moveTo(0, 0.10);
+          sh.quadraticCurveTo(L * 0.22, -0.02, L * 0.48, 0.06);
+          sh.quadraticCurveTo(L * 0.78, -0.04, L, 0.08);
+          sh.lineTo(L, 0.26);
+          sh.bezierCurveTo(L * 0.90, 0.38, L * 0.76, 0.52, L * 0.54, 0.44);
+          sh.bezierCurveTo(L * 0.34, 0.30, L * 0.18, 0.48, 0, 0.36);
+        } else {
+          sh.moveTo(0, 0.08);
+          sh.quadraticCurveTo(L * 0.22, -0.04, L * 0.52, 0.06);
+          sh.quadraticCurveTo(L * 0.78, -0.02, L, 0.10);
+          sh.lineTo(L, 0.36);
+          sh.bezierCurveTo(L * 0.82, 0.48, L * 0.66, 0.30, L * 0.46, 0.44);
+          sh.bezierCurveTo(L * 0.24, 0.52, L * 0.10, 0.38, 0, 0.26);
+        }
+        sh.closePath();
+        return makePaperPiece(sh, {
+          thick: PAPER_T_THIN,
+          frontMat: paperMat(s3CloudTex),
+          backMat: solidPaperMat('#c8d2d8'),
+          uvBounds: { minX: 0, maxX: L, minY: -0.04, maxY: 0.52 },
+          flipU: isLeft
+        });
+      }
+    });
+
+    // 4. Mid-Back Swell Wave Bridge clearly rising behind the paper ship!
+    addTautBridge(sIdx, seaPillars, {
+      uAttach: 1.44, vAttach: 0.0, slack: 0.08, bowDir: 1,
+      hingeY: 0.20, hingeH: 0.12, zBias: 0.010,
+      meshFactory: (isLeft, L) => {
+        const sh = new THREE.Shape();
+        if (isLeft) {
+          sh.moveTo(0, 0); sh.lineTo(L, 0);
+          sh.lineTo(L, 0.52);
+          sh.bezierCurveTo(L * 0.90, 0.42, L * 0.74, 0.72, L * 0.52, 0.56);
+          sh.bezierCurveTo(L * 0.32, 0.38, L * 0.16, 0.68, 0, 0.54);
+        } else {
+          sh.moveTo(0, 0); sh.lineTo(L, 0);
+          sh.lineTo(L, 0.54);
+          sh.bezierCurveTo(L * 0.84, 0.68, L * 0.68, 0.38, L * 0.48, 0.56);
+          sh.bezierCurveTo(L * 0.26, 0.72, L * 0.10, 0.42, 0, 0.52);
+        }
+        sh.closePath();
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s2WaveTex),
+          backMat: solidPaperMat('#214a60'),
+          uvBounds: { minX: 0, maxX: L, minY: 0, maxY: 0.72 },
+          flipU: isLeft
+        });
+      }
+    });
+
+    // 5. Centerpiece Origami Paper Boat Hull (wider, grounded ship profile!)
+    addVFold(sIdx, {
+      z0: 0.54, alpha: 46, dir: 1, beta: 90,
+      tabLen: 0.16, tabWidth: 0.11, tabStart: 0.10, layerOffset: 0.002,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0.06);
+        sh.lineTo(0.86, 0.04);
+        sh.lineTo(1.24, 0.44);
+        sh.quadraticCurveTo(0.76, 0.36, 0.34, 0.42);
+        sh.lineTo(0, 0.54);
+        sh.closePath();
+        const grp = new THREE.Group();
+        grp.add(makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: isLeft ? solidPaperMat('#ebe0ca') : paperMat(s2BoatHullTex),
+          backMat: solidPaperMat('#dcd0b8'),
+          uvBounds: { minX: 0, maxX: 1.24, minY: 0.04, maxY: 0.54 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        }));
+        if (isLeft) {
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.045, 0.012), solidPaperMat('#1e3c5c'));
+          trim.position.set(0.48, 0.34, -0.004);
+          trim.rotation.z = -0.08;
+          grp.add(trim);
+        } else {
+          const lant = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.045, 0.038, 0.10, 10),
+            new THREE.MeshStandardMaterial({ color: '#ffce7a', emissive: '#ff9632', emissiveIntensity: 0.9 })
+          );
+          lant.position.set(0.08, 0.46, 0.045);
+          grp.add(lant);
+        }
+        return grp;
+      }
+    });
+
+    // 6. Tall Billowing Layered Origami Sail (crescent on left, upright '信' seal on right!)
+    addVFold(sIdx, {
+      z0: 0.30, alpha: 56, dir: 1, beta: 90,
+      tabLen: 0.14, tabWidth: 0.10, tabStart: 0.18, layerOffset: -0.001,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0.22);
+        sh.lineTo(0.05, 0.22);
+        sh.lineTo(0.06, 1.56);
+        sh.quadraticCurveTo(0.66, 1.38, 1.04, 0.90);
+        sh.quadraticCurveTo(0.86, 0.52, 0.90, 0.28);
+        sh.lineTo(0.05, 0.26);
+        sh.lineTo(0.05, 0.0);
+        sh.lineTo(0, 0.0);
+        sh.closePath();
+
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(isLeft ? s2SailLeftTex : s2SailTex),
+          backMat: solidPaperMat('#e5d8bf'),
+          uvBounds: { minX: 0, maxX: 1.04, minY: 0.22, maxY: 1.56 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+      }
+    });
+
+    // 7. Curling Foreground Wave Crest + Tiny Floating Lotus Lantern!
+    const frontWave = addVFold(sIdx, {
+      z0: 1.12, alpha: 56, dir: -1, beta: 90,
+      tabLen: 0.12, tabWidth: 0.09, tabStart: 0.25, layerOffset: 0.009,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0);
+        sh.lineTo(1.22, 0);
+        sh.lineTo(1.22, 0.34);
+        sh.bezierCurveTo(0.95, 0.54, 0.72, 0.22, 0.52, 0.42);
+        sh.bezierCurveTo(0.32, 0.58, 0.16, 0.26, 0, 0.32);
+        sh.closePath();
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s2WaveTex),
+          backMat: solidPaperMat('#214b63'),
+          uvBounds: { minX: 0, maxX: 1.22, minY: 0, maxY: 0.58 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+      }
+    });
+
+    addTautBridge(sIdx, frontWave, {
+      uAttach: 0.90, vAttach: 0.0, slack: 0.05, bowDir: 1,
+      hingeY: 0.14, hingeH: 0.08, zBias: 0.008,
+      meshFactory: (isLeft, L) => {
+        const sh = new THREE.Shape();
+        if (isLeft) {
+          sh.moveTo(0, 0); sh.lineTo(L, 0);
+          sh.lineTo(L, 0.18);
+          sh.quadraticCurveTo(L * 0.80, 0.36, L * 0.58, 0.24);
+          sh.quadraticCurveTo(L * 0.30, 0.42, 0, 0.26);
+        } else {
+          sh.moveTo(0, 0); sh.lineTo(L, 0);
+          sh.lineTo(L, 0.26);
+          sh.quadraticCurveTo(L * 0.70, 0.42, L * 0.42, 0.24);
+          sh.quadraticCurveTo(L * 0.20, 0.36, 0, 0.18);
+        }
+        sh.closePath();
+        const grp = new THREE.Group();
+        grp.add(makePaperPiece(sh, {
+          thick: PAPER_T_THIN,
+          frontMat: paperMat(s2WaveTex),
+          backMat: solidPaperMat('#2a5c72'),
+          uvBounds: { minX: 0, maxX: L, minY: 0, maxY: 0.42 },
+          flipU: isLeft
+        }));
+        if (!isLeft) {
+          const pet = new THREE.Shape();
+          pet.moveTo(0.02, 0.14);
+          pet.lineTo(0.08, 0.34);
+          pet.lineTo(0.16, 0.22);
+          pet.lineTo(0.18, 0.14); pet.closePath();
+          grp.add(makePaperPiece(pet, {
+            thick: 0.005,
+            frontMat: new THREE.MeshStandardMaterial({ color: '#ffcf82', emissive: '#ff9036', emissiveIntensity: 0.7 }),
+            backMat: solidPaperMat('#f5cb7f')
+          }));
+        }
+        return grp;
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // SPREAD 3 — 叁 · 借一轮月 (Grand Vertical Climax: Giant Golden Moon, Cloud Gate & Crane!)
+  // ---------------------------------------------------------------------------
+  function buildSpread3() {
+    const sIdx = 2;
+
+    // 1. Deep Indigo Constellation Sky & Distant Mountain Screen (strictly BEHIND Moon & Pillars!)
+    const skyFold = addVFold(sIdx, {
+      z0: -1.30, alpha: 76, dir: -1, beta: 90,
+      tabLen: 0.17, tabWidth: 0.11, tabStart: 0.42, layerOffset: -0.007,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0);
+        sh.lineTo(1.96, 0);
+        sh.lineTo(1.96, 1.48);
+        sh.quadraticCurveTo(1.52, 2.04, 0.96, 2.18);
+        sh.quadraticCurveTo(0.45, 2.30, 0, 2.36);
+        sh.closePath();
+
+        const holes = [
+          [0.44, 1.94, 0.040], [0.92, 1.78, 0.036],
+          [1.42, 1.56, 0.046], [1.62, 1.12, 0.034],
+          [1.24, 0.94, 0.028], [1.68, 0.72, 0.024]
+        ];
+        for (const [hx, hy, hr] of holes) {
+          const hp = new THREE.Path();
+          hp.absarc(hx, hy, hr, 0, Math.PI * 2, true);
+          sh.holes.push(hp);
+        }
+
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s3SkyTex),
+          backMat: solidPaperMat('#13223b'),
+          uvBounds: { minX: 0, maxX: 1.96, minY: 0, maxY: 2.36 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+      }
+    });
+
+    // 2. Sculpted Cloud Pillars cradling the Giant Golden Moon strictly IN FRONT of skyFold!
+    const moonPillars = addVFold(sIdx, {
+      z0: -0.68, alpha: 66, dir: -1, beta: 90,
+      tabLen: 0.14, tabWidth: 0.10, tabStart: 0.96, layerOffset: -0.002,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0.98, 0);
+        sh.lineTo(1.58, 0);
+        sh.lineTo(1.54, 0.88);
+        sh.bezierCurveTo(1.70, 1.02, 1.66, 1.28, 1.42, 1.38);
+        sh.bezierCurveTo(1.32, 1.62, 1.12, 1.70, 0.98, 1.54);
+        sh.lineTo(0.98, 0);
+        sh.closePath();
+
+        const swirl = new THREE.Path();
+        swirl.absarc(1.28, 0.62, 0.080, 0, Math.PI * 2, true);
+        sh.holes.push(swirl);
+
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s3CloudTex),
+          backMat: solidPaperMat('#b9c4ce'),
+          edgeMat: goldEdgeMat,
+          uvBounds: { minX: 0.98, maxX: 1.70, minY: 0, maxY: 1.70 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+      }
+    });
+
+    // 3. Towering Giant Perforated Golden Full Moon (clears Gate by >0.55 units even at θ=90°!)
+    addTautBridge(sIdx, moonPillars, {
+      uAttach: 1.08, vAttach: 0.36, slack: 0.0, bowDir: 1,
+      hingeY: 0.56, hingeH: 0.14, zBias: 0.008,
+      meshFactory: (isLeft, L) => {
+        const R = L; // exact radius ~0.987!
+        const cy = R * 0.92;
+        const sh = new THREE.Shape();
+        if (isLeft) {
+          sh.moveTo(L, cy - R);
+          sh.absarc(L, cy, R, -Math.PI / 2, -Math.PI * 1.5, true);
+          sh.closePath();
+          const innerR = R * 0.80;
+          const arcCut = new THREE.Path();
+          arcCut.absarc(L, cy, innerR, Math.PI * 0.64, Math.PI * 1.12, false);
+          arcCut.absarc(L, cy, innerR - 0.044, Math.PI * 1.12, Math.PI * 0.64, true);
+          arcCut.closePath();
+          sh.holes.push(arcCut);
+          for (const [ox, oy, rr] of [[-0.38, 0.42, 0.032], [-0.54, 0.16, 0.025], [-0.24, 0.62, 0.024]]) {
+            const sp = new THREE.Path();
+            sp.absarc(L + ox, cy + oy, rr, 0, Math.PI * 2, true);
+            sh.holes.push(sp);
+          }
+        } else {
+          sh.moveTo(0, cy + R);
+          sh.absarc(0, cy, R, Math.PI / 2, -Math.PI / 2, true);
+          sh.closePath();
+          const innerR = R * 0.80;
+          const arcCut = new THREE.Path();
+          arcCut.absarc(0, cy, innerR, -Math.PI * 0.12, Math.PI * 0.36, false);
+          arcCut.absarc(0, cy, innerR - 0.044, Math.PI * 0.36, -Math.PI * 0.12, true);
+          arcCut.closePath();
+          sh.holes.push(arcCut);
+          for (const [ox, oy, rr] of [[0.38, 0.42, 0.032], [0.54, 0.16, 0.025], [0.24, 0.62, 0.024]]) {
+            const sp = new THREE.Path();
+            sp.absarc(ox, cy + oy, rr, 0, Math.PI * 2, true);
+            sh.holes.push(sp);
+          }
+        }
+
+        const mat = paperMat(s3MoonTex, {
+          roughness: 0.56,
+          metalness: 0.28,
+          emissive: '#e6ae4c',
+          emissiveIntensity: 0.22,
+          bumpScale: 0.008
+        });
+
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: mat,
+          backMat: solidPaperMat('#c8a252'),
+          edgeMat: goldEdgeMat,
+          uvBounds: isLeft
+            ? { minX: 0, maxX: R * 2, minY: cy - R, maxY: cy + R }
+            : { minX: -R, maxX: R, minY: cy - R, maxY: cy + R },
+          curveSegs: 32
+        });
+      }
+    });
+
+    // 4. Swirling Cloud Collar Framing the Lower Rim of the Moon
+    addTautBridge(sIdx, moonPillars, {
+      uAttach: 1.32, vAttach: 0.0, slack: 0.06, bowDir: 1,
+      hingeY: 0.24, hingeH: 0.12, zBias: 0.015,
+      meshFactory: (isLeft, L) => {
+        const sh = new THREE.Shape();
+        if (isLeft) {
+          sh.moveTo(0, 0); sh.lineTo(L, 0);
+          sh.lineTo(L, 0.34);
+          sh.bezierCurveTo(L * 0.78, 0.48, L * 0.62, 0.26, L * 0.46, 0.52);
+          sh.bezierCurveTo(L * 0.28, 0.72, L * 0.12, 0.62, 0, 0.78);
+        } else {
+          sh.moveTo(0, 0); sh.lineTo(L, 0);
+          sh.lineTo(L, 0.78);
+          sh.bezierCurveTo(L * 0.88, 0.62, L * 0.72, 0.72, L * 0.54, 0.52);
+          sh.bezierCurveTo(L * 0.38, 0.26, L * 0.22, 0.48, 0, 0.34);
+        }
+        sh.closePath();
+        const swirlHole = new THREE.Path();
+        swirlHole.absarc(isLeft ? L * 0.30 : L * 0.70, 0.28, 0.068, 0, Math.PI * 2, true);
+        sh.holes.push(swirlHole);
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s3CloudTex),
+          backMat: solidPaperMat('#bfc8d0'),
+          uvBounds: { minX: 0, maxX: L, minY: 0, maxY: 0.78 },
+          flipU: isLeft
+        });
+      }
+    });
+
+    // 5. Midground Celestial Moon-Gate Pavilion (shifted slightly forward for zero collision at θ=90°!)
+    const gate = addVFold(sIdx, {
+      z0: 0.64, alpha: 36, dir: 1, beta: 90,
+      tabLen: 0.16, tabWidth: 0.11, tabStart: 0.14, layerOffset: 0.002,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0);
+        sh.lineTo(0.98, 0);
+        sh.lineTo(0.98, 0.86);
+        sh.quadraticCurveTo(1.16, 0.94, 1.24, 1.08);
+        sh.quadraticCurveTo(0.84, 1.02, 0.62, 1.20);
+        sh.quadraticCurveTo(0.32, 1.18, 0, 1.38);
+        sh.closePath();
+
+        const arch = new THREE.Path();
+        arch.moveTo(0.06, 0);
+        arch.lineTo(0.62, 0);
+        arch.lineTo(0.62, 0.56);
+        arch.quadraticCurveTo(0.42, 0.84, 0.06, 0.88);
+        arch.closePath();
+        sh.holes.push(arch);
+
+        const tr = new THREE.Path();
+        tr.moveTo(0.72, 0.28); tr.lineTo(0.88, 0.28);
+        tr.lineTo(0.88, 0.72); tr.lineTo(0.72, 0.72); tr.closePath();
+        sh.holes.push(tr);
+
+        const grp = new THREE.Group();
+        grp.add(makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s3GateTex),
+          backMat: solidPaperMat('#2f4056'),
+          edgeMat: goldEdgeMat,
+          uvBounds: { minX: 0, maxX: 1.24, minY: 0, maxY: 1.38 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        }));
+
+        if (!isLeft) {
+          const rod = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.18, 0.008), brassMat);
+          rod.position.set(0.24, 0.76, 0.002);
+          grp.add(rod);
+          const lant = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.065, 0.055, 0.13, 14),
+            new THREE.MeshStandardMaterial({ color: '#ff8a52', emissive: '#ff6a2b', emissiveIntensity: 0.72, roughness: 0.55 })
+          );
+          lant.position.set(0.24, 0.62, 0.004);
+          grp.add(lant);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.022, 12), brassMat);
+          cap.position.set(0.24, 0.69, 0.004);
+          grp.add(cap);
+        }
+        return grp;
+      }
+    });
+
+    // 6. Soaring Origami Letter-Crane visibly seated right onto the Moon-Gate's crest!
+    const craneWingTex = buildPaintedCardTex(512, 320, (ctx, W, H) => {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#fcf7ec');
+      g.addColorStop(0.75, '#f0e5ce');
+      g.addColorStop(1, '#dfd0b0');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(182,144,68,0.48)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.76); ctx.quadraticCurveTo(W * 0.45, H * 0.45, W * 0.96, H * 0.12);
+      ctx.moveTo(0, H * 0.85); ctx.quadraticCurveTo(W * 0.42, H * 0.62, W * 0.84, H * 0.36);
+      ctx.moveTo(W * 0.18, H * 0.90); ctx.lineTo(W * 0.62, H * 0.68);
+      ctx.stroke();
+      addPaperGrain(ctx, W, H, 3888, 0.035);
+    }, 3888);
+
+    addRidgeCreature(sIdx, gate, {
+      vPos: 1.38, zPush: -0.015, spreadDeg: 70,
+      meshFactory: (isLeft) => {
+        const grp = new THREE.Group();
+        const wing = new THREE.Shape();
+        wing.moveTo(0, -0.04);
+        wing.lineTo(0.08, 0.10);
+        wing.quadraticCurveTo(0.46, 0.34, 0.96, 0.56);
+        wing.quadraticCurveTo(0.68, 0.16, 0.42, -0.08);
+        wing.quadraticCurveTo(0.18, -0.14, 0, -0.08);
+        wing.closePath();
+
+        const fHole = new THREE.Path();
+        fHole.moveTo(0.28, 0.06);
+        fHole.quadraticCurveTo(0.50, 0.18, 0.66, 0.30);
+        fHole.quadraticCurveTo(0.46, 0.10, 0.28, 0.06);
+        fHole.closePath();
+        wing.holes.push(fHole);
+
+        grp.add(makePaperPiece(wing, {
+          thick: PAPER_T_THIN,
+          frontMat: paperMat(craneWingTex, { roughness: 0.72, emissive: '#ffdaa0', emissiveIntensity: 0.10 }),
+          backMat: solidPaperMat('#e5d9c2'),
+          edgeMat: goldEdgeMat,
+          uvBounds: { minX: 0, maxX: 0.96, minY: -0.14, maxY: 0.56 },
+          swapFaces: isLeft
+        }));
+
+        if (!isLeft) {
+          const body = new THREE.Shape();
+          body.moveTo(0, -0.18);
+          body.lineTo(0.06, -0.04);
+          body.lineTo(0.05, 0.16);
+          body.lineTo(0.0, 0.30);
+          body.lineTo(-0.04, 0.16);
+          body.lineTo(-0.02, -0.06);
+          body.closePath();
+          const bMesh = makePaperPiece(body, {
+            thick: PAPER_T_THIN,
+            frontMat: solidPaperMat('#fbf6ea'),
+            backMat: solidPaperMat('#e8dcc6')
+          });
+          bMesh.rotation.y = Math.PI / 2;
+          grp.add(bMesh);
+
+          const crown = new THREE.Mesh(
+            new THREE.SphereGeometry(0.022, 10, 8),
+            new THREE.MeshStandardMaterial({ color: '#c03c2c', roughness: 0.45 })
+          );
+          crown.position.set(0.0, 0.26, 0.0);
+          grp.add(crown);
+
+          const env = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.12, 0.012),
+            solidPaperMat('#fffaf0')
+          );
+          env.position.set(0.0, -0.16, 0.012);
+          env.rotation.z = -0.10;
+          grp.add(env);
+          const seal = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.024, 0.024, 0.018, 12),
+            new THREE.MeshStandardMaterial({ color: '#c03c2c', roughness: 0.45 })
+          );
+          seal.rotation.x = Math.PI / 2;
+          seal.position.set(0.0, -0.16, 0.016);
+          grp.add(seal);
+        }
+        return grp;
+      }
+    });
+
+    // 7. Foreground Swirling Cloud Sea hugging the lower spread!
+    const lowCloud = addVFold(sIdx, {
+      z0: 1.12, alpha: 58, dir: -1, beta: 90,
+      tabLen: 0.12, tabWidth: 0.09, tabStart: 0.22, layerOffset: 0.011,
+      meshFactory: (isLeft) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0);
+        sh.lineTo(1.26, 0);
+        sh.lineTo(1.26, 0.30);
+        sh.bezierCurveTo(1.02, 0.46, 0.78, 0.22, 0.56, 0.38);
+        sh.bezierCurveTo(0.32, 0.52, 0.14, 0.24, 0, 0.28);
+        sh.closePath();
+        return makePaperPiece(sh, {
+          thick: PAPER_T,
+          frontMat: paperMat(s3CloudTex),
+          backMat: solidPaperMat('#c0cad2'),
+          uvBounds: { minX: 0, maxX: 1.26, minY: 0, maxY: 0.52 },
+          flipU: isLeft,
+          swapFaces: isLeft
+        });
+      }
+    });
+
+    addTautBridge(sIdx, lowCloud, {
+      uAttach: 0.92, vAttach: 0.0, slack: 0.05, bowDir: 1,
+      hingeY: 0.12, hingeH: 0.08, zBias: 0.008,
+      meshFactory: (isLeft, L) => {
+        const sh = new THREE.Shape();
+        if (isLeft) {
+          sh.moveTo(0, 0); sh.lineTo(L, 0);
+          sh.lineTo(L, 0.16);
+          sh.quadraticCurveTo(L * 0.92, 0.28, L * 0.80, 0.34);
+          sh.bezierCurveTo(L * 0.55, 0.18, L * 0.28, 0.38, 0, 0.22);
+        } else {
+          sh.moveTo(0, 0); sh.lineTo(L, 0);
+          sh.lineTo(L, 0.22);
+          sh.bezierCurveTo(L * 0.72, 0.38, L * 0.45, 0.18, L * 0.20, 0.34);
+          sh.quadraticCurveTo(L * 0.08, 0.28, 0, 0.16);
+        }
+        sh.closePath();
+        return makePaperPiece(sh, {
+          thick: PAPER_T_THIN,
+          frontMat: paperMat(s3CloudTex),
+          backMat: solidPaperMat('#cbd3d8'),
+          uvBounds: { minX: 0, maxX: L, minY: 0, maxY: 0.38 },
+          flipU: isLeft
+        });
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Build Environment Desk & Physical Hardcover Book Assembly
+  // ---------------------------------------------------------------------------
+  const deskGroup = new THREE.Group();
+  const deskTop = new THREE.Mesh(
+    new THREE.BoxGeometry(28, 0.4, 24),
+    new THREE.MeshStandardMaterial({
+      map: walnutTex.map,
+      bumpMap: walnutTex.bumpMap,
+      bumpScale: 0.024,
+      roughness: 0.58,
+      metalness: 0.06
+    })
+  );
+  deskTop.position.set(0, -0.20, 0);
+  deskTop.receiveShadow = true;
+  deskGroup.add(deskTop);
+
+  // Subtle decorative brass bookbinder's corner-rule inlay far on desk edge
+  const deskMat = new THREE.Mesh(
+    new THREE.BoxGeometry(9.4, 0.012, 6.2),
+    new THREE.MeshStandardMaterial({
+      color: '#2d2622',
+      bumpMap: clothTex.bumpMap,
+      bumpScale: 0.010,
+      roughness: 0.94,
+      metalness: 0.02
+    })
+  );
+  deskMat.position.set(0, 0.006, 0.05);
+  deskMat.receiveShadow = true;
+  deskGroup.add(deskMat);
+
+  // Fine inlaid antique gold border on leather blotter mat
+  const matBorderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(9.12, 0.002, 5.92));
+  const matBorder = new THREE.LineSegments(matBorderGeo, new THREE.LineBasicMaterial({ color: '#7a633b', transparent: true, opacity: 0.45 }));
+  matBorder.position.set(0, 0.013, 0.05);
+  deskGroup.add(matBorder);
+
+  // Subtle brass bone-folder resting quietly far off-axis to ground scale
+  const folder = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.032, 2.35),
+    brassMat
+  );
+  folder.position.set(-4.08, 0.026, -0.45);
+  folder.rotation.y = 0.09;
+  folder.castShadow = true;
+  folder.receiveShadow = true;
+  deskGroup.add(folder);
+
+  // Seamless curved studio cyclorama surrounding the desk (zero pixelated grain, zero side seams!)
+  const backdropCanvas = makeCanvas(1024, 512);
+  const bctx = backdropCanvas.getContext('2d');
+  const bGrad = bctx.createLinearGradient(0, 0, 0, 512);
+  bGrad.addColorStop(0.0, '#141722');
+  bGrad.addColorStop(0.42, '#222128');
+  bGrad.addColorStop(0.75, '#342924');
+  bGrad.addColorStop(1.0, '#2a1f19');
+  bctx.fillStyle = bGrad;
+  bctx.fillRect(0, 0, 1024, 512);
+  const bGlow = bctx.createRadialGradient(512, 340, 20, 512, 340, 320);
+  bGlow.addColorStop(0, 'rgba(130,96,68,0.28)');
+  bGlow.addColorStop(1, 'rgba(130,96,68,0)');
+  bctx.fillStyle = bGlow;
+  bctx.fillRect(0, 0, 1024, 512);
+  const backdropTex = finishTexture(backdropCanvas);
+  const studioCyclo = new THREE.Mesh(
+    new THREE.CylinderGeometry(20, 20, 18, 48, 1, true),
+    new THREE.MeshBasicMaterial({ map: backdropTex, side: THREE.BackSide, fog: false })
+  );
+  studioCyclo.position.set(0, 7.2, 0);
+  studioCyclo.rotation.y = Math.PI;
+  deskGroup.add(studioCyclo);
+
+  scene.add(deskGroup);
+
+  // Master Book Group (glides smoothly from centered-closed to centered-open!)
+  const bookGroup = new THREE.Group();
+  scene.add(bookGroup);
+
+  // Shared Cover & Spread Textures
+  const coverPlateTex = buildCoverPlateTexture();
+  const s1L = buildSpread1PageTex(false), s1R = buildSpread1PageTex(true);
+  const s2L = buildSpread2PageTex(false), s2R = buildSpread2PageTex(true);
+  const s3L = buildSpread3PageTex(false), s3R = buildSpread3PageTex(true);
+
+  const pageEdgeBlockMat = new THREE.MeshStandardMaterial({
+    map: pageEdgeTex,
+    roughness: 0.88,
+    metalness: 0.02
+  });
+
+  // Helper to build a brass corner protector bracket for the outer hardcover corners
+  function makeCornerProtector(isBottom) {
+    const g = new THREE.Group();
+    const s = 0.24, t = BOARD_T + 0.008;
+    const arm1 = new THREE.Mesh(new THREE.BoxGeometry(s, t, 0.035), brassMat);
+    arm1.position.set(-s / 2, 0, isBottom ? -0.017 : 0.017);
+    const arm2 = new THREE.Mesh(new THREE.BoxGeometry(0.035, t, s), brassMat);
+    arm2.position.set(-0.017, 0, isBottom ? -s / 2 : s / 2);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.010, 0.16), brassMat);
+    cap.position.set(-0.08, t / 2, isBottom ? -0.08 : 0.08);
+    cap.rotation.y = Math.PI / 4;
+    g.add(arm1, arm2);
+    arm1.castShadow = true;
+    arm2.castShadow = true;
+    return g;
+  }
+
+  // Front Hardcover Board (Leaf 0: outer face = Cover, inner face = Spread 1 Left!)
+  const frontCoverPivot = new THREE.Group();
+  const frontBoardMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(BOARD_W, BOARD_T, BOARD_H),
+    [clothMat, clothMat, clothMat, clothMat, clothMat, clothMat]
+  );
+  frontBoardMesh.position.set(BOARD_W / 2, BOARD_T / 2, 0);
+  frontBoardMesh.castShadow = true;
+  frontBoardMesh.receiveShadow = true;
+  frontCoverPivot.add(frontBoardMesh);
+
+  // Subtle recessed cover label plate on top face (+Y)
+  const plateW = 2.16, plateH = 2.86;
+  const plateFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(plateW + 0.08, 0.010, plateH + 0.08),
+    brassMat
+  );
+  plateFrame.position.set(BOARD_W * 0.52, BOARD_T + 0.002, 0);
+  plateFrame.receiveShadow = true;
+  frontCoverPivot.add(plateFrame);
+
+  const plateFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(plateW, plateH),
+    paperMat(coverPlateTex, { roughness: 0.72, metalness: 0.05 })
+  );
+  plateFace.rotation.x = -Math.PI / 2;
+  plateFace.position.set(BOARD_W * 0.52, BOARD_T + 0.009, 0);
+  plateFace.receiveShadow = true;
+  frontCoverPivot.add(plateFace);
+
+  // Exact circle-circle intersection crescent moon (zero tip notch!)
+  const cres = new THREE.Shape();
+  cres.absarc(0, 0, 0.22, 1.4819, -0.4781, false);
+  cres.absarc(0.082, 0.045, 0.185, -0.9115, 1.9153, true);
+  cres.closePath();
+  const cresMesh = makePaperPiece(cres, {
+    thick: 0.012, frontMat: brassMat, backMat: brassMat, edgeMat: brassMat, bevel: true, curveSegs: 28
+  });
+  cresMesh.rotation.x = -Math.PI / 2;
+  cresMesh.position.set(BOARD_W * 0.52, BOARD_T + 0.016, -0.559);
+  frontCoverPivot.add(cresMesh);
+
+  // Fine blind-debossed spine hinge crease line on front cover
+  const hingeCrease = new THREE.Mesh(
+    new THREE.BoxGeometry(0.036, 0.008, BOARD_H - 0.04),
+    clothSpineMat
+  );
+  hingeCrease.position.set(0.18, BOARD_T + 0.001, 0);
+  frontCoverPivot.add(hingeCrease);
+
+  // Brass corner protectors on outer fore-edge corners of front cover
+  const cTop = makeCornerProtector(false);
+  cTop.position.set(BOARD_W + 0.002, BOARD_T / 2, -BOARD_H / 2 - 0.002);
+  const cBot = makeCornerProtector(true);
+  cBot.position.set(BOARD_W + 0.002, BOARD_T / 2, BOARD_H / 2 + 0.002);
+  frontCoverPivot.add(cTop, cBot);
+
+  // Inner face of Front Cover = Spread 1 Left Endpaper (faces -Y in closed state, +Y when open!)
+  const endpaper1L = new THREE.Mesh(
+    new THREE.PlaneGeometry(PAGE_W, PAGE_H),
+    paperMat(s1L, { roughness: 0.88 })
+  );
+  endpaper1L.rotation.x = Math.PI / 2;
+  endpaper1L.rotation.z = Math.PI; // so top stays -Z when cover flips over to -X!
+  endpaper1L.position.set(PAGE_W / 2, -0.0015, 0);
+  endpaper1L.receiveShadow = true;
+  frontCoverPivot.add(endpaper1L);
+
+  // Leaf 1 (Thick cardstock separating Spread 1 and Spread 2!)
+  const leaf1Pivot = new THREE.Group();
+  const leaf1Box = new THREE.Mesh(
+    new THREE.BoxGeometry(PAGE_W, LEAF_T, PAGE_H),
+    [pageEdgeBlockMat, pageEdgeBlockMat, paperMat(s1R), paperMat(s2L), pageEdgeBlockMat, pageEdgeBlockMat]
+  );
+  leaf1Box.position.set(PAGE_W / 2, -LEAF_T / 2, 0);
+  leaf1Box.castShadow = true;
+  leaf1Box.receiveShadow = true;
+  leaf1Pivot.add(leaf1Box);
+  // Ensure back face texture (Spread 2 Left) reads upright after flipping 180° around Z!
+  const l1Back = leaf1Box.material[3];
+  l1Back.map.center.set(0.5, 0.5);
+  l1Back.map.rotation = Math.PI;
+
+  // Leaf 2 (Thick cardstock separating Spread 2 and Spread 3!)
+  const leaf2Pivot = new THREE.Group();
+  const leaf2Box = new THREE.Mesh(
+    new THREE.BoxGeometry(PAGE_W, LEAF_T, PAGE_H),
+    [pageEdgeBlockMat, pageEdgeBlockMat, paperMat(s2R), paperMat(s3L), pageEdgeBlockMat, pageEdgeBlockMat]
+  );
+  leaf2Box.position.set(PAGE_W / 2, -LEAF_T / 2, 0);
+  leaf2Box.castShadow = true;
+  leaf2Box.receiveShadow = true;
+  leaf2Pivot.add(leaf2Box);
+  const l2Back = leaf2Box.material[3];
+  l2Back.map.center.set(0.5, 0.5);
+  l2Back.map.rotation = Math.PI;
+
+  // Back Hardcover Board (Leaf 3: inner top face = Spread 3 Right!)
+  const backCoverPivot = new THREE.Group();
+  const backBoardMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(BOARD_W, BOARD_T, BOARD_H),
+    clothMat
+  );
+  backBoardMesh.position.set(BOARD_W / 2, -BOARD_T / 2, 0);
+  backBoardMesh.castShadow = true;
+  backBoardMesh.receiveShadow = true;
+  backCoverPivot.add(backBoardMesh);
+
+  const endpaper3R = new THREE.Mesh(
+    new THREE.PlaneGeometry(PAGE_W, PAGE_H),
+    paperMat(s3R, { roughness: 0.88 })
+  );
+  endpaper3R.rotation.x = -Math.PI / 2;
+  endpaper3R.position.set(PAGE_W / 2, 0.0015, 0);
+  endpaper3R.receiveShadow = true;
+  backCoverPivot.add(endpaper3R);
+
+  // Outer brass corners on Back Board too
+  const bcTop = makeCornerProtector(false);
+  bcTop.position.set(BOARD_W + 0.002, -BOARD_T / 2, -BOARD_H / 2 - 0.002);
+  const bcBot = makeCornerProtector(true);
+  bcBot.position.set(BOARD_W + 0.002, -BOARD_T / 2, BOARD_H / 2 + 0.002);
+  backCoverPivot.add(bcTop, bcBot);
+
+  // Realistic cream folded text-block edge slats visible on closed book fore-edge, top, and bottom!
+  // They sit right inside the closed stack thickness per spread so they close cleanly with each leaf!
+  const spineEdgeMat = pageEdgeBlockMat;
+  const sideGuardMats = [spineEdgeMat, spineEdgeMat, spineEdgeMat];
+  function buildSlotEdgeSkirt(yPos) {
+    // subtle recessed paper stack strips showing layered pages between boards
+    const g = new THREE.Group();
+    const fore = new THREE.Mesh(new THREE.BoxGeometry(0.012, SLOT_H * 0.94, PAGE_H - 0.02), spineEdgeMat);
+    fore.position.set(PAGE_W - 0.008, yPos, 0);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W - 0.02, SLOT_H * 0.94, 0.012), spineEdgeMat);
+    top.position.set(PAGE_W / 2, yPos, -HALF_H + 0.008);
+    const bot = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W - 0.02, SLOT_H * 0.94, 0.012), spineEdgeMat);
+    bot.position.set(PAGE_W / 2, yPos, HALF_H - 0.008);
+    g.add(fore, top, bot);
+    return g;
+  }
+  const slotSkirts = [
+    buildSlotEdgeSkirt(SLOT_H * 0.5),
+    buildSlotEdgeSkirt(SLOT_H * 0.5),
+    buildSlotEdgeSkirt(SLOT_H * 0.5)
+  ];
+
+  // Dynamic rounded linen spine cloth group (bridges front cover & back cover hinges seamlessly!)
+  const spineMesh = new THREE.Group();
+  const spineCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(CLOSED_HEIGHT * 0.50, CLOSED_HEIGHT * 0.50, BOARD_H, 18, 1, false, Math.PI, Math.PI),
+    clothSpineMat
+  );
+  spineCyl.rotation.x = Math.PI / 2;
+  spineCyl.castShadow = true;
+  spineCyl.receiveShadow = true;
+  spineMesh.add(spineCyl);
+
+  const spineBack = new THREE.Mesh(
+    new THREE.BoxGeometry(0.08, CLOSED_HEIGHT + 0.008, BOARD_H),
+    clothSpineMat
+  );
+  spineBack.position.set(0.04, 0, 0);
+  spineBack.castShadow = true;
+  spineBack.receiveShadow = true;
+  spineMesh.add(spineBack);
+
+  // Decorative brass spine bands
+  for (const bz of [-1.42, -0.52, 0.52, 1.42]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.11, CLOSED_HEIGHT + 0.012, 0.042), brassMat);
+    band.position.set(-0.01, 0, bz);
+    spineMesh.add(band);
+  }
+
+  bookGroup.add(backCoverPivot, leaf2Pivot, leaf1Pivot, frontCoverPivot, spineMesh);
+  for (let i = 0; i < 3; i++) {
+    bookGroup.add(spreadGroups[i]);
+    // Mount subtle edge skirts onto the bottom-side leaf of each closed stack so they turn neatly
+    // (hidden smoothly when spread opens!)
+    bookGroup.add(slotSkirts[i]);
+  }
+
+  // Construct all 3 pop-up spreads!
+  buildSpread1();
+  buildSpread2();
+  buildSpread3();
+
+  // Dovetail-notched crimson silk bookmark ribbon peeking gracefully from bottom edge
+  const ribShape = new THREE.Shape();
+  ribShape.moveTo(-0.068, 0.28);
+  ribShape.lineTo(0.068, 0.28);
+  ribShape.lineTo(0.068, -0.26);
+  ribShape.lineTo(0.0, -0.17);
+  ribShape.lineTo(-0.068, -0.26);
+  ribShape.closePath();
+  const ribbon = makePaperPiece(ribShape, {
+    thick: 0.006,
+    frontMat: new THREE.MeshStandardMaterial({ color: '#a13125', roughness: 0.68 }),
+    backMat: new THREE.MeshStandardMaterial({ color: '#87281e', roughness: 0.72 }),
+    edgeMat: new THREE.MeshStandardMaterial({ color: '#8f291e', roughness: 0.75 })
+  });
+  ribbon.rotation.x = -Math.PI / 2;
+  ribbon.position.set(1.38, 0.016, HALF_H + 0.18);
+  bookGroup.add(ribbon);
+
+  // ---------------------------------------------------------------------------
+  // Master Page Solver — Exact zero-step, zero-clipping book physics for page ∈ [0, 3]
+  // ---------------------------------------------------------------------------
+  function applyBookState(pageVal) {
+    const p = clamp(pageVal, 0, TOTAL_PAGES);
+    window.__FOIL_SCENE__.page = Number(p.toFixed(4));
+
+    // Smoothly glide whole book from closed-centered (-PAGE_W/2) to open-centered (0)
+    const openFrac = smoothstep(0.0, 1.0, p);
+    bookGroup.position.x = -PAGE_W * 0.5 * (1 - openFrac);
+
+    // Individual leaf turn fractions t_k ∈ [0, 1]
+    const t0 = clamp(p, 0, 1);         // Front cover (turns from 0 to 1)
+    const t1 = clamp(p - 1, 0, 1);     // Leaf 1 (turns from 1 to 2)
+    const t2 = clamp(p - 2, 0, 1);     // Leaf 2 (turns from 2 to 3)
+
+    // How many closed spreads sit beneath LEFT / RIGHT stacks at integer targets
+    // p=0: L=0 (closed), R=3 | p=1: L=0, R=2 | p=2: L=1, R=1 | p=3: L=2, R=0
+    const rightStackH = BOARD_T + (3 - t0 - t1 - t2) * STEP_H - LEAF_T; // approximate height under turning leaf
+    // Exact stack resting heights per leaf on LEFT and RIGHT:
+    // Spread slots sit between adjacent leaves:
+    // Slot 3 (Spread 3): between BackBoard(3) inner & Leaf 2 bottom
+    // Slot 2 (Spread 2): between Leaf 2 top & Leaf 1 bottom
+    // Slot 1 (Spread 1): between Leaf 1 top & FrontBoard(0) inner
+    const hLeftBase = BOARD_T + (t1 + t2) * STEP_H;
+    const hRightBase = BOARD_T + (2 - t1 - t2) * STEP_H;
+    const spineY = Math.max(BOARD_T + 0.008, BOARD_T + (1 - 0.5 * Math.abs(p - 2) * 0.0) * STEP_H);
+
+    // Exact physical tilt angle for outer covers when open stack heights differ (~2.8° max!)
+    // At p=0: ALL leaves horizontal at exact closed stack heights!
+    const activeLift = smoothstep(0, 0.35, p);
+    const leftTiltRaw = (hRightBase - hLeftBase) > 0 ? Math.atan((hRightBase - BOARD_T) / PAGE_W) : 0;
+    // Actually keep resting stacks clean and level at the active spread spine height:
+    const activeY0 = BOARD_T + 2 * STEP_H; // active crease height for Spread 1 (matches right stack!)
+    const activeY1 = BOARD_T + 1 * STEP_H; // active crease height for Spread 2 (perfectly symmetric!)
+    const activeY2 = BOARD_T + 2 * STEP_H; // active crease height for Spread 3 (matches left stack!)
+
+    // Spine Y for the active spread smoothly interpolates between 0,1,2,3
+    const currSpineY = p <= 1 ? activeY0
+      : p <= 2 ? lerp(activeY0, activeY1, smoothstep(0, 1, t1))
+      : lerp(activeY1, activeY2, smoothstep(0, 1, t2));
+
+    // Gentle slope angle (radians) of boards resting flat on desk while meeting spineY
+    // Front cover slope when flat on left (only when t0 → 1)
+    const frontFlatY = BOARD_T;
+    const frontAngleRestLeft = Math.PI - Math.asin(clamp((currSpineY - frontFlatY) / BOARD_W, 0, 0.14)) * activeLift;
+    const backFlatY = BOARD_T;
+    const backAngleRestRight = Math.asin(clamp((currSpineY - backFlatY) / BOARD_W, 0, 0.14)) * smoothstep(2.0, 3.0, p);
+
+    // Exact pivot placements for the 4 leaves!
+    // Back Cover (Leaf 3):
+    const backAng = backAngleRestRight;
+    backCoverPivot.position.set(0, currSpineY - Math.sin(backAng) * 0.0, 0);
+    // Keep outer bottom corner anchored at desk y = 0 when sloped down!
+    const backPivotY = BOARD_T + (Math.sin(backAng) * BOARD_W) * smoothstep(2.0, 3.0, p);
+    // Wait: simplify exact contact: outer bottom sits at y = 0:
+    // Pivot y = BOARD_T * cos(a) + BOARD_W * sin(a) — check: at a=0, y = BOARD_T!
+    const aBack = Math.asin(clamp((currSpineY - BOARD_T) / BOARD_W, 0, 0.12)) * smoothstep(2.0, 3.0, p);
+    const yBackPivot = p <= 2 ? BOARD_T : lerp(BOARD_T, currSpineY, smoothstep(2.0, 3.0, p));
+    backCoverPivot.position.set(0, yBackPivot, 0);
+    backCoverPivot.rotation.z = -aBack; // outer edge (+X) slopes down to desk y = 0!
+
+    // Front Cover (Leaf 0):
+    const yFrontClosed = BOARD_T + 3 * SLOT_H + 2 * LEAF_T; // 0.276
+    const yFrontOpen = p <= 2 ? currSpineY : lerp(currSpineY, BOARD_T, smoothstep(2.0, 3.0, p) * 0);
+    // At t0 = 0 (closed), pivot is at (0, yFrontClosed), angle = 0 (flat over right stack!)
+    // At t0 = 1 (open on left), pivot meets active spread height, outer corner slopes gently down to desk y = 0!
+    const leftSlopeAt1 = Math.asin(clamp((activeY0 - BOARD_T) / BOARD_W, 0, 0.12));
+    const frontAng = lerp(0, Math.PI + leftSlopeAt1, t0);
+    // Wait: check rotation sign! For right-hand X=(1,0,0), rotating around +Z by +π points to (-1,0,0).
+    // Rotating by +(π + slope) tilts (-X) slightly DOWN toward -Y (desk)!
+    const frontSlope = t0 * (1 - t1) * leftSlopeAt1; // largest at p=1, eases gently flat as left stack fills at p=2!
+    const frontAngFinal = lerp(0, Math.PI, t0) + frontSlope * smoothstep(0.5, 1.0, t0);
+    const frontY = lerp(yFrontClosed, BOARD_T + Math.sin(frontSlope) * BOARD_W, smoothstep(0, 1, t0));
+    frontCoverPivot.position.set(0, frontY, 0);
+    frontCoverPivot.rotation.z = frontAngFinal;
+
+    // Leaf 1 (Spread 1 Right / Spread 2 Left):
+    const y1ClosedRight = BOARD_T + 2 * SLOT_H + 2 * LEAF_T; // 0.220
+    const y1OpenLeft = BOARD_T + 1 * SLOT_H + 1 * LEAF_T;    // 0.144
+    const y1LeftAt3 = BOARD_T + 1 * SLOT_H + 1 * LEAF_T;
+    const leaf1Ang = lerp(0, Math.PI, t1);
+    const leaf1Y = p <= 1 ? y1ClosedRight
+      : p <= 2 ? lerp(y1ClosedRight, y1OpenLeft, smoothstep(0, 1, t1))
+      : y1LeftAt3;
+    leaf1Pivot.position.set(0, leaf1Y, 0);
+    leaf1Pivot.rotation.z = leaf1Ang;
+
+    // Leaf 2 (Spread 2 Right / Spread 3 Left):
+    const y2ClosedRight = BOARD_T + 1 * SLOT_H + 1 * LEAF_T; // 0.144
+    const y2OpenLeft = BOARD_T + 2 * SLOT_H + 2 * LEAF_T;    // 0.220
+    const leaf2Ang = lerp(0, Math.PI, t2);
+    const leaf2Y = p <= 2 ? y2ClosedRight
+      : lerp(y2ClosedRight, y2OpenLeft, smoothstep(0, 1, t2));
+    leaf2Pivot.position.set(0, leaf2Y, 0);
+    leaf2Pivot.rotation.z = leaf2Ang;
+
+    // Ensure Front Cover's exact inner height & Leaf 1's top height match Spread 1 seamlessly at p=1!
+    // Wait: at p=1, t0=1, t1=0 -> frontY = BOARD_T + 2*STEP_H (0.220), matching y1ClosedRight (0.220)!
+    // Check outer edge height of Front Cover at p=1: 0.220 - sin(leftSlopeAt1)*2.86 ≈ 0.068 (BOARD_T above desk)!
+    // That puts Front Cover's outer bottom edge at EXACTLY y = 0.000 on the desk!
+
+    // Position the 3 Spread pop-up groups strictly between their own Left & Right leaves!
+    const spreadConfigs = [
+      { open: t0 * (1 - t1), y: lerp(y1ClosedRight, lerp(y1ClosedRight, y1OpenLeft, t1), t1), turningNext: t1, angL: frontAngFinal, angR: leaf1Ang },
+      { open: t1 * (1 - t2), y: lerp(y2ClosedRight, lerp(y2ClosedRight, y2OpenLeft, t2), t2), turningNext: t2, angL: leaf1Ang, angR: leaf2Ang },
+      { open: t2, y: lerp(BOARD_T, y2OpenLeft - 0.004, t2 * 0.0) + (p <= 2 ? BOARD_T : lerp(BOARD_T, currSpineY, smoothstep(2.0, 3.0, p) * 0.0)), turningNext: 0, angL: leaf2Ang, angR: -aBack }
+    ];
+
+    for (let i = 0; i < 3; i++) {
+      const sc = spreadConfigs[i];
+      // Exact dihedral angle between the spread's two physical cardstock leaves!
+      const rawOpen = sc.angL - sc.angR;
+      const openAngle = clamp(rawOpen, 0, Math.PI);
+      const midAngle = (sc.angL + sc.angR - Math.PI) * 0.5;
+
+      // Exact resting Y of the inner crease between Left & Right leaves!
+      let creaseY = 0;
+      if (i === 0) {
+        // Spread 1 rests on Leaf 1 top (y1ClosedRight) when p<=1, glides with Leaf 1 when p>1!
+        creaseY = p <= 1 ? y1ClosedRight + 0.002 : leaf1Y + 0.002;
+      } else if (i === 1) {
+        creaseY = p <= 2 ? y2ClosedRight + 0.002 : leaf2Y + 0.002;
+      } else {
+        creaseY = p <= 2 ? BOARD_T + 0.002 : lerp(BOARD_T, y2OpenLeft - 0.002, smoothstep(2.0, 3.0, p) * 0.0) + 0.002;
+      }
+      // At p=3, Spread 3 sits cleanly at leaf2Y (0.220) with BackBoard sloping gently beneath!
+      if (i === 2 && p > 2) {
+        creaseY = lerp(BOARD_T + 0.002, y2OpenLeft + 0.002, smoothstep(2.0, 3.0, p));
+      }
+
+      spreadGroups[i].position.set(0, creaseY, 0);
+      spreadGroups[i].rotation.z = midAngle;
+
+      // Only hide deep-closed spreads if they sit strictly inside closed cover gap (< 0.01 open)?
+      // NO! Keep them physically present so zero pop-in; check slight vertical squeeze only to match slot!
+      const popScale = 1.0;
+      spreadPopGroups[i].scale.set(1, popScale, 1);
+
+      const list = spreadUpdaters[i];
+      for (let j = 0; j < list.length; j++) list[j](openAngle);
+
+      // Keep closed paper-stack edge skirts visible ONLY while spread i is closed flat!
+      const skirt = slotSkirts[i];
+      const closedAmt = clamp(1 - openAngle / 0.16, 0, 1);
+      skirt.visible = closedAmt > 0.02;
+      if (skirt.visible) {
+        if (i === 0) {
+          skirt.position.set(0, y1ClosedRight, 0);
+          skirt.rotation.z = 0;
+        } else if (i === 1) {
+          skirt.position.set(0, p <= 1.5 ? y2ClosedRight : BOARD_T + 0.006, 0);
+          skirt.rotation.z = p <= 1.5 ? 0 : Math.PI;
+          if (p > 1.5) skirt.position.set(0, BOARD_T + SLOT_H, 0);
+        } else {
+          skirt.position.set(0, p <= 2.5 ? BOARD_T : y1OpenLeft, 0);
+          skirt.rotation.z = p <= 2.5 ? 0 : Math.PI;
+          if (p > 2.5) skirt.position.set(0, BOARD_T + SLOT_H + LEAF_T + SLOT_H, 0);
+        }
+      }
+    }
+
+    // Dynamic Spine Cloth — transforms cleanly from rounded closed spine to flat open spine beneath gutter!
+    const spineOpen = smoothstep(0.0, 1.0, p);
+    spineMesh.scale.set(lerp(1.0, 2.2, spineOpen), lerp(1.0, 0.16, spineOpen), 1.0);
+    spineMesh.position.set(lerp(-0.03, 0.0, spineOpen), lerp(CLOSED_HEIGHT * 0.5, 0.028, spineOpen), 0);
+
+    // Modulate practical spread lights strictly by open amount so zero glow leaks through closed book!
+    const s1Open = clamp(spreadConfigs[0].angL - spreadConfigs[0].angR, 0, Math.PI) / Math.PI;
+    const s2Open = clamp(spreadConfigs[1].angL - spreadConfigs[1].angR, 0, Math.PI) / Math.PI;
+    const s3Open = clamp(spreadConfigs[2].angL - spreadConfigs[2].angR, 0, Math.PI) / Math.PI;
+    studyGlow.intensity = Math.pow(s1Open, 1.6) * 1.15;
+    seaGlow.intensity = Math.pow(s2Open, 1.6) * 0.95;
+    moonGlow.intensity = Math.pow(s3Open, 1.4) * 1.40;
+
+    // Bookmark ribbon tucked neatly under closed text block center, settling toward spine when opened
+    ribbon.position.x = lerp(1.38, 0.0, spineOpen);
+  }
+
+  // Expose exact debug verifier for automated containment & angle inspection!
+  window.__FOIL_DEBUG__ = {
+    checkClosedBounds: () => {
+      const results = [];
+      const savedPage = window.__FOIL_SCENE__.page;
+      for (let s = 0; s < 3; s++) {
+        // Check spread s completely closed (s at right stack: page = s)
+        applyBookState(s);
+        scene.updateMatrixWorld(true);
+        // Measure strictly in the closed book's right-stack local coordinates!
+        const box = new THREE.Box3();
+        spreadPopGroups[s].traverse((o) => {
+          if (o.isMesh) {
+            o.updateWorldMatrix(true, false);
+            box.expandByObject(o);
+          }
+        });
+        const bx = bookGroup.position.x;
+        results.push({
+          spread: s + 1,
+          minX: +(box.min.x - bx).toFixed(3),
+          maxX: +(box.max.x - bx).toFixed(3),
+          minY: +box.min.y.toFixed(3),
+          maxY: +box.max.y.toFixed(3),
+          minZ: +box.min.z.toFixed(3),
+          maxZ: +box.max.z.toFixed(3),
+          overFore: +Math.max(0, (box.max.x - bx) - PAGE_W).toFixed(3),
+          overTop: +Math.max(0, -HALF_H - box.min.z).toFixed(3),
+          overBot: +Math.max(0, box.max.z - HALF_H).toFixed(3),
+          overSpine: +Math.max(0, -(box.min.x - bx)).toFixed(3)
+        });
+      }
+      applyBookState(savedPage);
+      return results;
+    },
+    setDebugView: (p, pos, target) => {
+      applyBookState(p);
+      camera.position.set(pos[0], pos[1], pos[2]);
+      camera.lookAt(target[0], target[1], target[2]);
+      renderer.render(scene, camera);
+    }
+  };
+
+  // ---------------------------------------------------------------------------
+  // Camera Presets & 12-Second Film Choreography
+  // ---------------------------------------------------------------------------
+  function getAspectPullback() {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    // Design baseline is 3:4 = 0.75. On narrower tall phones pull back so full width stays framed.
+    if (aspect < 0.75) return clamp(0.75 / aspect, 1.0, 1.65);
+    return 1.0;
+  }
+
+  function applyCamera(pos, target, fov = 35, usePullback = true) {
+    const pb = usePullback ? getAspectPullback() : 1.0;
+    const dx = pos[0] - target[0];
+    const dy = pos[1] - target[1];
+    const dz = pos[2] - target[2];
+    camera.position.set(target[0] + dx * pb, target[1] + dy * pb, target[2] + dz * pb);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(target[0], target[1], target[2]);
+  }
+
+  // Hand-tuned editorial portrait 3:4 camera presets (full open book margins & poetry cleanly framed!)
+  const CAM_PRESETS = {
+    cover: { pos: [-1.02, 6.25, 5.55], target: [0.0, 0.14, 0.08], fov: 33 },
+    half:  { pos: [2.95, 4.75, 9.15], target: [0.0, 0.88, 0.08], fov: 35 },
+    open:  { pos: [-0.26, 5.20, 11.95], target: [0.0, 0.80, 0.08], fov: 35 },
+    side:  { pos: [7.25, 2.90, 5.75], target: [-0.08, 0.90, 0.06], fov: 34 },
+    s1:    { pos: [-0.42, 5.35, 11.55], target: [0.0, 0.62, 0.12], fov: 35 },
+    s2:    { pos: [0.46, 5.25, 11.55], target: [0.0, 0.68, 0.10], fov: 35 },
+    s3:    { pos: [-0.26, 5.20, 11.95], target: [0.0, 0.80, 0.08], fov: 35 }
+  };
+
+  function lerpCam(a, b, t) {
+    return {
+      pos: [lerp(a.pos[0], b.pos[0], t), lerp(a.pos[1], b.pos[1], t), lerp(a.pos[2], b.pos[2], t)],
+      target: [lerp(a.target[0], b.target[0], t), lerp(a.target[1], b.target[1], t), lerp(a.target[2], b.target[2], t)],
+      fov: lerp(a.fov, b.fov, t)
+    };
+  }
+
+  // Interactive camera state (zoom + right-drag gentle orbit, never fighting page turns!)
+  let orbitYaw = 0;
+  let orbitPitch = 0;
+  let zoomScale = 1.0;
+
+  function applyInteractiveCamera(pageVal) {
+    // Smoothly blend camera target & framing between Cover (0) and Open Spreads (1..3)
+    let base;
+    if (pageVal <= 1) base = lerpCam(CAM_PRESETS.cover, CAM_PRESETS.s1, easeInOutCubic(clamp(pageVal, 0, 1)));
+    else if (pageVal <= 2) base = lerpCam(CAM_PRESETS.s1, CAM_PRESETS.s2, easeInOutCubic(clamp(pageVal - 1, 0, 1)));
+    else base = lerpCam(CAM_PRESETS.s2, CAM_PRESETS.s3, easeInOutCubic(clamp(pageVal - 2, 0, 1)));
+
+    const tx = base.target[0], ty = base.target[1], tz = base.target[2];
+    const rel = new THREE.Vector3(base.pos[0] - tx, base.pos[1] - ty, base.pos[2] - tz);
+    const sph = new THREE.Spherical().setFromVector3(rel);
+    sph.theta = clamp(sph.theta + orbitYaw, -1.25, 1.25);
+    sph.phi = clamp(sph.phi + orbitPitch, 0.42, 1.32);
+    sph.radius *= zoomScale * getAspectPullback();
+    rel.setFromSpherical(sph);
+    camera.position.set(tx + rel.x, Math.max(0.8, ty + rel.y), tz + rel.z);
+    camera.fov = base.fov;
+    camera.updateProjectionMatrix();
+    camera.lookAt(tx, ty, tz);
+  }
+
+  // 12-Second Film Timeline: Cover -> Spread 1 -> Spread 2 -> Spread 3 (grand stop at 12.0s!)
+  function evalFilm(timeSec) {
+    const t = clamp(timeSec, 0, FILM_DURATION);
+    let pageVal = 0;
+    let cam = CAM_PRESETS.cover;
+
+    if (t < 1.1) {
+      const u = smoothstep(0, 1.1, t);
+      pageVal = 0;
+      cam = lerpCam(
+        { pos: [-1.32, 6.50, 5.80], target: [0.0, 0.14, 0.08], fov: 33 },
+        { pos: [-0.92, 6.00, 5.35], target: [0.0, 0.16, 0.08], fov: 33 },
+        u
+      );
+    } else if (t < 3.4) {
+      const u = easeInOutCubic((t - 1.1) / 2.3);
+      pageVal = u;
+      cam = lerpCam(
+        { pos: [-0.92, 6.00, 5.35], target: [0.0, 0.16, 0.08], fov: 33 },
+        { pos: [-0.85, 5.20, 11.10], target: [0.0, 0.62, 0.12], fov: 35 },
+        u
+      );
+    } else if (t < 4.6) {
+      const u = smoothstep(3.4, 4.6, t);
+      pageVal = 1.0;
+      cam = lerpCam(
+        { pos: [-0.85, 5.20, 11.10], target: [0.0, 0.62, 0.12], fov: 35 },
+        { pos: [0.95, 4.85, 10.95], target: [0.0, 0.64, 0.12], fov: 35 },
+        u
+      );
+    } else if (t < 6.9) {
+      const u = easeInOutCubic((t - 4.6) / 2.3);
+      pageVal = 1.0 + u;
+      cam = lerpCam(
+        { pos: [0.95, 4.85, 10.95], target: [0.0, 0.64, 0.12], fov: 35 },
+        { pos: [1.35, 5.05, 10.85], target: [0.0, 0.68, 0.10], fov: 35 },
+        u
+      );
+    } else if (t < 8.1) {
+      const u = smoothstep(6.9, 8.1, t);
+      pageVal = 2.0;
+      cam = lerpCam(
+        { pos: [1.35, 5.05, 10.85], target: [0.0, 0.68, 0.10], fov: 35 },
+        { pos: [-1.05, 4.75, 11.15], target: [0.0, 0.70, 0.10], fov: 35 },
+        u
+      );
+    } else if (t < 10.6) {
+      const u = easeInOutCubic((t - 8.1) / 2.5);
+      pageVal = 2.0 + u;
+      const midPeak = Math.sin(u * Math.PI);
+      const baseC = lerpCam(
+        { pos: [-1.05, 4.75, 11.15], target: [0.0, 0.70, 0.10], fov: 35 },
+        CAM_PRESETS.open,
+        u
+      );
+      cam = {
+        pos: [baseC.pos[0] + midPeak * 3.15, baseC.pos[1] - midPeak * 0.75, baseC.pos[2] - midPeak * 0.85],
+        target: [baseC.target[0], baseC.target[1] + midPeak * 0.08, baseC.target[2]],
+        fov: baseC.fov
+      };
+    } else {
+      const u = easeOutCubic((t - 10.6) / 1.4);
+      pageVal = 3.0;
+      cam = lerpCam(
+        CAM_PRESETS.open,
+        { pos: [-0.26, 5.20, 11.95], target: [0.0, 0.80, 0.08], fov: 35 },
+        u
+      );
+    }
+    return { page: pageVal, cam };
+  }
+
+  function renderStatic() {
+    if (shotMode === 'cover') {
+      applyBookState(0);
+      applyCamera(CAM_PRESETS.cover.pos, CAM_PRESETS.cover.target, CAM_PRESETS.cover.fov);
+    } else if (shotMode === 'half') {
+      applyBookState(2.48);
+      applyCamera(CAM_PRESETS.half.pos, CAM_PRESETS.half.target, CAM_PRESETS.half.fov);
+    } else if (shotMode === 'open') {
+      applyBookState(3.0);
+      applyCamera(CAM_PRESETS.open.pos, CAM_PRESETS.open.target, CAM_PRESETS.open.fov);
+    } else if (shotMode === 'side') {
+      applyBookState(3.0);
+      applyCamera(CAM_PRESETS.side.pos, CAM_PRESETS.side.target, CAM_PRESETS.side.fov);
+    } else if (hasAt) {
+      const f = evalFilm(atTime);
+      applyBookState(f.page);
+      applyCamera(f.cam.pos, f.cam.target, f.cam.fov);
+    }
+    renderer.render(scene, camera);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Smooth Resize Handling
+  // ---------------------------------------------------------------------------
+  function onResize() {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    if (isFrozen) renderStatic();
+  }
+  window.addEventListener('resize', onResize);
+
+  // ---------------------------------------------------------------------------
+  // Entry Mode Dispatch: Frozen | Film | Interactive Drag-to-Turn
+  // ---------------------------------------------------------------------------
+  if (isFrozen) {
+    renderStatic();
+    return;
+  }
+
+  if (filmMode) {
+    const startMs = performance.now();
+    let stopped = false;
+    function tickFilm(now) {
+      if (stopped) return;
+      const elapsed = Math.min(FILM_DURATION, (now - startMs) / 1000);
+      const f = evalFilm(elapsed);
+      applyBookState(f.page);
+      applyCamera(f.cam.pos, f.cam.target, f.cam.fov);
+      renderer.render(scene, camera);
+      if (elapsed >= FILM_DURATION) {
+        stopped = true;
+        return;
+      }
+      requestAnimationFrame(tickFilm);
+    }
+    const f0 = evalFilm(0);
+    applyBookState(f0.page);
+    applyCamera(f0.cam.pos, f0.cam.target, f0.cam.fov);
+    renderer.render(scene, camera);
+    requestAnimationFrame(tickFilm);
+    return;
+  }
+
+  // Interactive Mode: fluid drag-anywhere page turning + optional right-drag orbit / wheel zoom!
+  let currentPage = 0;
+  let targetPage = 0;
+  let settleAnim = null;
+
+  let activePointerId = null;
+  let pointerMode = null; // 'turn' | 'orbit'
+  let startX = 0, startY = 0;
+  let startPage = 0, startBaseInt = 0;
+  let startYaw = 0, startPitch = 0;
+  let lastX = 0, lastT = 0, velocityPxPerSec = 0;
+
+  const touchPoints = new Map();
+  let pinchStartDist = 0, pinchStartZoom = 1;
+
+  function renderInteractive() {
+    applyBookState(currentPage);
+    applyInteractiveCamera(currentPage);
+    renderer.render(scene, camera);
+  }
+
+  const canvasEl = renderer.domElement;
+
+  canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvasEl.addEventListener('pointerdown', (e) => {
+    canvasEl.setPointerCapture(e.pointerId);
+    touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (touchPoints.size === 2) {
+      const pts = Array.from(touchPoints.values());
+      pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchStartZoom = zoomScale;
+      pointerMode = 'pinch';
+      settleAnim = null;
+      return;
+    }
+
+    if (activePointerId !== null) return;
+    activePointerId = e.pointerId;
+    settleAnim = null;
+    startX = lastX = e.clientX;
+    startY = e.clientY;
+    lastT = performance.now();
+    velocityPxPerSec = 0;
+
+    if (e.button === 2 || e.shiftKey) {
+      pointerMode = 'orbit';
+      startYaw = orbitYaw;
+      startPitch = orbitPitch;
+    } else {
+      pointerMode = 'turn';
+      startPage = currentPage;
+      startBaseInt = Math.round(currentPage);
+    }
+    canvasEl.classList.add('dragging');
+  });
+
+  canvasEl.addEventListener('pointermove', (e) => {
+    if (touchPoints.has(e.pointerId)) {
+      touchPoints.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (pointerMode === 'pinch' && touchPoints.size === 2) {
+      const pts = Array.from(touchPoints.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (pinchStartDist > 10) {
+        zoomScale = clamp(pinchStartZoom * (pinchStartDist / dist), 0.78, 1.42);
+      }
+      renderInteractive();
+      return;
+    }
+    if (e.pointerId !== activePointerId) return;
+
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    const now = performance.now();
+    const dt = Math.max(8, now - lastT);
+    velocityPxPerSec = (e.clientX - lastX) / (dt / 1000);
+    lastX = e.clientX;
+    lastT = now;
+
+    if (pointerMode === 'orbit') {
+      orbitYaw = clamp(startYaw - dx * 0.006, -1.05, 1.05);
+      orbitPitch = clamp(startPitch - dy * 0.005, -0.35, 0.35);
+      renderInteractive();
+      return;
+    }
+
+    if (pointerMode === 'turn') {
+      // Full page turn needs ~58% of viewport width so right-to-left drag easily completes 1 page!
+      const dragSpan = Math.max(200, window.innerWidth * 0.58);
+      const minP = Math.max(0, startBaseInt - 1);
+      const maxP = Math.min(TOTAL_PAGES, startBaseInt + 1);
+      currentPage = clamp(startPage - dx / dragSpan, minP, maxP);
+      renderInteractive();
+    }
+  });
+
+  function endPointer(e) {
+    touchPoints.delete(e.pointerId);
+    if (pointerMode === 'pinch' && touchPoints.size < 2) {
+      pointerMode = null;
+      activePointerId = null;
+      return;
+    }
+    if (e.pointerId !== activePointerId) return;
+    canvasEl.classList.remove('dragging');
+    const wasTurn = pointerMode === 'turn';
+    activePointerId = null;
+    pointerMode = null;
+
+    if (!wasTurn) return;
+
+    // Decide snap target based on position AND release flick velocity
+    const minP = Math.max(0, startBaseInt - 1);
+    const maxP = Math.min(TOTAL_PAGES, startBaseInt + 1);
+    const delta = currentPage - startBaseInt;
+    let snap = startBaseInt;
+    if (delta > 0.28 || (delta > 0.05 && velocityPxPerSec < -260)) snap = maxP;
+    else if (delta < -0.28 || (delta < -0.05 && velocityPxPerSec > 260)) snap = minP;
+    else snap = Math.round(currentPage);
+
+    targetPage = clamp(snap, 0, TOTAL_PAGES);
+    const fromP = currentPage;
+    const dist = Math.abs(targetPage - fromP);
+    if (dist < 0.002) {
+      currentPage = targetPage;
+      renderInteractive();
+      return;
+    }
+    settleAnim = {
+      from: fromP,
+      to: targetPage,
+      startMs: performance.now(),
+      duration: Math.max(220, Math.min(540, 260 + dist * 340))
+    };
+  }
+
+  canvasEl.addEventListener('pointerup', endPointer);
+  canvasEl.addEventListener('pointercancel', endPointer);
+
+  canvasEl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoomScale = clamp(zoomScale + e.deltaY * 0.0006, 0.78, 1.42);
+    renderInteractive();
+  }, { passive: false });
+
+  // Animation loop for smooth post-drag settling only
+  function tickInteractive(now) {
+    if (settleAnim) {
+      const u = clamp((now - settleAnim.startMs) / settleAnim.duration, 0, 1);
+      currentPage = lerp(settleAnim.from, settleAnim.to, easeOutQuint(u));
+      if (u >= 1) {
+        currentPage = settleAnim.to;
+        settleAnim = null;
+      }
+      renderInteractive();
+    }
+    requestAnimationFrame(tickInteractive);
+  }
+
+  renderInteractive();
+  requestAnimationFrame(tickInteractive);
+})();
+</script>
+</body>
+</html>
