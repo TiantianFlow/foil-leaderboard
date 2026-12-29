@@ -1,0 +1,23 @@
+{
+  "id": "pop-up-book-codex-gpt-6.2-sol-max-v3",
+  "task": "V-03",
+  "release": "v3",
+  "revision": 1,
+  "network": "open",
+  "contestant": "codex-gpt-6.2-sol-max",
+  "date": "2026-12-29",
+  "stage": "official",
+  "shots": [
+    "open",
+    "half",
+    "side",
+    "cover"
+  ],
+  "page": "book/index.html",
+  "title": "潮汐邮局",
+  "quote": "靛蓝布面海图立体书，纸折带着最后一封信从暮色码头走到月下灯塔。",
+  "spoiler": "三页纸折沿折痕立起，翻页时海图与灯塔依次展开。",
+  "titleEn": "The Tide Post Office",
+  "quoteEn": "An indigo cloth sea-chart pop-up book: paper folds carry a last letter from a dusk harbor to a moonlit lighthouse.",
+  "spoilerEn": "Three paper spreads rise along their folds, the sea chart and lighthouse unfolding as each page turns."
+}
