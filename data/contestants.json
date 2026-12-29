@@ -192,6 +192,12 @@
   "effort": "high"
  },
  {
+  "id": "agy-gemini-neon-xhigh",
+  "harness": "agy",
+  "model": "gemini-neon",
+  "effort": "xhigh"
+ },
+ {
   "id": "codex-glm-5.4-high",
   "harness": "codex",
   "model": "glm-5.4",
