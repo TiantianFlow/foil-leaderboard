@@ -11,23 +11,139 @@
   "harnessVersion": "0.177.4",
   "seconds": 7417.3,
   "cost": {
-    "basis": "subscription"
+    "basis": "metered",
+    "usd": 0.6555,
+    "priceSource": "https://help.apiyi.com/hy4-1-flash-api-pricing.html (Tencent Hy4.1 flash list price, 2026-12-24): input 0.07, cache read 0.003, output 0.281 USD per million tokens",
+    "priceNote": "Recomputed from per-task token usage at the official list price; gateway has no unit price."
   },
   "results": [
-    {"task": "Q01", "revision": 1, "rounds": ["regression"], "seconds": 286.8},
-    {"task": "Q02", "revision": 1, "rounds": ["pass"], "seconds": 171.0},
-    {"task": "Q03", "revision": 1, "rounds": ["pass"], "seconds": 316.0},
-    {"task": "Q04", "revision": 1, "rounds": ["fail"], "seconds": 199.7},
-    {"task": "Q05", "revision": 1, "rounds": ["pass"], "seconds": 164.9},
-    {"task": "Q06", "revision": 1, "rounds": ["fail"], "seconds": 320.8},
-    {"task": "Q07", "revision": 2, "rounds": ["fail"], "seconds": 308.2},
-    {"task": "Q08", "revision": 2, "rounds": ["regression"], "seconds": 348.2},
-    {"task": "Q09", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1100.2},
-    {"task": "Q10", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 1158.9},
-    {"task": "Q11", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 889.7},
-    {"task": "Q12", "revision": 2, "rounds": ["pass"], "seconds": 462.1},
-    {"task": "Q13", "revision": 2, "rounds": ["fail", "fail", "fail"], "seconds": 983.2},
-    {"task": "Q14", "revision": 2, "rounds": ["pass"], "seconds": 405.4},
-    {"task": "Q15", "revision": 2, "rounds": ["pass"], "seconds": 302.2}
+    {
+      "task": "Q01",
+      "revision": 1,
+      "rounds": [
+        "regression"
+      ],
+      "seconds": 286.8
+    },
+    {
+      "task": "Q02",
+      "revision": 1,
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 171.0
+    },
+    {
+      "task": "Q03",
+      "revision": 1,
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 316.0
+    },
+    {
+      "task": "Q04",
+      "revision": 1,
+      "rounds": [
+        "fail"
+      ],
+      "seconds": 199.7
+    },
+    {
+      "task": "Q05",
+      "revision": 1,
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 164.9
+    },
+    {
+      "task": "Q06",
+      "revision": 1,
+      "rounds": [
+        "fail"
+      ],
+      "seconds": 320.8
+    },
+    {
+      "task": "Q07",
+      "revision": 2,
+      "rounds": [
+        "fail"
+      ],
+      "seconds": 308.2
+    },
+    {
+      "task": "Q08",
+      "revision": 2,
+      "rounds": [
+        "regression"
+      ],
+      "seconds": 348.2
+    },
+    {
+      "task": "Q09",
+      "revision": 2,
+      "rounds": [
+        "fail",
+        "fail",
+        "fail"
+      ],
+      "seconds": 1100.2
+    },
+    {
+      "task": "Q10",
+      "revision": 2,
+      "rounds": [
+        "fail",
+        "fail",
+        "fail"
+      ],
+      "seconds": 1158.9
+    },
+    {
+      "task": "Q11",
+      "revision": 2,
+      "rounds": [
+        "fail",
+        "fail",
+        "fail"
+      ],
+      "seconds": 889.7
+    },
+    {
+      "task": "Q12",
+      "revision": 2,
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 462.1
+    },
+    {
+      "task": "Q13",
+      "revision": 2,
+      "rounds": [
+        "fail",
+        "fail",
+        "fail"
+      ],
+      "seconds": 983.2
+    },
+    {
+      "task": "Q14",
+      "revision": 2,
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 405.4
+    },
+    {
+      "task": "Q15",
+      "revision": 2,
+      "rounds": [
+        "pass"
+      ],
+      "seconds": 302.2
+    }
   ]
 }
