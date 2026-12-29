@@ -1,0 +1,29 @@
+{
+  "id": "quiz-v1-2026-12-29-codex-minimax-m3.1-flash-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-minimax-m3.1-flash-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 763.7,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.0798
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 4, "sat": 7, "seconds": 461.1, "costUsd": 0.0507},
+    {"task": "twist", "revision": 1, "passed": 7, "sat": 9, "seconds": 135.5, "costUsd": 0.015},
+    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 167.1, "costUsd": 0.0141}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去，取完外套拿到钥匙后开自己的车回来。"},
+    {"puzzle": "O3", "right": true, "said": "3 号柜"},
+    {"puzzle": "O4", "right": true, "said": "小宋昨晚在用手机玩跑步类游戏，在游戏里通关并\"赢下\"了一场四十多公里的马拉松，全程靠拇指点按屏幕，所以脚不酸、拇指酸，半"},
+    {"puzzle": "O5", "right": true, "said": "乙"}
+  ]
+}

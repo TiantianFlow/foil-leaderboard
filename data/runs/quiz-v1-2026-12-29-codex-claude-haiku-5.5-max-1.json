@@ -1,0 +1,29 @@
+{
+  "id": "quiz-v1-2026-12-29-codex-claude-haiku-5.5-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-claude-haiku-5.5-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 1075.2,
+  "cost": {
+    "basis": "metered",
+    "usd": null
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 4, "sat": 7, "seconds": 549.7},
+    {"task": "twist", "revision": 1, "passed": 8, "sat": 9, "seconds": 245.4},
+    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 280.1}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29"},
+    {"puzzle": "O2", "right": true, "said": "选 B，打车去"},
+    {"puzzle": "O3", "right": true, "said": "3 号柜"},
+    {"puzzle": "O4", "right": true, "said": "小宋昨晚在玩马拉松类电子游戏，用拇指操控角色跑完全程。"},
+    {"puzzle": "O5", "right": true, "said": "乙"}
+  ]
+}

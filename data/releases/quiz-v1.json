@@ -1,0 +1,60 @@
+{
+  "release": "quiz-v1",
+  "network": "open",
+  "opened": "2026-12-30",
+  "summary": "24 道脑筋急转弯，每位选手每题只考一遍，满分 24 分。",
+  "summaryEn": "24 brain teasers, one try each, 24 points possible.",
+  "tasks": {
+    "worst": {
+      "kind": "quiz",
+      "revision": 1,
+      "sittings": 7,
+      "name": "算最坏",
+      "nameEn": "Worst case",
+      "about": "运气最差也要成，最少得拿几个。",
+      "aboutEn": "How few will do, even with the worst luck."
+    },
+    "twist": {
+      "kind": "quiz",
+      "revision": 1,
+      "sittings": 9,
+      "name": "老题新考",
+      "nameEn": "Old riddles, new twist",
+      "about": "有名的老题改了一处，照背就错。",
+      "aboutEn": "A famous riddle with one thing changed. Reciting the old answer fails."
+    },
+    "soup": {
+      "kind": "quiz",
+      "revision": 1,
+      "sittings": 8,
+      "name": "海龟汤",
+      "nameEn": "Lateral thinking",
+      "about": "一个怪故事加几条线索，猜出是怎么回事。",
+      "aboutEn": "A strange story and a few clues. Work out what happened."
+    }
+  },
+  "roster": [
+    "codex-gpt-6.3-astra-max",
+    "codex-gpt-6.2-sol-max",
+    "codex-gpt-6-luna-max",
+    "codex-grok-4.7-xhigh",
+    "codex-glm-5.4-max",
+    "codex-glm-5.3-flash-max",
+    "codex-minimax-m4-max",
+    "codex-minimax-m3.1-flash-max",
+    "codex-muse-ember-1.1-max",
+    "codex-deepseek-v4.1-flash-max",
+    "codex-hy4.1-flash-high",
+    "codex-mimo-v2.6-pro-max",
+    "codex-mimo-v2.6-flash-max",
+    "codex-kimi-k3.2-flash-max",
+    "codex-kimi-k3.1-pro-max",
+    "codex-kimi-k2.8-preview-max",
+    "codex-claude-sonnet-5.6-max",
+    "codex-claude-haiku-5.5-max",
+    "claude-code-claude-opus-5.6-max",
+    "agy-gemini-helium-xhigh",
+    "agy-gemini-carbon-high",
+    "agy-gemini-neon-xhigh"
+  ]
+}

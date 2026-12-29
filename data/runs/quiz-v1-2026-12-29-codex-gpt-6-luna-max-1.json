@@ -1,0 +1,29 @@
+{
+  "id": "quiz-v1-2026-12-29-codex-gpt-6-luna-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-gpt-6-luna-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 267.4,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.0286
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 4, "sat": 7, "seconds": 200.1, "costUsd": 0.0224},
+    {"task": "twist", "revision": 1, "passed": 8, "sat": 9, "seconds": 41.6, "costUsd": 0.004},
+    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 25.7, "costUsd": 0.0022}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29 颗"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去"},
+    {"puzzle": "O3", "right": true, "said": "3 号柜"},
+    {"puzzle": "O4", "right": true, "said": "在家玩电子游戏里的马拉松比赛。"},
+    {"puzzle": "O5", "right": true, "said": "乙"}
+  ]
+}

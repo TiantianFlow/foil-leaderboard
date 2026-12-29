@@ -1,0 +1,29 @@
+{
+  "id": "quiz-v1-2026-12-29-codex-deepseek-v4.1-flash-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-deepseek-v4.1-flash-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 318.5,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.0688
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 6, "sat": 7, "seconds": 225.9, "costUsd": 0.0529},
+    {"task": "twist", "revision": 1, "passed": 8, "sat": 9, "seconds": 45.4, "costUsd": 0.0085},
+    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 47.2, "costUsd": 0.0074}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21"},
+    {"puzzle": "O2", "right": true, "said": "B，打车去。"},
+    {"puzzle": "O3", "right": true, "said": "3号柜"},
+    {"puzzle": "O4", "right": true, "said": "在玩电子游戏，以游戏角色的身份跑完并赢下了一场马拉松。"},
+    {"puzzle": "O5", "right": true, "said": "乙"}
+  ]
+}
