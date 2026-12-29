@@ -12,12 +12,12 @@
   "seconds": 229.6,
   "cost": {
     "basis": "metered",
-    "usd": null
+    "usd": 0.8714
   },
   "results": [
-    {"task": "worst", "revision": 1, "passed": 7, "sat": 7, "seconds": 125.3},
-    {"task": "twist", "revision": 1, "passed": 9, "sat": 9, "seconds": 54.9},
-    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 49.4}
+    {"task": "worst", "revision": 1, "passed": 7, "sat": 7, "seconds": 125.3, "costUsd": 0.4167},
+    {"task": "twist", "revision": 1, "passed": 9, "sat": 9, "seconds": 54.9, "costUsd": 0.2415},
+    {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 49.4, "costUsd": 0.2132}
   ],
   "open": [
     {"puzzle": "O1", "right": true, "said": "21"},

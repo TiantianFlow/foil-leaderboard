@@ -36,7 +36,7 @@ const finding = (db, bank) => { const h = hardest(db, bank); const q = unitOf(db
 const missing = (db, bank, x) => (x.left.length > 3 ? tx(db, 'leftMany', { n: x.left.length }) : tx(db, 'leftSome', { tasks: joinList(db, x.left.map((id) => taskName(bank, id))) }));
 function live(db, bank) {
   const p = progress(db, bank.id); if (!p?.asOf) return '';
-  return html`<p class="live"><b>${tx(db, 'liveNow')}</b><span>${tx(db, 'liveAsOf', { date: date(p.asOf) })}${p.done.length ? tx(db, 'liveDone', { n: p.done.length }) : tx(db, 'liveNoneDone')}${p.going.map((x) => tx(db, 'liveGoing', { name: who(db, x.id).model.name, left: missing(db, bank, x) }))}${tx(db, 'liveEnd')}</span></p>`;
+  return html`<p class="live"><b>${tx(db, 'liveNow')}</b><span>${tx(db, 'liveAsOf', { date: date(p.asOf) })}${p.done.length ? tx(db, 'liveDone', { n: p.done.length }) : tx(db, 'liveNoneDone')}${p.going.filter((x) => x.covered).map((x) => tx(db, 'liveGoing', { name: who(db, x.id).model.name, left: missing(db, bank, x) }))}${p.going.some((x) => !x.covered) ? tx(db, 'leftAll', { names: joinList(db, p.going.filter((x) => !x.covered).map((x) => who(db, x.id).model.name)) }) : ''}${tx(db, 'liveEnd')}</span></p>`;
 }
 
 function rankRows(db, ctx, bankId, board, limit, brief) {

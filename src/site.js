@@ -110,7 +110,7 @@
     const box = $('[data-play]', root); if (!box) return;
     const { totals, beat, marks } = JSON.parse($('script', box).textContent); const items = $$('.puzzles > li', box); const mine = $('.mine', box);
     const finish = () => {
-      const ok = items.filter((li) => $('.options .right.picked', li)).length; const vars = { ok, n: totals.filter((x) => x < ok).length, same: totals.filter((x) => x === ok).length }; const said = totals.length ? fill(beat, vars) : '';
+      const ok = items.filter((li) => $('.options .right.picked', li)).length; const vars = { ok, n: totals.filter((x) => x < ok).length, same: totals.filter((x) => x === ok).length }; const said = totals.length ? fill(beat[vars.n ? 0 : vars.same ? 1 : 2], vars) : '';
       $('[data-score]', mine).textContent = fill($('[data-score]', mine).dataset.score, vars) + said;
       const holder = $('.shot', mine); holder.replaceChildren($('template', mine).content.cloneNode(true));
       for (const n of $$('text, tspan', holder)) for (const k of n.childNodes) if (k.nodeType === 3) k.data = fill(k.data, { ok, beat: said, ...Object.fromEntries(items.map((li, i) => [`m${i}`, marks[$('.options .right.picked', li) ? 0 : 1]])) });

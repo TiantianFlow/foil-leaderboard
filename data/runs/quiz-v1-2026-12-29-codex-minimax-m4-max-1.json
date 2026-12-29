@@ -15,7 +15,7 @@
     "usd": 0.331
   },
   "results": [
-    {"task": "worst", "revision": 1, "passed": 5, "sat": 7, "seconds": 1546.2, "costUsd": 0.2418},
+    {"task": "worst", "revision": 1, "passed": 6, "sat": 7, "seconds": 1546.2, "costUsd": 0.2418},
     {"task": "twist", "revision": 1, "passed": 9, "sat": 9, "seconds": 611.3, "costUsd": 0.0565},
     {"task": "soup", "revision": 1, "passed": 8, "sat": 8, "seconds": 212.8, "costUsd": 0.0327}
   ],
