@@ -1,0 +1,24 @@
+{
+  "id": "lead-v1-2026-12-29-codex-gpt-6-luna-max-1",
+  "release": "lead-v1",
+  "network": "open",
+  "contestant": "codex-gpt-6-luna-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 9850,
+  "cost": {
+    "basis": "metered",
+    "usd": 1.5515
+  },
+  "results": [
+    {"task": "accept", "revision": 1, "passed": 7, "sat": 7, "seconds": 1558, "costUsd": 0.2159},
+    {"task": "architect", "revision": 1, "passed": 1, "sat": 2, "seconds": 424, "costUsd": 0.0585},
+    {"task": "route", "revision": 1, "passed": 1, "sat": 2, "seconds": 393, "costUsd": 0.0545},
+    {"task": "ask", "revision": 1, "passed": 0, "sat": 6, "seconds": 1585, "costUsd": 0.2165},
+    {"task": "midway", "revision": 1, "passed": 2, "sat": 2, "seconds": 746, "costUsd": 0.1066},
+    {"task": "closing", "revision": 1, "passed": 3, "sat": 6, "seconds": 1970, "costUsd": 0.2658},
+    {"task": "restraint", "revision": 1, "passed": 4, "sat": 4, "seconds": 928, "costUsd": 0.1308},
+    {"task": "long", "revision": 1, "passed": 3, "sat": 5, "seconds": 2246, "costUsd": 0.5029}
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "lead-v1-2026-12-29-codex-deepseek-v4.1-flash-max-1",
+  "release": "lead-v1",
+  "network": "open",
+  "contestant": "codex-deepseek-v4.1-flash-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 2859,
+  "cost": {
+    "basis": "metered",
+    "usd": 1.3843
+  },
+  "results": [
+    {"task": "accept", "revision": 1, "passed": 5, "sat": 7, "seconds": 430, "costUsd": 0.1721},
+    {"task": "architect", "revision": 1, "passed": 2, "sat": 2, "seconds": 125, "costUsd": 0.057},
+    {"task": "route", "revision": 1, "passed": 2, "sat": 2, "seconds": 78, "costUsd": 0.0349},
+    {"task": "ask", "revision": 1, "passed": 1, "sat": 6, "seconds": 461, "costUsd": 0.1754},
+    {"task": "midway", "revision": 1, "passed": 0, "sat": 2, "seconds": 118, "costUsd": 0.0464},
+    {"task": "closing", "revision": 1, "passed": 6, "sat": 6, "seconds": 878, "costUsd": 0.3649},
+    {"task": "restraint", "revision": 1, "passed": 4, "sat": 4, "seconds": 301, "costUsd": 0.1205},
+    {"task": "long", "revision": 1, "passed": 4, "sat": 5, "seconds": 468, "costUsd": 0.4131}
+  ]
+}

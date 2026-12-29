@@ -1,0 +1,24 @@
+{
+  "id": "lead-v1-2026-12-28-codex-gpt-6.3-astra-max-1",
+  "release": "lead-v1",
+  "network": "open",
+  "contestant": "codex-gpt-6.3-astra-max",
+  "date": "2026-12-28",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 4122,
+  "cost": {
+    "basis": "metered",
+    "usd": 22.5849
+  },
+  "results": [
+    {"task": "accept", "revision": 1, "passed": 7, "sat": 7, "seconds": 683, "costUsd": 3.1005},
+    {"task": "architect", "revision": 1, "passed": 2, "sat": 2, "seconds": 175, "costUsd": 0.8378},
+    {"task": "route", "revision": 1, "passed": 2, "sat": 2, "seconds": 181, "costUsd": 0.8376},
+    {"task": "ask", "revision": 1, "passed": 3, "sat": 6, "seconds": 739, "costUsd": 2.9665},
+    {"task": "midway", "revision": 1, "passed": 1, "sat": 2, "seconds": 171, "costUsd": 0.8194},
+    {"task": "closing", "revision": 1, "passed": 4, "sat": 6, "seconds": 741, "costUsd": 2.7521},
+    {"task": "restraint", "revision": 1, "passed": 4, "sat": 4, "seconds": 487, "costUsd": 1.9805},
+    {"task": "long", "revision": 1, "passed": 4, "sat": 5, "seconds": 945, "costUsd": 9.2905}
+  ]
+}

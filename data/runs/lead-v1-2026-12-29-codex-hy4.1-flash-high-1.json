@@ -1,0 +1,24 @@
+{
+  "id": "lead-v1-2026-12-29-codex-hy4.1-flash-high-1",
+  "release": "lead-v1",
+  "network": "open",
+  "contestant": "codex-hy4.1-flash-high",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 2559,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.2114
+  },
+  "results": [
+    {"task": "accept", "revision": 1, "passed": 7, "sat": 7, "seconds": 461, "costUsd": 0.0311},
+    {"task": "architect", "revision": 1, "passed": 2, "sat": 2, "seconds": 153, "costUsd": 0.0091},
+    {"task": "route", "revision": 1, "passed": 2, "sat": 2, "seconds": 115, "costUsd": 0.0089},
+    {"task": "ask", "revision": 1, "passed": 6, "sat": 6, "seconds": 423, "costUsd": 0.0263},
+    {"task": "midway", "revision": 1, "passed": 1, "sat": 2, "seconds": 191, "costUsd": 0.0128},
+    {"task": "closing", "revision": 1, "passed": 6, "sat": 6, "seconds": 595, "costUsd": 0.0376},
+    {"task": "restraint", "revision": 1, "passed": 4, "sat": 4, "seconds": 299, "costUsd": 0.0186},
+    {"task": "long", "revision": 1, "passed": 4, "sat": 5, "seconds": 322, "costUsd": 0.067}
+  ]
+}
