@@ -1,0 +1,24 @@
+{
+  "id": "lead-v1-2026-12-29-codex-kimi-k3.2-flash-max-1",
+  "release": "lead-v1",
+  "network": "open",
+  "contestant": "codex-kimi-k3.2-flash-max",
+  "date": "2026-12-29",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 1807,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.5163
+  },
+  "results": [
+    {"task": "accept", "revision": 1, "passed": 4, "sat": 7, "seconds": 251, "costUsd": 0.0527},
+    {"task": "architect", "revision": 1, "passed": 2, "sat": 2, "seconds": 136, "costUsd": 0.0252},
+    {"task": "route", "revision": 1, "passed": 2, "sat": 2, "seconds": 78, "costUsd": 0.0171},
+    {"task": "ask", "revision": 1, "passed": 6, "sat": 6, "seconds": 265, "costUsd": 0.0596},
+    {"task": "midway", "revision": 1, "passed": 1, "sat": 2, "seconds": 201, "costUsd": 0.0399},
+    {"task": "closing", "revision": 1, "passed": 4, "sat": 6, "seconds": 267, "costUsd": 0.056},
+    {"task": "restraint", "revision": 1, "passed": 4, "sat": 4, "seconds": 192, "costUsd": 0.0413},
+    {"task": "long", "revision": 1, "passed": 4, "sat": 5, "seconds": 417, "costUsd": 0.2245}
+  ]
+}
