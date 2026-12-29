@@ -120,5 +120,10 @@
   "id": "gemini-carbon",
   "name": "Gemini 4 Carbon",
   "vendor": "Google"
+ },
+ {
+  "id": "gemini-neon",
+  "name": "Gemini 4 Neon",
+  "vendor": "Google"
  }
 ]
