@@ -11,7 +11,7 @@ const dir = (p) => readdirSync(p).filter((f) => f.endsWith('.json')).sort().map(
 export function load(root) {
   const d = join(root, 'data');
   const db = { site: read(join(d, 'site.json')) };
-  for (const k of ['types', 'tiers', 'efforts', 'harnesses', 'vendors', 'models', 'contestants', 'tasks', 'boards', 'kinds', 'challenges']) db[k] = read(join(d, `${k}.json`));
+  for (const k of ['types', 'tiers', 'efforts', 'harnesses', 'vendors', 'models', 'contestants', 'tasks', 'boards', 'kinds', 'challenges', 'puzzles']) db[k] = read(join(d, `${k}.json`));
   db.releases = dir(join(d, 'releases')).map((r) => ({ id: r.release, ...r }));
   db.runs = dir(join(d, 'runs'));
   db.works = dir(join(d, 'works'));
@@ -60,6 +60,8 @@ export function visible(db) {
   // 还没人考过的题先不露面。满分照整套算，不受影响。
   for (const r of releases) { const sat = new Set(attempts(out, { release: r.id }).map((x) => x.task)); r.sat = r.tasks.filter((x) => sat.has(x)); }
   const sat = new Set(releases.flatMap((r) => r.sat)); out.tasks = db.tasks.filter((x) => sat.has(x.id)); index('tasks');
+  // 公开题要有人答过才露面。
+  const tried = new Set(db.runs.filter((r) => r.status === 'valid').flatMap((r) => (r.open ?? []).map((x) => x.puzzle))); out.puzzles = db.puzzles.filter((x) => tried.has(x.id)); index('puzzles');
   out.types = db.types.filter((x) => versions(out, x.id).length); out.now = new Map(out.types.map((x) => [x.id, newest(out, x.id).id]));
   return out;
 }
@@ -129,6 +131,8 @@ export function validate(db, root) {
     for (const t of [...(b.types ?? []), ...(b.records?.types ?? [])]) ref(w, 'types', t);
   }
   for (const x of db.types) if (!['rounds', 'count', 'works'].includes(x.scoring)) bad(`types ${x.id}`, 'scoring 只能是 rounds、count 或 works');
+  for (const x of db.types) if (x.unit != null && x.unit !== 'question') bad(`types ${x.id}`, 'unit 不写就是数场次，按题数写 question');
+  for (const x of db.puzzles) { const w = `puzzles ${x.id}`; errors.push(...needEn(w, x, ['title', 'ask', 'why']), ...needEnList(w, x.options, x.optionsEn, 'options')); if (!(x.options?.length > 1) || !(x.answer in x.options)) bad(w, 'options 至少两个，answer 写第几个，从 0 数'); }
   for (const x of db.kinds) if (!['page', 'film'].includes(x.view)) bad(`kinds ${x.id}`, 'view 只能是 page 或 film');
   const counts = new Set();
   for (const r of db.runs) {
@@ -145,6 +149,7 @@ export function validate(db, root) {
     if (!isNet(r.network)) bad(w, 'network 只能是 open、cut 或 unknown');
     if (r.audit != null && !['none', 'used'].includes(r.audit.web)) bad(w, 'audit.web 只能是 none 或 used');
     if (bank?.network === 'cut' && r.network !== 'cut') bad(w, `${r.release} 是断网考的，这场却写着 ${r.network}。沿用的老成绩留在原来的版本里，不用搬`);
+    for (const x of r.open ?? []) { ref(w, 'puzzles', x.puzzle); if (typeof x.right !== 'boolean' || typeof x.said !== 'string') bad(w, `公开题 ${x.puzzle} 要写 right 和 said`); }
     if (r.status === 'valid' && !r.results.length) bad(w, '有效场次至少要有一道题的结果');
     const tasks = new Set();
     for (const x of r.results) {
@@ -254,6 +259,7 @@ export function localize(db, lang) {
   const vendors = db.vendors.map((t) => ({ ...t, name: t.nameEn }));
   const models = db.models.map((t) => take(t, ['note'], lang));
   const types = db.types.map((t) => take(t, ['name', 'about', 'rule'], lang));
+  const puzzles = db.puzzles.map((x) => ({ ...take(x, ['title', 'ask', 'why'], lang), options: x.optionsEn }));
   const kinds = db.kinds.map((t) => take(t, ['name', 'hint', 'cta'], lang));
   const challenges = db.challenges.map((c) => ({ ...take(c, ['name', 'brief'], lang), shots: c.shots.map((s) => take(s, ['name'], lang)) }));
   const boards = db.boards.map((b) => ({ ...take(b, ['name', 'title', 'explain', 'unit'], lang), records: b.records ? take(b.records, ['title'], lang) : b.records }));
@@ -272,7 +278,7 @@ export function localize(db, lang) {
   abilities.match = Object.fromEntries(Object.entries(db.abilities.match).map(([id, x]) => [id, take(x, ['note'], lang)]));
   abilities.missing = { ...db.abilities.missing, ...db.abilities.missingEn };
   const site = take(db.site, ['tagline', 'description'], lang);
-  const out = { ...db, lang: 'en', site, types, tiers, efforts, harnesses, vendors, models, kinds, challenges, boards, releases, works, runs, abilities, contestants: db.contestants, tasks: db.tasks };
+  const out = { ...db, lang: 'en', site, types, tiers, efforts, harnesses, vendors, models, kinds, challenges, puzzles, boards, releases, works, runs, abilities, contestants: db.contestants, tasks: db.tasks };
   out.by = {};
   for (const k of Object.keys(out)) if (Array.isArray(out[k])) out.by[k] = new Map(out[k].map((x) => [x.id, x]));
   return out;
