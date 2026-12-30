@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-grok-4.7-xhigh-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-grok-4.7-xhigh",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 11963.4,
+  "cost": {
+    "basis": "metered",
+    "usd": 6.0684
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 4, "sat": 6, "seconds": 2315.4, "costUsd": 0.907},
+    {"task": "twist", "revision": 1, "passed": 5, "sat": 6, "seconds": 467.3, "costUsd": 0.2841},
+    {"task": "picture", "revision": 1, "passed": 6, "sat": 6, "seconds": 2759.1, "costUsd": 1.6713},
+    {"task": "steps", "revision": 1, "passed": 2, "sat": 6, "seconds": 6421.6, "costUsd": 3.206}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29"},
+    {"puzzle": "O2", "right": true, "said": "B"},
+    {"puzzle": "O4", "right": true, "said": "在家用拇指玩马拉松游戏"},
+    {"puzzle": "O6", "right": true, "said": "B"},
+    {"puzzle": "O7", "right": true, "said": "9"}
+  ]
+}

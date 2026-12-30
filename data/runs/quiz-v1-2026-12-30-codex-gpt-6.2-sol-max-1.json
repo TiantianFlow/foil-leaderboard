@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-gpt-6.2-sol-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-gpt-6.2-sol-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 4414.4,
+  "cost": {
+    "basis": "metered",
+    "usd": 2.5957
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 6, "sat": 6, "seconds": 238.3, "costUsd": 0.2565},
+    {"task": "twist", "revision": 1, "passed": 6, "sat": 6, "seconds": 78.9, "costUsd": 0.1487},
+    {"task": "picture", "revision": 1, "passed": 6, "sat": 6, "seconds": 337.7, "costUsd": 0.2549},
+    {"task": "steps", "revision": 1, "passed": 6, "sat": 6, "seconds": 3759.5, "costUsd": 1.9356}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21 个"},
+    {"puzzle": "O2", "right": true, "said": "B，打车去。"},
+    {"puzzle": "O4", "right": true, "said": "小宋昨晚在家玩电子游戏，用拇指操控角色跑完了马拉松全程，拿了第一名。"},
+    {"puzzle": "O6", "right": true, "said": "B"},
+    {"puzzle": "O7", "right": true, "said": "9块"}
+  ]
+}
