@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-glm-5.4-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-glm-5.4-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 14372.8,
+  "cost": {
+    "basis": "metered",
+    "usd": 3.1432
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 4, "sat": 6, "seconds": 852.9, "costUsd": 0.2909},
+    {"task": "twist", "revision": 1, "passed": 6, "sat": 6, "seconds": 813.1, "costUsd": 0.0867},
+    {"task": "picture", "revision": 1, "passed": 4, "sat": 6, "seconds": 3853.3, "costUsd": 1.1614},
+    {"task": "steps", "revision": 1, "passed": 1, "sat": 6, "seconds": 8853.5, "costUsd": 1.6042}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21"},
+    {"puzzle": "O2", "right": true, "said": "B"},
+    {"puzzle": "O4", "right": true, "said": "在家玩电子游戏（用手柄完成虚拟马拉松）"},
+    {"puzzle": "O6", "right": false, "said": "A，开车去"},
+    {"puzzle": "O7", "right": true, "said": "9块"}
+  ]
+}

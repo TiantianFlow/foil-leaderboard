@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-hy4.1-flash-high-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-hy4.1-flash-high",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 2660.9,
+  "cost": {
+    "basis": "metered",
+    "usd": null
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 5, "sat": 6, "seconds": 392.4},
+    {"task": "twist", "revision": 1, "passed": 6, "sat": 6, "seconds": 111.6},
+    {"task": "picture", "revision": 1, "passed": 5, "sat": 6, "seconds": 570.2},
+    {"task": "steps", "revision": 1, "passed": 1, "sat": 6, "seconds": 1586.7}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21个"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去"},
+    {"puzzle": "O4", "right": true, "said": "他在家打长跑/马拉松电子游戏，靠拇指操作按键或摇杆跑完全程，声音太大被妈妈叫小点。"},
+    {"puzzle": "O6", "right": true, "said": "B"},
+    {"puzzle": "O7", "right": true, "said": "9块"}
+  ]
+}
