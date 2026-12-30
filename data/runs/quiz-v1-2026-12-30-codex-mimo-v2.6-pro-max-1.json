@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-mimo-v2.6-pro-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-mimo-v2.6-pro-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 8857.7,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.451
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 6, "sat": 6, "seconds": 838.6, "costUsd": 0.06},
+    {"task": "twist", "revision": 1, "passed": 6, "sat": 6, "seconds": 193.3, "costUsd": 0.013},
+    {"task": "picture", "revision": 1, "passed": 4, "sat": 6, "seconds": 1662.8, "costUsd": 0.1428},
+    {"task": "steps", "revision": 1, "passed": 1, "sat": 6, "seconds": 6163.0, "costUsd": 0.2352}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29个"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去"},
+    {"puzzle": "O4", "right": true, "said": "小宋在家玩电子游戏，操控游戏角色跑完了一场马拉松。"},
+    {"puzzle": "O6", "right": true, "said": "B，走路去。"},
+    {"puzzle": "O7", "right": true, "said": "9"}
+  ]
+}

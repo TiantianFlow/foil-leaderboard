@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-muse-ember-1.1-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-muse-ember-1.1-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 2514.9,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.1335
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 6, "sat": 6, "seconds": 158.7, "costUsd": 0.0184},
+    {"task": "twist", "revision": 1, "passed": 5, "sat": 6, "seconds": 123.6, "costUsd": 0.0039},
+    {"task": "picture", "revision": 1, "passed": 4, "sat": 6, "seconds": 341.6, "costUsd": 0.0257},
+    {"task": "steps", "revision": 1, "passed": 3, "sat": 6, "seconds": 1891.0, "costUsd": 0.0855}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去"},
+    {"puzzle": "O4", "right": true, "said": "他在家里玩游戏，操纵虚拟角色赢了一场马拉松"},
+    {"puzzle": "O6", "right": true, "said": "B 走路去"},
+    {"puzzle": "O7", "right": true, "said": "9"}
+  ]
+}
