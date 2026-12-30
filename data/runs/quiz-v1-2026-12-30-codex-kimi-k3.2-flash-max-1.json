@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-kimi-k3.2-flash-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-kimi-k3.2-flash-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 3074.8,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.5216
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 4, "sat": 6, "seconds": 473.3, "costUsd": 0.0759},
+    {"task": "twist", "revision": 1, "passed": 5, "sat": 6, "seconds": 53.5, "costUsd": 0.0126},
+    {"task": "picture", "revision": 1, "passed": 5, "sat": 6, "seconds": 424.4, "costUsd": 0.0937},
+    {"task": "steps", "revision": 1, "passed": 3, "sat": 6, "seconds": 2123.6, "costUsd": 0.3394}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21个"},
+    {"puzzle": "O2", "right": true, "said": "B"},
+    {"puzzle": "O4", "right": true, "said": "他在家通宵玩电子游戏，操控游戏角色跑完并赢了一场马拉松。"},
+    {"puzzle": "O6", "right": false, "said": "A 开车去"},
+    {"puzzle": "O7", "right": true, "said": "9块"}
+  ]
+}
