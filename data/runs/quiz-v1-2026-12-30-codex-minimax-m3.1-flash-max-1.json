@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-minimax-m3.1-flash-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-minimax-m3.1-flash-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 16745.3,
+  "cost": {
+    "basis": "metered",
+    "usd": 1.0834
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 4, "sat": 6, "seconds": 1885.4, "costUsd": 0.1101},
+    {"task": "twist", "revision": 1, "passed": 4, "sat": 6, "seconds": 158.4, "costUsd": 0.0161},
+    {"task": "picture", "revision": 1, "passed": 5, "sat": 6, "seconds": 3255.9, "costUsd": 0.2532},
+    {"task": "steps", "revision": 1, "passed": 2, "sat": 6, "seconds": 11445.6, "costUsd": 0.704}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去，取完外套拿到钥匙后开自己的车回来。"},
+    {"puzzle": "O4", "right": true, "said": "小宋昨晚在用手机玩跑步类游戏，在游戏里通关并\"赢下\"了一场四十多公里的马拉松，全程靠拇指点按屏幕，所以脚不酸、拇指酸，半"},
+    {"puzzle": "O6", "right": false, "said": "A"},
+    {"puzzle": "O7", "right": true, "said": "9"}
+  ]
+}
