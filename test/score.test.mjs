@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -295,12 +295,19 @@ test('首页的视觉题每道题先放一件，按钮用这种作品自己的�
 });
 
 test('脑筋急转弯：没人考过就没有考考你；考了就按题说话，写明谁答错了什么', () => {
-  assert.ok(!render(db).includes('play.html'));
   const who = 'codex-gpt-6-luna-max'; const soup = { kind: 'quiz', revision: 1, sittings: 4, name: '海龟汤', nameEn: 'Lateral thinking' };
-  const files = { 'releases/quiz-v1.json': { release: 'quiz-v1', network: 'open', opened: '2027-01-01', summary: '四道。', summaryEn: 'Four.', roster: [who], tasks: { soup } } };
+  const fresh = (files) => {   // 隔离副本：先去掉真实的脑筋急转弯数据，再放这条用例的文件
+    const tmp = mkdtempSync(join(tmpdir(), 'site-')); cpSync(join(root, 'data'), join(tmp, 'data'), { recursive: true });
+    for (const f of readdirSync(join(tmp, 'data', 'runs'))) if (f.startsWith('quiz-v1-')) rmSync(join(tmp, 'data', 'runs', f));
+    rmSync(join(tmp, 'data', 'releases', 'quiz-v1.json'), { force: true });
+    for (const [path, x] of Object.entries(files)) { const f = join(tmp, 'data', path); writeFileSync(f, JSON.stringify(typeof x === 'function' ? x(JSON.parse(readFileSync(f, 'utf8'))) : x)); }
+    const out = load(tmp); rmSync(tmp, { recursive: true, force: true }); return out;
+  };
+  const rel = { 'releases/quiz-v1.json': { release: 'quiz-v1', network: 'open', opened: '2027-01-01', summary: '四道。', summaryEn: 'Four.', roster: [who], tasks: { soup } } };
+  assert.ok(!render(fresh(rel)).includes('play.html'));      // 没人考过就没有「考考你」
   const run = (open) => ({ 'runs/quiz-v1-x.json': answer({ id: 'quiz-v1-x', release: 'quiz-v1', results: [{ task: 'soup', revision: 1, passed: 2, sat: 4, seconds: 30 }], open }) });
-  const next = withFiles({ ...files, ...run([{ puzzle: 'O1', right: false, said: '29<b>' }]) }); assert.deepEqual(validate(next, root), []);
+  const next = fresh({ ...rel, ...run([{ puzzle: 'O1', right: false, said: '29<b>' }]) }); assert.deepEqual(validate(next, root), []);
   const text = render(next); for (const s of ['「海龟汤」最难，答对 50%', '4 题全考完', 'GPT-6 Luna：「29&lt;b&gt;」']) assert.ok(text.includes(s), s);
   assert.ok(!text.includes('海龟汤 考了 4 场')); assert.equal(visible(next).puzzles.length, 1);      // 没人答过的公开题先不露面
-  assert.ok(validate(withFiles({ ...files, ...run([{ puzzle: 'O9', right: true, said: 'x' }]) }), root).some((e) => e.includes('O9')));
+  assert.ok(validate(fresh({ ...rel, ...run([{ puzzle: 'O9', right: true, said: 'x' }]) }), root).some((e) => e.includes('O9')));
 });

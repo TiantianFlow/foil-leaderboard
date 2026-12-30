@@ -25,8 +25,8 @@
     "nameEn": "Brain teasers",
     "scoring": "count",
     "unit": "question",
-    "about": "算最坏、老题新考、海龟汤。不写代码，不查资料，只看脑子转不转得过弯。",
-    "aboutEn": "Worst cases, old riddles with a twist, strange stories. No code, no lookups, just thinking.",
+    "about": "算最坏、老题新考、脑中画图、最少几步。不写代码，不查资料，只看脑子转不转得过弯。",
+    "aboutEn": "Worst cases, old riddles with a twist, pictures in the head, fewest moves. No code, no lookups, just thinking.",
     "rule": "每题只考一遍，答对得 1 分。",
     "ruleEn": "One try per question, one point for each right answer."
   },
