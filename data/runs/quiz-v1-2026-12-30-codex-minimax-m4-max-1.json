@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-minimax-m4-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-minimax-m4-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 17976.7,
+  "cost": {
+    "basis": "metered",
+    "usd": 1.4994
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 5, "sat": 6, "seconds": 3923.4, "costUsd": 0.43},
+    {"task": "twist", "revision": 1, "passed": 6, "sat": 6, "seconds": 1195.4, "costUsd": 0.0524},
+    {"task": "picture", "revision": 1, "passed": 4, "sat": 6, "seconds": 4418.3, "costUsd": 0.2471},
+    {"task": "steps", "revision": 1, "passed": 5, "sat": 6, "seconds": 8439.6, "costUsd": 0.7699}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21个"},
+    {"puzzle": "O2", "right": true, "said": "B"},
+    {"puzzle": "O4", "right": true, "said": "他昨晚在玩手机或掌机上的跑酷类游戏，用拇指操作，在游戏里跑完并赢下了一场四十多公里的马拉松。"},
+    {"puzzle": "O6", "right": true, "said": "B"},
+    {"puzzle": "O7", "right": true, "said": "9块"}
+  ]
+}
