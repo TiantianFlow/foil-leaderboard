@@ -23,7 +23,7 @@ function card({ title, name, note, face, score, full, rows, marks = [], foot, ho
 <rect width="1080" height="1350" fill="${BOX}"/><rect width="1080" height="132" fill="${RED}"/>${line(70, 84, 44, '#fff', 'Foil Bench', BOLD)}${line(1010, 84, 44, '#fff', title, END)}
 <svg x="70" y="190" width="250" height="255">${face}</svg>${line(370, 316, size, '#fff', name, `${BOLD} data-name`)}${line(370, 376, 36, SUB, note)}
 <text x="70" y="720" fill="${HIT}" font-size="290" font-weight="700" letter-spacing="-8">${score}<tspan font-size="104" fill="${SUB}" letter-spacing="0" dx="22">/${full}</tspan></text>
-${rows.map((r, i) => { const y = 800 + i * 74; return html`${line(70, y + 32, 36, '#fff', r.name)}<rect x="390" y="${y + 8}" width="460" height="26" rx="4" fill="#3a3038"/><rect x="390" y="${y + 8}" width="${(460 * r.got / r.of).toFixed(0)}" height="26" rx="4" fill="${r.got === r.of ? HIT : '#fff'}"/>${line(1010, y + 34, 36, '#fff', `${r.got}/${r.of}`, END)}`; })}
+${rows.map((r, i) => { const y = 800 + i * Math.min(74, 240 / rows.length); return html`${line(70, y + 32, 36, '#fff', r.name)}<rect x="390" y="${y + 8}" width="460" height="26" rx="4" fill="#3a3038"/><rect x="390" y="${y + 8}" width="${(460 * r.got / r.of).toFixed(0)}" height="26" rx="4" fill="${r.got === r.of ? HIT : '#fff'}"/>${line(1010, y + 34, 36, '#fff', `${r.got}/${r.of}`, END)}`; })}
 ${marks.map((m, i) => html`${line(70, 806 + i * 54, 36, '#fff', m)}${line(1010, 806 + i * 54, 36, HIT, `{m${i}}`, END)}`)}
 <path d="M70 1052H1010" stroke="#3a3038" stroke-width="3"/>${foot.map(([text, big], i) => line(70, 1112 + i * 58, big ? 44 : 34, big ? '#fff' : SUB, text, big ? BOLD : ''))}
 ${line(1010, 1318, 28, SUB, host, END)}</svg>`;

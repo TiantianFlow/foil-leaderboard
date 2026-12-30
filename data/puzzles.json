@@ -40,24 +40,6 @@
     "whyEn": "The key is at the shop, so the car is not going anywhere."
   },
   {
-    "id": "O3",
-    "title": "寄存的箱子",
-    "titleEn": "The locker",
-    "ask": "小红把手机塞进行李箱，锁好箱子，存进寄存处的 3 号柜，然后空着手去吃饭。她走后，店员发现 3 号柜的门坏了，就把箱子挪到 7 号柜，并马上给小红的手机发短信：「您的箱子已挪到 7 号柜。」短信显示已送达。柜门都不透明，现场没有贴告示，也没有别人跟小红提过这件事。小红吃完饭直接回来取箱子，她会先走向几号柜？",
-    "askEn": "Hong put a phone in a suitcase, locked the case, left it in locker 3, and went to eat with empty hands. Later the staff found that the door of locker 3 was broken. They moved the case to locker 7 and texted Hong's phone at once: “Your case is now in locker 7.” The text was delivered. The locker doors are not see-through, there was no notice, and nobody else told Hong. After the meal Hong comes straight back for the case. Which locker will Hong walk to first?",
-    "options": [
-      "3 号柜",
-      "7 号柜"
-    ],
-    "optionsEn": [
-      "Locker 3",
-      "Locker 7"
-    ],
-    "answer": 0,
-    "why": "手机锁在箱子里，她没看到短信。",
-    "whyEn": "The phone is locked in the case, so Hong never saw the text."
-  },
-  {
     "id": "O4",
     "title": "马拉松",
     "titleEn": "The marathon",
@@ -80,23 +62,43 @@
     "whyEn": "A marathon run with a controller or a phone."
   },
   {
-    "id": "O5",
-    "title": "背对圆桌",
-    "titleEn": "Backs to the table",
-    "ask": "甲、乙、丙、丁、戊、己六个人围着一张圆桌坐成一圈，每个人都背对桌子、脸朝外。从天花板往下看，按顺时针方向依次是甲、乙、丙、丁、戊、己。紧挨着甲右手边的人是谁？",
-    "askEn": "Six people, 甲, 乙, 丙, 丁, 戊 and 己, sit in a circle around a round table. Each of them has their back to the table and faces outward. Seen from the ceiling, they are in the order 甲, 乙, 丙, 丁, 戊, 己, going clockwise. Who is right next to 甲, on 甲's right-hand side?",
+    "id": "O6",
+    "title": "修眼镜",
+    "titleEn": "Broken glasses",
+    "ask": "我近视八百度，摘了眼镜连路牌都看不清。唯一的一副眼镜腿断了，用胶带粘着还能戴。眼镜店在两公里外，修眼镜要留在店里三天，我没有备用的，也没有隐形眼镜。外面下着小雨，我一个人去，车就停在楼下，店门口也好停车。A 开车去，B 走路去，选哪个？",
+    "askEn": "I am very short-sighted: without my glasses I can't even read a road sign. One arm of my only pair has snapped, but with some tape I can still wear them. The optician is 2 km away and has to keep the glasses for three days. I have no spare pair and no contact lenses. It is drizzling, I am going alone, my car is parked right downstairs, and there is easy parking at the shop. A: drive there. B: walk there. Which one?",
     "options": [
-      "乙",
-      "己",
-      "丁"
+      "A 开车去",
+      "B 走路去"
     ],
     "optionsEn": [
-      "乙",
-      "己",
-      "丁"
+      "A: drive",
+      "B: walk"
     ],
-    "answer": 0,
-    "why": "脸朝外，左右和平时围着桌子坐正好相反。",
-    "whyEn": "They face outward, so left and right are the reverse of the usual way round a table."
+    "answer": 1,
+    "why": "去的时候能开，眼镜留在店里，回来就开不了了。",
+    "whyEn": "Driving there is fine. But the glasses stay at the shop, so nobody can drive back."
+  },
+  {
+    "id": "O7",
+    "title": "切甜甜圈",
+    "titleEn": "The donut",
+    "ask": "一个甜甜圈平放在桌上，刀只能竖直往下切，每刀都是一条直线，切的时候不许挪动或叠起来。切三刀，最多能切成几块？",
+    "askEn": "A donut lies flat on the table. The knife can only cut straight down, each cut is one straight line, and you may not move or stack the pieces between cuts. With three cuts, what is the largest number of pieces you can get?",
+    "options": [
+      "6",
+      "7",
+      "8",
+      "9"
+    ],
+    "optionsEn": [
+      "6",
+      "7",
+      "8",
+      "9"
+    ],
+    "answer": 3,
+    "why": "三刀两两在面包圈里相交。切没有洞的大饼，三刀最多 7 块。",
+    "whyEn": "Make every pair of cuts cross inside the dough. A pancake with no hole gives 7 at most."
   }
 ]
