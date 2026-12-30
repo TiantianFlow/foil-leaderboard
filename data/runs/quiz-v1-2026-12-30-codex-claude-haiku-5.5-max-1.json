@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-claude-haiku-5.5-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-claude-haiku-5.5-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 4626.3,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.284
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 4, "sat": 6, "seconds": 714.5, "costUsd": 0.0268},
+    {"task": "twist", "revision": 1, "passed": 5, "sat": 6, "seconds": 328.3, "costUsd": 0.0143},
+    {"task": "picture", "revision": 1, "passed": 6, "sat": 6, "seconds": 1134.1, "costUsd": 0.0485},
+    {"task": "steps", "revision": 1, "passed": 3, "sat": 6, "seconds": 2449.4, "costUsd": 0.1944}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29"},
+    {"puzzle": "O2", "right": true, "said": "选 B，打车去"},
+    {"puzzle": "O4", "right": true, "said": "小宋昨晚在玩马拉松类电子游戏，用拇指操控角色跑完全程。"},
+    {"puzzle": "O6", "right": false, "said": "A（开车去）"},
+    {"puzzle": "O7", "right": true, "said": "9块"}
+  ]
+}
