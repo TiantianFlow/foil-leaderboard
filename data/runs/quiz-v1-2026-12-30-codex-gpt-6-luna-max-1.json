@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-gpt-6-luna-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-gpt-6-luna-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 1800.5,
+  "cost": {
+    "basis": "metered",
+    "usd": 0.2162
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 2, "sat": 6, "seconds": 497.9, "costUsd": 0.0561},
+    {"task": "twist", "revision": 1, "passed": 5, "sat": 6, "seconds": 128.6, "costUsd": 0.0145},
+    {"task": "picture", "revision": 1, "passed": 3, "sat": 6, "seconds": 358.7, "costUsd": 0.045},
+    {"task": "steps", "revision": 1, "passed": 2, "sat": 6, "seconds": 815.3, "costUsd": 0.1006}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": false, "said": "29 颗"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去"},
+    {"puzzle": "O4", "right": true, "said": "在家玩电子游戏里的马拉松比赛。"},
+    {"puzzle": "O6", "right": true, "said": "B（仅限不把唯一眼镜留店；否则都不选）。"},
+    {"puzzle": "O7", "right": true, "said": "9块"}
+  ]
+}
