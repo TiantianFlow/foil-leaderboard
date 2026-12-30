@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-codex-gpt-6.3-astra-max-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "codex-gpt-6.3-astra-max",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "0.177.4",
+  "seconds": 3431.2,
+  "cost": {
+    "basis": "metered",
+    "usd": 5.939
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 6, "sat": 6, "seconds": 163.6, "costUsd": 0.6662},
+    {"task": "twist", "revision": 1, "passed": 6, "sat": 6, "seconds": 140.9, "costUsd": 0.4272},
+    {"task": "picture", "revision": 1, "passed": 6, "sat": 6, "seconds": 230.8, "costUsd": 0.6056},
+    {"task": "steps", "revision": 1, "passed": 6, "sat": 6, "seconds": 2895.9, "costUsd": 4.24}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21颗"},
+    {"puzzle": "O2", "right": true, "said": "B 打车去"},
+    {"puzzle": "O4", "right": true, "said": "小宋昨晚在家玩马拉松游戏，用拇指操作游戏角色跑完了四十多公里，并赢得了冠军。"},
+    {"puzzle": "O6", "right": true, "said": "B（走路去）"},
+    {"puzzle": "O7", "right": true, "said": "9块"}
+  ]
+}
