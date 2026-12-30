@@ -1,0 +1,30 @@
+{
+  "id": "quiz-v1-2026-12-30-agy-gemini-carbon-high-1",
+  "release": "quiz-v1",
+  "network": "open",
+  "audit": {
+    "web": "none"
+  },
+  "contestant": "agy-gemini-carbon-high",
+  "date": "2026-12-30",
+  "status": "valid",
+  "harnessVersion": "1.6.4",
+  "seconds": 8241.9,
+  "cost": {
+    "basis": "metered",
+    "usd": null
+  },
+  "results": [
+    {"task": "worst", "revision": 1, "passed": 6, "sat": 6, "seconds": 1241.1},
+    {"task": "twist", "revision": 1, "passed": 6, "sat": 6, "seconds": 488.1},
+    {"task": "picture", "revision": 1, "passed": 6, "sat": 6, "seconds": 1584.4},
+    {"task": "steps", "revision": 1, "passed": 6, "sat": 6, "seconds": 4928.3}
+  ],
+  "open": [
+    {"puzzle": "O1", "right": true, "said": "21"},
+    {"puzzle": "O2", "right": true, "said": "B"},
+    {"puzzle": "O4", "right": true, "said": "他在玩马拉松电子游戏（用手柄或手机打游戏）。"},
+    {"puzzle": "O6", "right": true, "said": "B"},
+    {"puzzle": "O7", "right": true, "said": "9块"}
+  ]
+}
